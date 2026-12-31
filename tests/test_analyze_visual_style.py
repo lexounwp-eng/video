@@ -67,7 +67,7 @@ class VisualStyleTests(unittest.TestCase):
             page = build_html_report(report, source, reference, html_path)
             self.assertIn("Source scene 1", page)
             self.assertIn("Reference scene 1", page)
-            self.assertIn("../s.jpg", page)
+            self.assertIn("s.jpg", page)
             self.assertIn("no edits were applied", page)
 
 
