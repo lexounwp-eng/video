@@ -141,7 +141,7 @@ def build_manifest(
         requested=has_reference)
 
     add("Graphics overlay ASS", analysis / "graphics" / f"{stem}_graphics.ass",
-        "graphics", required=False, requested=has_graphics)
+        "graphics", required=False, requested=has_graphics and not skip_render)
     draft = workspace / "Out" / "Drafts" / f"{stem}_draft.mp4"
     add("Rendered draft MP4", draft, "render", requested=not skip_render)
     add("Rendered draft verification report", draft.with_suffix(".json"),
