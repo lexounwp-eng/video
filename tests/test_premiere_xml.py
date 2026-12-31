@@ -117,7 +117,7 @@ class PremiereXmemlTests(unittest.TestCase):
         tree = ET.parse(self.output)
         tree.find("./sequence/media/audio/numOutputChannels").text = "0"
         tree.write(self.output, encoding="utf-8", xml_declaration=True)
-        with self.assertRaisesRegex(ValueError, "channel count must be positive"):
+        with self.assertRaisesRegex(ValueError, "channel counts must be positive"):
             validate_xmeml(self.output)
 
     def test_preflight_rejects_missing_xml_audio_track_when_source_has_audio(self):
