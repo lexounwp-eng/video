@@ -101,6 +101,7 @@
                 return;
             }
 
+            var markerCountBefore = sequence.markers.numMarkers;
             var markerLines = markerText.split(/\r\n|\n|\r/);
             var parsedMarkers = [];
             for (var markerIndex = 0; markerIndex < markerLines.length; markerIndex++) {
@@ -146,6 +147,10 @@
                     marker.end = markerData.time + markerData.duration;
                 }
                 markerCount++;
+            }
+            if (sequence.markers.numMarkers - markerCountBefore !== markerCount) {
+                fail("The project was created, but Premiere's marker count does not match the requested import.");
+                return;
             }
         }
 
