@@ -131,23 +131,42 @@ def validate_output_path(source: Path, output: Path) -> None:
 
 def validate_render(source: dict, rendered: dict, width: int, height: int) -> list[str]:
     errors = []
-    source_duration = float(source.get("format", {}).get("duration", 0))
-    render_duration = float(rendered.get("format", {}).get("duration", 0))
-    video = next((s for s in rendered.get("streams", []) if s.get("codec_type") == "video"), None)
-    source_has_audio = any(s.get("codec_type") == "audio" for s in source.get("streams", []))
-    render_has_audio = any(s.get("codec_type") == "audio" for s in rendered.get("streams", []))
+
+    def read_positive_duration(metadata: dict) -> float | None:
+        try:
+            value = float(metadata.get("format", {}).get("duration", 0))
+        except (AttributeError, TypeError, ValueError):
+            return None
+        return value if math.isfinite(value) and value > 0 else None
+
+    source_duration = read_positive_duration(source)
+    render_duration = read_positive_duration(rendered)
+    source_streams = source.get("streams", []) if isinstance(source, dict) else []
+    render_streams = rendered.get("streams", []) if isinstance(rendered, dict) else []
+    source_streams = source_streams if isinstance(source_streams, list) else []
+    render_streams = render_streams if isinstance(render_streams, list) else []
+    video = next((stream for stream in render_streams
+                  if isinstance(stream, dict) and stream.get("codec_type") == "video"), None)
+    source_has_audio = any(isinstance(stream, dict) and stream.get("codec_type") == "audio"
+                           for stream in source_streams)
+    render_has_audio = any(isinstance(stream, dict) and stream.get("codec_type") == "audio"
+                           for stream in render_streams)
     if not video:
         errors.append("Rendered file has no video stream.")
     elif (video.get("width"), video.get("height")) != (width, height):
         errors.append(f"Unexpected video dimensions: {video.get('width')}x{video.get('height')}; expected {width}x{height}.")
-    if source_duration <= 0 or render_duration <= 0:
-        errors.append("Could not determine source or rendered duration.")
+    if source_duration is None or render_duration is None:
+        errors.append("Could not determine finite positive source or rendered duration.")
     elif abs(source_duration - render_duration) > 1.0:
         errors.append(f"Duration mismatch: source {source_duration:.2f}s, render {render_duration:.2f}s.")
     if source_has_audio and not render_has_audio:
         errors.append("Source has audio, but rendered file has no audio stream.")
-    if int(rendered.get("format", {}).get("size", 0) or 0) <= 0:
-        errors.append("Rendered file is empty.")
+    try:
+        output_size = int(rendered.get("format", {}).get("size", 0) or 0)
+    except (AttributeError, TypeError, ValueError):
+        output_size = 0
+    if output_size <= 0:
+        errors.append("Rendered file is empty or has an invalid reported size.")
     return errors
 
 
