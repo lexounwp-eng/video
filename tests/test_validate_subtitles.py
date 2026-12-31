@@ -46,6 +46,11 @@ class SubtitleValidationTests(unittest.TestCase):
         text = VALID.replace("00:00:00,000", "00:70:00,000")
         self.assertTrue(any("Out-of-range" in error for error in validate_srt(text)))
 
+    def test_rejects_timestamp_too_large_for_finite_seconds(self):
+        text = VALID.replace("00:00:00,000", "9" * 400 + ":00:00,000")
+        errors = validate_srt(text, media_duration=3.0)
+        self.assertTrue(any("Out-of-range" in error for error in errors))
+
     def test_rejects_empty_subtitle(self):
         text = VALID.replace("سلام", "   ")
         self.assertTrue(validate_srt(text))

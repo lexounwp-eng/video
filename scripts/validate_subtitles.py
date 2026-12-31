@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -18,7 +19,14 @@ def timestamp_seconds(value: str) -> float:
     hours, minutes, seconds, milliseconds = map(int, match.groups())
     if minutes >= 60 or seconds >= 60:
         raise ValueError(f"Out-of-range SRT timestamp: {value!r}")
-    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000
+    total = hours * 3600 + minutes * 60 + seconds + milliseconds / 1000
+    try:
+        total = float(total)
+    except OverflowError as exc:
+        raise ValueError(f"Out-of-range SRT timestamp: {value!r}") from exc
+    if not math.isfinite(total):
+        raise ValueError(f"Out-of-range SRT timestamp: {value!r}")
+    return total
 
 
 def parse_srt(content: str) -> list[dict]:
