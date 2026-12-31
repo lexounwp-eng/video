@@ -788,6 +788,7 @@ class StudioWindow(QMainWindow):
         self.timeline_proxy_temp = None
         self.timeline_preview_info.setText(f"اجرای FFmpeg برای پیش‌نمایش ناموفق بود: {error}")
         self.timeline_play_button.setEnabled(True)
+        self.timeline_sequence_play_button.setEnabled(True)
         process.deleteLater()
 
     def _load_timeline_preview_proxy(self, output: Path) -> None:
@@ -829,16 +830,21 @@ class StudioWindow(QMainWindow):
         self._update_timeline_preview_frame_label()
 
     def _on_timeline_player_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
-        if hasattr(self, "timeline_play_button"):
-            self.timeline_play_button.setText(
-                "مکث" if state == QMediaPlayer.PlaybackState.PlayingState
-                else ("پخش کل تایم‌لاین" if self.timeline_proxy_mode == "sequence" else "پخش نما")
-            )
+        playing = state == QMediaPlayer.PlaybackState.PlayingState
+        if self.timeline_proxy_mode == "sequence":
+            self.timeline_play_button.setText("پخش نما")
+            self.timeline_sequence_play_button.setText("مکث" if playing else "پخش کل تایم‌لاین")
+        else:
+            self.timeline_play_button.setText("مکث" if playing else "پخش نما")
+            self.timeline_sequence_play_button.setText("پخش کل تایم‌لاین")
 
     def _on_timeline_player_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
         if error != QMediaPlayer.Error.NoError:
             self.timeline_preview_info.setText(f"پخش پیش‌نمایش ناموفق: {error_string}")
-            self.timeline_play_button.setText("تلاش دوباره")
+            if self.timeline_proxy_mode == "sequence":
+                self.timeline_sequence_play_button.setText("تلاش دوباره")
+            else:
+                self.timeline_play_button.setText("تلاش دوباره")
 
     def _render_timeline_preview(self) -> None:
         clip = self._selected_timeline_video_clip()
