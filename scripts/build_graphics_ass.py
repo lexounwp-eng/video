@@ -121,6 +121,15 @@ def _coordinate(item: dict, field: str, default: int, maximum: int, index: int) 
     return value
 
 
+def _panel_dimension(item: dict, field: str, default: int, minimum: int, maximum: int, index: int) -> int:
+    value = item.get(field, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(
+            f"Callout {index} {field} must be an integer from {minimum} to {maximum}."
+        )
+    return value
+
+
 def _scale_settings(item: dict, field: str, duration_field: str, index: int) -> tuple[int, int]:
     scale = item.get(field, 100)
     if isinstance(scale, bool) or not isinstance(scale, int) or not 50 <= scale <= 150:
@@ -188,22 +197,25 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         if not isinstance(position, str) or position not in POSITIONS:
             raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
         default_x, default_y = POSITIONS[position]
-        x = _coordinate(item, "x", default_x, 140, index)
-        y = _coordinate(item, "y", default_y, 1730, index)
+        panel_width = _panel_dimension(item, "panel_width", 940, 850, 1000, index)
+        panel_height = _panel_dimension(item, "panel_height", 190, 190, 400, index)
+        x = _coordinate(item, "x", default_x, 1080 - panel_width, index)
+        y = _coordinate(item, "y", default_y, 1920 - panel_height, index)
         title = safe_text(item.get("title"), "title")
-        body = wrap_ass_text(safe_text(item.get("body"), "body"), 45)
+        body_wrap_width = max(20, int((panel_width - 76) / 19))
+        body = wrap_ass_text(safe_text(item.get("body"), "body"), body_wrap_width)
         accent = item.get("accent_color", "&H0000D7FF")
         if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
             raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
-        for previous_x, previous_y, previous_start, previous_end in occupied_positions:
+        for previous_x, previous_y, previous_width, previous_height, previous_start, previous_end in occupied_positions:
             overlaps_in_time = start < previous_end and end > previous_start
             overlaps_in_space = (
-                x < previous_x + 940 and x + 940 > previous_x
-                and y < previous_y + 190 and y + 190 > previous_y
+                x < previous_x + previous_width and x + panel_width > previous_x
+                and y < previous_y + previous_height and y + panel_height > previous_y
             )
             if overlaps_in_time and overlaps_in_space:
                 raise ValueError(f"Callout {index} overlaps another callout on screen.")
-        occupied_positions.append((x, y, start, end))
+        occupied_positions.append((x, y, panel_width, panel_height, start, end))
         entry_animation = item.get("entry_animation", "none")
         exit_animation = item.get("exit_animation", "none")
         entry_slide_ms = item.get("animation_duration_ms", 350) if entry_animation != "none" else 0
@@ -240,9 +252,10 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         if not segments:
             segments.append((start, end, "hold"))
         panel = r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
-                "m 0 0 l 940 0 940 190 0 190"
+                f"m 0 0 l {panel_width} 0 {panel_width} {panel_height} 0 {panel_height}"
         rail = (r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H" + accent[4:] +
-                r"&\1a&H" + accent[2:4] + r"&}" + "m 0 0 l 12 0 12 190 0 190")
+                r"&\1a&H" + accent[2:4] + r"&}" +
+                f"m 0 0 l 12 0 12 {panel_height} 0 {panel_height}")
         title_text = r"{\an7" + title_static + r"\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
         body_text = r"{\an7" + body_static + r"\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
         for segment_start, segment_end, phase in segments:

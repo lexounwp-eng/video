@@ -173,6 +173,50 @@ class GraphicsAssTests(unittest.TestCase):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, "fade"):
                 build_graphics_ass({"callouts": [{**base, **values}]}, 2)
 
+    def test_supports_custom_panel_dimensions_and_adapts_body_wrapping(self):
+        body = "این متن برای بررسی شکست خطوط در پنل باریک‌تر نوشته شده است"
+        result = build_graphics_ass({"callouts": [{
+            "start": 0, "end": 2, "title": "Title", "body": body,
+            "panel_width": 850, "panel_height": 260,
+            "x": 100, "y": 300,
+        }]}, 2)
+        self.assertIn("m 0 0 l 850 0 850 260 0 260", result)
+        self.assertIn("m 0 0 l 12 0 12 260 0 260", result)
+        self.assertIn(r"\pos(138,328)", result)
+        self.assertIn(r"\pos(138,402)", result)
+        self.assertIn(r"\N", result)
+
+    def test_panel_dimensions_limit_coordinates_and_collision_bounds(self):
+        with self.assertRaisesRegex(ValueError, "x must be an integer"):
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 2, "title": "Title", "body": "Body",
+                "panel_width": 1000, "x": 81,
+            }]}, 2)
+        with self.assertRaisesRegex(ValueError, "y must be an integer"):
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 2, "title": "Title", "body": "Body",
+                "panel_height": 400, "y": 1521,
+            }]}, 2)
+        callouts = [
+            {"start": 0, "end": 2, "title": "First", "body": "Body",
+             "position": "top", "x": 0, "y": 0, "panel_width": 850},
+            {"start": 1, "end": 3, "title": "Second", "body": "Body",
+             "position": "bottom", "x": 0, "y": 190, "panel_width": 850},
+        ]
+        self.assertEqual(build_graphics_ass({"callouts": callouts}, 3).count("Dialogue:"), 8)
+
+    def test_rejects_invalid_panel_dimensions(self):
+        base = {"start": 0, "end": 2, "title": "Title", "body": "Body"}
+        invalid = (
+            {"panel_width": True}, {"panel_width": 849},
+            {"panel_width": 1001}, {"panel_width": 900.5},
+            {"panel_height": False}, {"panel_height": 189},
+            {"panel_height": 401}, {"panel_height": "240"},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "panel_(width|height)"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
     def test_supports_custom_panel_coordinates(self):
         result = build_graphics_ass({"callouts": [{
             "start": 0, "end": 2, "title": "Title", "body": "Body",

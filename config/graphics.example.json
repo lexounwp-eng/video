@@ -6,6 +6,8 @@
       "title": "عنوان کوتاه",
       "body": "توضیح تکمیلی",
       "position": "top",
+      "panel_width": 940,
+      "panel_height": 190,
       "x": 70,
       "y": 170,
       "accent_color": "&H0000D7FF",
