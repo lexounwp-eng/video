@@ -51,6 +51,10 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(root.findtext("./sequence/media/audio/track[1]/clipitem[1]/sourcetrack/trackindex"), "1")
         self.assertEqual(root.findtext("./sequence/media/audio/track[2]/clipitem[1]/sourcetrack/trackindex"), "2")
         self.assertEqual(root.findtext("./sequence/media/audio/outputs/group/numchannels"), "2")
+        self.assertEqual(len(root.findall("./sequence/media/video/track/clipitem[1]/link")), 3)
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/link[1]/mediatype"), "video")
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/link[2]/trackindex"), "1")
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/link[3]/trackindex"), "2")
         self.assertEqual(root.findtext("./sequence/duration"), "100")
         self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[2]/in"), "50")
 
@@ -69,6 +73,15 @@ class PremiereXmemlTests(unittest.TestCase):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
         self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
+
+    def test_preflight_rejects_unlinked_audio_channel(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        video_clip = tree.find("./sequence/media/video/track/clipitem[1]")
+        video_clip.remove(video_clip.findall("link")[-1])
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "not linked to its matching audio channel"):
+            validate_xmeml(self.output)
 
     def test_preflight_rejects_wrong_audio_source_channel_mapping(self):
         self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
