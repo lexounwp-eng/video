@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_reference_motion import _fraction, _safe_mean
+from analyze_reference_motion import _fraction, _safe_mean, group_ocr_words
 
 
 class ReferenceMotionAnalyzerTests(unittest.TestCase):
@@ -19,6 +19,27 @@ class ReferenceMotionAnalyzerTests(unittest.TestCase):
 
     def test_safe_mean_handles_empty_values(self):
         self.assertEqual(_safe_mean([]), 0.0)
+
+    def test_groups_word_boxes_into_one_line_geometry(self):
+        data = {
+            "text": ["سلام", "دنیا", "کم‌اطمینان"],
+            "conf": ["90", "80", "12"],
+            "left": [100, 180, 300],
+            "top": [40, 42, 42],
+            "width": [70, 60, 50],
+            "height": [24, 22, 20],
+            "block_num": [1, 1, 1],
+            "par_num": [1, 1, 1],
+            "line_num": [1, 1, 1],
+        }
+        boxes = group_ocr_words(data, 640, 360)
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0]["x"], 100)
+        self.assertEqual(boxes[0]["y"], 40)
+        self.assertEqual(boxes[0]["width"], 140)
+        self.assertEqual(boxes[0]["height"], 24)
+        self.assertEqual(boxes[0]["frame_width"], 640)
+        self.assertAlmostEqual(boxes[0]["confidence"], 85.0)
 
 
 if __name__ == "__main__":
