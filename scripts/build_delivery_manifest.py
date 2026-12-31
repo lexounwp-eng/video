@@ -59,6 +59,15 @@ def build_manifest(
                 status = "empty"
             elif run_started_at is not None and stat.st_mtime < run_started_at - 2.0:
                 status = "stale"
+            elif path.suffix.lower() == ".json":
+                try:
+                    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+                    if not isinstance(payload, dict):
+                        status = "invalid"
+                    else:
+                        status = "available"
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    status = "invalid"
             else:
                 status = "available"
         else:
@@ -175,6 +184,7 @@ def build_manifest(
             "missing": sum(item["status"] == "missing" for item in artifacts),
             "stale": sum(item["status"] == "stale" for item in artifacts),
             "empty": sum(item["status"] == "empty" for item in artifacts),
+            "invalid": sum(item["status"] == "invalid" for item in artifacts),
             "not_requested": sum(item["status"] == "not_requested" for item in artifacts),
             "required": sum(item["required"] for item in artifacts),
         },
@@ -222,6 +232,7 @@ th{{background:#f3f4f6}}code{{overflow-wrap:anywhere}}.muted{{color:#555}}
 <strong>Missing:</strong> {manifest['summary']['missing']} |
 <strong>Stale:</strong> {manifest['summary'].get('stale', 0)} |
 <strong>Empty:</strong> {manifest['summary'].get('empty', 0)} |
+<strong>Invalid:</strong> {manifest['summary'].get('invalid', 0)} |
 <strong>Not requested:</strong> {manifest['summary']['not_requested']}</p>
 {('<h2>Required items missing, empty, or stale</h2><ul>'+missing+'</ul>') if missing else ''}
 <table><thead><tr><th>Artifact</th><th>Status</th><th>Path</th><th>Size</th><th>Notes</th></tr></thead>
