@@ -112,7 +112,7 @@ if (-not $SkipRemotion) {
     } finally { Pop-Location }
     Push-Location $remotionRoot
     try {
-        & $npmCmd install --save-dev playwright
+        & $npmCmd install --no-save --package-lock=false playwright
         if ($LASTEXITCODE -ne 0) { throw "Project-local Playwright installation failed." }
         $playwrightCli = Join-Path $remotionRoot "node_modules\.bin\playwright.cmd"
         $env:PLAYWRIGHT_BROWSERS_PATH = $remotionBrowserRoot

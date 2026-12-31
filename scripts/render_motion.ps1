@@ -30,8 +30,6 @@ if ($Engine -eq "Remotion") {
     $cli = Join-Path $project "node_modules\.bin\remotion.cmd"
     if (-not (Test-Path $cli)) { throw "Remotion is not installed. Run scripts\install_video_toolchain.ps1." }
     $nodeExe = Join-Path $nodeBin "node.exe"
-    $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
-    if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run scripts\install_video_toolchain.ps1." }
     if ([string]::IsNullOrWhiteSpace($Composition)) {
         throw "For Remotion, pass -Composition with the ID listed by: npm run compositions"
     }
@@ -39,6 +37,8 @@ if ($Engine -eq "Remotion") {
     if (-not (Test-Path $entryPoint -PathType Leaf)) { throw "Remotion entry point is missing: $entryPoint" }
     Push-Location $project
     try {
+        $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
+        if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run scripts\install_video_toolchain.ps1." }
         & $cli render $entryPoint $Composition $outputPath --browser-executable $browserExe
         if ($LASTEXITCODE -ne 0) { throw "Remotion render failed with exit code $LASTEXITCODE." }
     } finally { Pop-Location }
