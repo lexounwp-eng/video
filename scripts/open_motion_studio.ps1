@@ -16,14 +16,19 @@ $env:PATH = "$nodeBin;$env:PATH"
 $env:npm_config_cache = Join-Path $workspace "cache\npm"
 $env:HYPERFRAMES_CACHE_DIR = Join-Path $workspace "cache\hyperframes"
 $env:HYPERFRAMES_FONT_CACHE_DIR = Join-Path $env:HYPERFRAMES_CACHE_DIR "fonts"
-$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace "tools\browsers\playwright"
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace "tools\browsers\remotion"
 
 if ($Engine -eq "Remotion") {
     $project = Join-Path $workspace "motion\remotion"
     if (-not (Test-Path (Join-Path $project "package.json"))) { throw "Remotion project is missing. Run the installer." }
     Push-Location $project
     try {
-        & $npmCmd run dev
+        $cli = Join-Path $project "node_modules\.bin\remotion.cmd"
+        $nodeExe = Join-Path $nodeBin "node.exe"
+        if (-not (Test-Path $cli)) { throw "Remotion CLI is missing. Run the installer." }
+        $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
+        if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run the installer." }
+        & $cli studio --browser-executable $browserExe
         if ($LASTEXITCODE -ne 0) { throw "Remotion Studio exited with code $LASTEXITCODE." }
     } finally { Pop-Location }
 } else {

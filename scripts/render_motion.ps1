@@ -17,7 +17,7 @@ if (-not (Test-Path $nodeExe)) { throw "Project-local Node.js executable was not
 $env:PATH = "$nodeBin;$env:PATH"
 $env:HYPERFRAMES_CACHE_DIR = Join-Path $workspace "cache\hyperframes"
 $env:HYPERFRAMES_FONT_CACHE_DIR = Join-Path $env:HYPERFRAMES_CACHE_DIR "fonts"
-$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace "tools\browsers\playwright"
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace "tools\browsers\remotion"
 if (-not $Output) {
     $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $Output = Join-Path $workspace "Out\Drafts\$($Engine.ToLower())_$stamp.mp4"
@@ -28,14 +28,16 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outputPath) | Out
 if ($Engine -eq "Remotion") {
     $project = Join-Path $workspace "motion\remotion"
     $cli = Join-Path $project "node_modules\.bin\remotion.cmd"
-    $browserDir = Join-Path $workspace "tools\browsers\remotion"
     if (-not (Test-Path $cli)) { throw "Remotion is not installed. Run scripts\install_video_toolchain.ps1." }
+    $nodeExe = Join-Path $nodeBin "node.exe"
+    $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
+    if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run scripts\install_video_toolchain.ps1." }
     if ([string]::IsNullOrWhiteSpace($Composition)) {
         throw "For Remotion, pass -Composition with the composition ID listed by: npx remotion compositions"
     }
     Push-Location $project
     try {
-        & $cli render $Composition $outputPath --binaries-directory $browserDir
+        & $cli render $Composition $outputPath --browser-executable $browserExe
         if ($LASTEXITCODE -ne 0) { throw "Remotion render failed with exit code $LASTEXITCODE." }
     } finally { Pop-Location }
 } else {

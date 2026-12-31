@@ -61,7 +61,7 @@ The HyperFrames route runs its project check before rendering. Remotion requires
 
 ## Codex skills
 
-The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. Chromium browser runtimes and HyperFrames font cache are also stored under `tools/browsers/` and `cache/hyperframes/`, not in the Windows user cache. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.
+The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. Remotion's Playwright Chromium runtime and HyperFrames font/browser cache are stored under `tools/browsers/remotion/` and `cache/hyperframes/`, not in the Windows user cache. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.
 
 ## Licensing note
 

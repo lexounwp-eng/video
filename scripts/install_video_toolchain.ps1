@@ -113,9 +113,18 @@ if (-not $SkipRemotion) {
         & $npmCmd install
         if ($LASTEXITCODE -ne 0) { throw "Remotion npm install failed." }
     } finally { Pop-Location }
-    $remotionCli = Join-Path $remotionRoot "node_modules\.bin\remotion.cmd"
-    & $remotionCli browser ensure --binaries-directory $remotionBrowserRoot
-    if ($LASTEXITCODE -ne 0) { throw "Remotion browser provisioning failed." }
+    Push-Location $remotionRoot
+    try {
+        & $npmCmd install --save-dev playwright
+        if ($LASTEXITCODE -ne 0) { throw "Project-local Playwright installation failed." }
+        $playwrightCli = Join-Path $remotionRoot "node_modules\.bin\playwright.cmd"
+        $env:PLAYWRIGHT_BROWSERS_PATH = $remotionBrowserRoot
+        & $playwrightCli install chromium
+        if ($LASTEXITCODE -ne 0) { throw "Project-local Chromium installation failed." }
+        $browserExe = (& (Join-Path $nodeBin "node.exe") -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
+        if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Chromium executable was not found: $browserExe" }
+        Write-Host "Remotion Chromium: $browserExe" -ForegroundColor Green
+    } finally { Pop-Location }
 }
 if (-not $SkipHyperFrames) {
     Write-Host "[4/4] Preparing HyperFrames..." -ForegroundColor Cyan
@@ -123,7 +132,7 @@ if (-not $SkipHyperFrames) {
         New-Item -ItemType Directory -Force -Path $hyperframesRoot | Out-Null
         Push-Location $hyperframesRoot
         try {
-            & $npmCmd exec --yes --package=hyperframes@latest -- hyperframes init . --example blank --non-interactive --skip-skills
+            & $npmCmd exec --yes --package=hyperframes@latest -- hyperframes init . --non-interactive --skip-skills
             if ($LASTEXITCODE -ne 0) { throw "HyperFrames project scaffolding failed." }
         } finally { Pop-Location }
     }
