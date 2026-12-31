@@ -1,0 +1,67 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from analyze_visual_style import PIXELS, analyze_visual_style, descriptor_distance, describe_rgb, read_manifest
+
+
+class VisualStyleTests(unittest.TestCase):
+    def test_descriptor_and_identical_distance(self):
+        frame = bytes([120, 90, 60]) * PIXELS
+        descriptor = describe_rgb(frame)
+        self.assertEqual(len(descriptor["histogram"]), 24)
+        self.assertEqual(descriptor_distance(descriptor, descriptor), 0.0)
+
+    def test_rejects_wrong_rgb_buffer_size(self):
+        with self.assertRaises(ValueError):
+            describe_rgb(b"short")
+
+    def test_distance_is_bounded_and_detects_color_difference(self):
+        warm = describe_rgb(bytes([220, 100, 40]) * PIXELS)
+        cool = describe_rgb(bytes([30, 100, 220]) * PIXELS)
+        distance = descriptor_distance(warm, cool)
+        self.assertGreater(distance, 0)
+        self.assertLessEqual(distance, 1)
+
+    def test_manifest_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({"keyframes": [
+                {"scene": 1, "timestamp": 0.5, "file": "../outside.jpg"}
+            ]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_manifest(manifest)
+
+    def test_report_ranks_nearest_visual_reference_and_never_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for name in ("s.jpg", "r1.jpg", "r2.jpg"):
+                (folder / name).write_bytes(b"image")
+            source = folder / "source.json"
+            reference = folder / "reference.json"
+            source.write_text(json.dumps({"keyframes": [
+                {"scene": 1, "timestamp": 1, "file": "s.jpg"}
+            ]}), encoding="utf-8")
+            reference.write_text(json.dumps({"keyframes": [
+                {"scene": 1, "timestamp": 2, "file": "r1.jpg"},
+                {"scene": 2, "timestamp": 4, "file": "r2.jpg"}
+            ]}), encoding="utf-8")
+            identical = describe_rgb(bytes([100, 120, 140]) * PIXELS)
+            different = describe_rgb(bytes([220, 40, 20]) * PIXELS)
+            with patch("analyze_visual_style.extract_descriptor", side_effect=[
+                identical, different, identical
+            ]):
+                report = analyze_visual_style(source, reference)
+            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_scene"], 2)
+            self.assertEqual(report["automatic_edits_applied"], 0)
+            self.assertTrue(report["matches"][0]["requires_human_review"])
+            self.assertIn("semantic meaning", report["limitations"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()
