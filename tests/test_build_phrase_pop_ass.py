@@ -11,7 +11,7 @@ class PhrasePopTests(unittest.TestCase):
         self.payload = {"segments": [
             {"start": 1.0, "end": 3.2, "text": "کیفیت بالای محصولات صنعتی",
              "words": [{"probability": 0.9} for _ in range(4)]},
-            {"start": 4.0, "end": 5.0, "text": "این یک جمله معمولی است",
+            {"start": 4.0, "end": 4.7, "text": "این یک جمله معمولی است",
              "words": [{"probability": 0.98} for _ in range(5)]},
             {"start": 12.0, "end": 14.0, "text": "بسته بندی مقاوم و استاندارد",
              "words": [{"probability": 0.88} for _ in range(4)]},
@@ -36,6 +36,7 @@ class PhrasePopTests(unittest.TestCase):
                   "emphasis_word": "محصولات"}
         output = build_ass([phrase])
         self.assertIn(r"\move(960,1056,960,910,0,340)", output)
+        self.assertIn(r"{\fnSegoe UI Symbol\c&H0000D7FF&}✦", output)
         self.assertIn(r"\fscx82\fscy82\t(0,340,\fscx100\fscy100)", output)
         self.assertIn(r"{\c&H0000D7FF&}محصولات", output)
         self.assertEqual(output.count("Dialogue:"), 1)
