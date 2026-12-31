@@ -310,9 +310,15 @@ def main() -> int:
 
     after_effects_delivery = workspace / "Out" / "Delivery"
     after_effects_delivery.mkdir(parents=True, exist_ok=True)
+    try:
+        after_effects_source_duration = get_media_duration(source, ffprobe)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     after_effects_subtitles = [
         python, str(workspace / "scripts" / "build_after_effects_subtitles.py"),
         "--srt", str(prepared_subtitle),
+        "--input", str(source), "--duration", str(after_effects_source_duration),
         "--output-jsx", str(after_effects_delivery / f"{source.stem}_after_effects_subtitles.jsx"),
         "--output-aep", str(after_effects_delivery / f"{source.stem}_AfterEffects_Subtitles.aep"),
         "--width", str(args.width), "--height", str(args.height), "--fps", "50",
