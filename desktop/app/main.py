@@ -23,7 +23,7 @@ from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QAbstractItemView,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QScrollArea,
     QTableWidget, QTableWidgetItem, QSlider, QStackedWidget,
 )
 
@@ -298,8 +298,16 @@ class StudioWindow(QMainWindow):
         self.stop_button.setEnabled(False)
         self.stop_button.clicked.connect(self._stop_process)
         right_box.addWidget(self.stop_button)
-        split.addWidget(left)
-        split.addWidget(right)
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setFrameShape(QFrame.NoFrame)
+        left_scroll.setWidget(left)
+        right_scroll = QScrollArea()
+        right_scroll.setWidgetResizable(True)
+        right_scroll.setFrameShape(QFrame.NoFrame)
+        right_scroll.setWidget(right)
+        split.addWidget(left_scroll)
+        split.addWidget(right_scroll)
         split.setSizes([520, 520])
         layout.addWidget(split, 1)
         return page
