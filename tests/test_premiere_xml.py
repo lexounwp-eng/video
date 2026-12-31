@@ -46,6 +46,12 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(root.findtext("./sequence/duration"), "100")
         self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[2]/in"), "50")
 
+    def test_source_media_is_declared_once_and_referenced_by_all_clips(self):
+        root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
+        video_clips = root.findall("./sequence/media/video/track/clipitem")
+        self.assertEqual(sum(bool(item.findtext("file/pathurl")) for item in video_clips), 1)
+        self.assertEqual({item.find("file").get("id") for item in video_clips}, {"file-source"})
+
     def test_clip_items_have_one_duration_element(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         for clip in root.findall(".//clipitem"):
