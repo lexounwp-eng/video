@@ -439,6 +439,8 @@ def main() -> int:
             remotion_props.extend([
                 "--reference-review",
                 str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json"),
+                "--visual-style",
+                str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_visual_style_comparison.json"),
             ])
         code = run_step("Reference-aware Remotion timeline export", remotion_props)
         if code:
