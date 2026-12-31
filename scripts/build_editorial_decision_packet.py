@@ -11,9 +11,15 @@ from pathlib import Path
 
 
 def _number(value, label):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be a finite number.")
-    return float(value)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError(f"{label} must be a finite number.") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite number.")
+    return number
 
 
 def build_packet(report: dict) -> dict:
@@ -152,9 +158,11 @@ def build_packet(report: dict) -> dict:
     if source_file is not None and (not isinstance(source_file, str) or not source_file.strip()):
         raise ValueError("Source file must be a non-empty string when provided.")
     source_duration = report.get("source_duration")
-    if source_duration is not None and _number(source_duration, "Source duration") <= 0:
-        raise ValueError("Source duration must be positive when provided.")
-    if source_duration is not None and decisions and max(item["source_out"] for item in decisions) > float(source_duration) + 0.001:
+    if source_duration is not None:
+        source_duration = _number(source_duration, "Source duration")
+        if source_duration <= 0:
+            raise ValueError("Source duration must be positive when provided.")
+    if source_duration is not None and decisions and max(item["source_out"] for item in decisions) > source_duration + 0.001:
         raise ValueError("Scene timing extends beyond the source duration.")
     return {
         "schema_version": 1,
