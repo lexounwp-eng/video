@@ -172,6 +172,21 @@ class RenderValidationTests(unittest.TestCase):
     def test_rejects_empty_output(self):
         self.rendered["format"]["size"] = "0"
         self.assertTrue(any("empty" in e for e in validate_render(self.source, self.rendered, 1080, 1920)))
+\n    def test_rejects_non_finite_durations(self):
+        self.rendered["format"]["duration"] = "nan"
+        self.assertTrue(any("finite positive" in e for e in validate_render(self.source, self.rendered, 1080, 1920)))
+
+    def test_rejects_malformed_duration_and_size(self):
+        self.rendered["format"]["duration"] = "not-a-number"
+        self.rendered["format"]["size"] = "unknown"
+        errors = validate_render(self.source, self.rendered, 1080, 1920)
+        self.assertTrue(any("finite positive" in e for e in errors))
+        self.assertTrue(any("invalid reported size" in e for e in errors))
+
+    def test_handles_malformed_stream_collection(self):
+        self.rendered["streams"] = None
+        errors = validate_render(self.source, self.rendered, 1080, 1920)
+        self.assertTrue(any("no video stream" in e for e in errors))
 
 
 if __name__ == "__main__":
