@@ -64,3 +64,7 @@ Local Whisper transcript ─────────────────> Re
 ## Local data and privacy
 
 The `خام` and `رفرنس` folders contain local source media. Video/audio extensions are ignored by Git. Transcripts and render outputs are local by default; only commit files that are intentionally shared for review. OTIO exports reference source media by local file URI and do not embed or upload the source video.
+
+
+## Desktop production controls
+The desktop controller exposes horizontal 16:9, vertical 9:16, and square 1:1 output presets. Editorial profiles apply restrained profile-specific subtitle sizing/outline settings to the draft and After Effects subtitle composition. During FFmpeg rendering, the controller reads the encoder's `out_time_us` progress stream; earlier analysis phases are reported as stage progress rather than fabricated frame percentages.
