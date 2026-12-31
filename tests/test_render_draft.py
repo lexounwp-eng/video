@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import ffmpeg_filter_path, validate_render
+from render_draft import build_subtitle_style, ffmpeg_filter_path, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -15,6 +15,35 @@ class RenderDraftTests(unittest.TestCase):
     def test_filter_path_escapes_drive_colon(self):
         rendered = ffmpeg_filter_path(Path("D:/folder/file.srt"))
         self.assertIn("D" + chr(92) + ":", rendered)
+
+
+
+class SubtitleStyleTests(unittest.TestCase):
+    def test_builds_reference_friendly_white_bold_style(self):
+        style = build_subtitle_style()
+        self.assertIn("PrimaryColour=&H00FFFFFF", style)
+        self.assertIn("Bold=1", style)
+        self.assertIn("Alignment=2", style)
+
+    def test_supports_custom_color_position_and_weight(self):
+        style = build_subtitle_style(primary_color="&H0000FFFF", alignment=8,
+                                     margin_v=80, bold=False)
+        self.assertIn("PrimaryColour=&H0000FFFF", style)
+        self.assertIn("Alignment=8", style)
+        self.assertIn("MarginV=80", style)
+        self.assertIn("Bold=0", style)
+
+    def test_rejects_invalid_color(self):
+        with self.assertRaises(ValueError):
+            build_subtitle_style(primary_color="red")
+
+    def test_rejects_invalid_font_size(self):
+        with self.assertRaises(ValueError):
+            build_subtitle_style(font_size=4)
+
+    def test_rejects_font_injection_characters(self):
+        with self.assertRaises(ValueError):
+            build_subtitle_style(font="Arial,PrimaryColour=&H00FFFFFF")
 
 
 class RenderValidationTests(unittest.TestCase):
