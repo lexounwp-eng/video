@@ -78,10 +78,65 @@
             return;
         }
 
+        var markerCount = 0;
+        var markerFile = File.openDialog(
+            "Optionally select the generated review markers TSV (Cancel to skip)",
+            function (file) {
+                return file instanceof Folder || /\.tsv$/i.test(file.name);
+            }
+        );
+        if (markerFile) {
+            if (!markerFile.exists || !markerFile.open("r")) {
+                fail("The project was created, but the marker sidecar could not be opened.");
+                return;
+            }
+            var markerText = markerFile.read();
+            markerFile.close();
+
+            var sequence = app.project.sequences[0];
+            if (!sequence || !sequence.markers
+                    || typeof sequence.markers.createMarker !== "function") {
+                fail("The project was created, but sequence marker creation is unavailable in this Premiere version.");
+                return;
+            }
+
+            var markerLines = markerText.split(/\r\n|\n|\r/);
+            for (var markerIndex = 0; markerIndex < markerLines.length; markerIndex++) {
+                if (!markerLines[markerIndex]) {
+                    continue;
+                }
+                var fields = markerLines[markerIndex].split("\t");
+                if (fields.length !== 4) {
+                    fail("The project was created, but marker row " + (markerIndex + 1) + " is malformed.");
+                    return;
+                }
+                var markerTime = Number(fields[0]);
+                var markerDuration = Number(fields[1]);
+                if (isNaN(markerTime) || !isFinite(markerTime)
+                        || isNaN(markerDuration) || !isFinite(markerDuration)
+                        || markerTime < 0 || markerDuration < 0) {
+                    fail("The project was created, but marker row " + (markerIndex + 1) + " has invalid timing.");
+                    return;
+                }
+                var marker = sequence.markers.createMarker(markerTime);
+                if (!marker) {
+                    fail("The project was created, but Premiere could not create marker row " + (markerIndex + 1) + ".");
+                    return;
+                }
+                marker.name = fields[2];
+                marker.comments = fields[3];
+                if (markerDuration > 0) {
+                    marker.end = markerTime + markerDuration;
+                }
+                markerCount++;
+            }
+        }
+
         alert(
             "Native Premiere project created and verified.\n" +
             "Active project path verified.\n" +
-            "Sequence count: " + app.project.sequences.numSequences + "\n\n" +
+            "Sequence count: " + app.project.sequences.numSequences + "\n" +
+            "Review markers imported: " + markerCount + "\n\n" +
             projectFile.fsName +
             "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
         );
