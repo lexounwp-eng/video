@@ -140,6 +140,13 @@ def build_packet(report: dict) -> dict:
             "decision": "HUMAN_REVIEW_REQUIRED",
             "automatic_edit_applied": False,
         })
+    source_scene_ids = {item["source_scene"] for item in decisions}
+    for decision in decisions:
+        alternate_ids = [item["source_scene"] for item in decision["alternate_shot_options"]]
+        if len(alternate_ids) != len(set(alternate_ids)):
+            raise ValueError(f"Scene {decision['source_scene']} contains duplicate alternate source scenes.")
+        if any(scene_id not in source_scene_ids for scene_id in alternate_ids):
+            raise ValueError(f"Scene {decision['source_scene']} references an alternate source scene that does not exist.")
     decisions.sort(key=lambda item: (-item["priority"]["score"], item["source_scene"]))
     source_file = report.get("source_file")
     if source_file is not None and (not isinstance(source_file, str) or not source_file.strip()):
