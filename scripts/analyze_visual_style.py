@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Compare source/reference scene keyframes using lightweight visual-style descriptors.
+
+This is a color/tonality similarity aid only; it does not recognize subjects or meaning.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+WIDTH = 32
+HEIGHT = 32
+PIXELS = WIDTH * HEIGHT
+WEIGHTS = {"histogram": 0.55, "brightness": 0.15, "saturation": 0.10, "warmth": 0.10, "edge": 0.10}
+
+
+def describe_rgb(data: bytes) -> dict:
+    if len(data) != PIXELS * 3:
+        raise ValueError(f"Expected exactly {PIXELS * 3} RGB bytes.")
+    histogram = [0] * 24
+    luminance = []
+    saturations = []
+    warmth = []
+    for offset in range(0, len(data), 3):
+        red, green, blue = data[offset:offset + 3]
+        histogram[red // 32] += 1
+        histogram[8 + green // 32] += 1
+        histogram[16 + blue // 32] += 1
+        luminance.append(0.2126 * red + 0.7152 * green + 0.0722 * blue)
+        saturations.append(max(red, green, blue) - min(red, green, blue))
+        warmth.append(red - blue)
+    histogram = [value / PIXELS for value in histogram]
+    edge_total = 0.0
+    edge_count = 0
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            current = luminance[y * WIDTH + x]
+            if x + 1 < WIDTH:
+                edge_total += abs(current - luminance[y * WIDTH + x + 1])
+                edge_count += 1
+            if y + 1 < HEIGHT:
+                edge_total += abs(current - luminance[(y + 1) * WIDTH + x])
+                edge_count += 1
+    return {
+        "histogram": histogram,
+        "brightness": sum(luminance) / PIXELS / 255,
+        "saturation": sum(saturations) / PIXELS / 255,
+        "warmth": (sum(warmth) / PIXELS + 255) / 510,
+        "edge": (edge_total / max(1, edge_count)) / 255,
+    }
+
+
+def descriptor_distance(left: dict, right: dict) -> float:
+    histogram = sum(abs(a - b) for a, b in zip(left["histogram"], right["histogram"])) / 6
+    distances = {
+        "histogram": histogram,
+        "brightness": abs(left["brightness"] - right["brightness"]),
+        "saturation": abs(left["saturation"] - right["saturation"]),
+        "warmth": abs(left["warmth"] - right["warmth"]),
+        "edge": abs(left["edge"] - right["edge"]),
+    }
+    return sum(WEIGHTS[key] * min(1.0, value) for key, value in distances.items())
+
+
+def read_manifest(path: Path) -> list[dict]:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read keyframe manifest {path}: {exc}") from exc
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("keyframes"), list) or not manifest["keyframes"]:
+        raise ValueError(f"Keyframe manifest must contain a non-empty keyframes list: {path}")
+    base = path.resolve().parent
+    result = []
+    seen_scenes = set()
+    for index, item in enumerate(manifest["keyframes"], 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Manifest entry {index} must be an object.")
+        filename = item.get("file")
+        if not isinstance(filename, str) or Path(filename).name != filename:
+            raise ValueError(f"Manifest entry {index} has an unsafe filename.")
+        image = (base / filename).resolve()
+        if image.parent != base or image.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+            raise ValueError(f"Manifest entry {index} points outside its folder or has an unsupported image type.")
+        if not image.is_file() or image.stat().st_size == 0:
+            raise ValueError(f"Keyframe image is missing or empty: {image}")
+        try:
+            scene = int(item["scene"])
+            timestamp = float(item["timestamp"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Manifest entry {index} has invalid scene metadata.") from exc
+        if scene < 1 or scene in seen_scenes or not math.isfinite(timestamp) or timestamp < 0:
+            raise ValueError(f"Manifest entry {index} has invalid or duplicate scene metadata.")
+        seen_scenes.add(scene)
+        result.append({"scene": scene, "timestamp": timestamp, "file": filename, "path": image})
+    return result
+
+
+def extract_descriptor(image: Path, ffmpeg: str = "ffmpeg") -> dict:
+    command = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(image),
+        "-frames:v", "1", "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    ]
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"FFmpeg could not decode keyframe {image}: {detail}")
+    return describe_rgb(result.stdout)
+
+
+def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg: str = "ffmpeg") -> dict:
+    source_items = read_manifest(source_manifest)
+    reference_items = read_manifest(reference_manifest)
+    reference_descriptors = [(item, extract_descriptor(item["path"], ffmpeg)) for item in reference_items]
+    source_results = []
+    for source in source_items:
+        descriptor = extract_descriptor(source["path"], ffmpeg)
+        matches = []
+        for reference, reference_descriptor in reference_descriptors:
+            distance = descriptor_distance(descriptor, reference_descriptor)
+            matches.append({
+                "reference_scene": reference["scene"],
+                "reference_timestamp": round(reference["timestamp"], 3),
+                "visual_similarity": round(max(0.0, 1.0 - distance), 4),
+                "distance": round(distance, 4),
+            })
+        matches.sort(key=lambda item: (item["distance"], item["reference_scene"]))
+        source_results.append({
+            "source_scene": source["scene"],
+            "source_timestamp": round(source["timestamp"], 3),
+            "closest_reference_scenes": matches[:min(3, len(matches))],
+            "decision": "REVIEW",
+            "requires_human_review": True,
+        })
+    return {
+        "schema_version": 1,
+        "method": "32x32 RGB histogram, brightness, saturation, red-blue warmth, and luminance edge-density comparison.",
+        "source_keyframe_count": len(source_items),
+        "reference_keyframe_count": len(reference_items),
+        "matches": source_results,
+        "automatic_edits_applied": 0,
+        "limitations": [
+            "Visual similarity measures broad color and tonal properties, not people, objects, actions, speech, or semantic meaning.",
+            "Different shots can have similar colors; the nearest match is not proof that two shots serve the same editorial purpose.",
+            "Compare the actual frames and reference context before making any edit decision.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-manifest", type=Path, required=True)
+    parser.add_argument("--reference-manifest", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    args = parser.parse_args()
+    if not shutil.which(args.ffmpeg):
+        print(f"FFmpeg not found: {args.ffmpeg}", file=sys.stderr)
+        return 2
+    try:
+        report = analyze_visual_style(args.source_manifest, args.reference_manifest, args.ffmpeg)
+        output = args.output.resolve()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, UnicodeError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Visual style comparison: {output}")
+    print(f"Compared {report['source_keyframe_count']} source and {report['reference_keyframe_count']} reference keyframes.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
