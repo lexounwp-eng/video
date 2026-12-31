@@ -1,0 +1,98 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from validate_premiere_markers import validate_marker_sidecars
+
+
+class PremiereMarkerValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.report = self.root / "markers.json"
+        self.tsv = self.root / "markers.tsv"
+        self.data = {
+            "schema_version": 1,
+            "source_duration": 4.0,
+            "marker_count": 2,
+            "automatic_edits_applied": 0,
+            "markers": [
+                {"time": 0.0, "duration": 0.0, "name": "Scene 1",
+                 "comments": "Review manually", "kind": "scene"},
+                {"time": 1.0, "duration": 0.5, "name": "Silence trim review",
+                 "comments": "NOT approved; review first", "kind": "silence"},
+            ],
+        }
+        self.write()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self):
+        self.report.write_text(json.dumps(self.data), encoding="utf-8")
+        self.tsv.write_text(
+            "".join("\\t".join((f'{m["time"]:.3f}', f'{m["duration"]:.3f}',
+                                   m["name"], m["comments"])) + "\\n"
+                    for m in self.data["markers"]),
+            encoding="utf-8",
+        )
+
+    def test_valid_sidecars(self):
+        result = validate_marker_sidecars(self.report, self.tsv, 4.0)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["marker_count"], 2)
+
+    def test_rejects_source_duration_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            validate_marker_sidecars(self.report, self.tsv, 5.0)
+
+    def test_rejects_automatic_edits(self):
+        self.data["automatic_edits_applied"] = 1
+        self.write()
+        with self.assertRaisesRegex(ValueError, "automatic edits"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_report_count_mismatch(self):
+        self.data["marker_count"] = 3
+        self.write()
+        with self.assertRaisesRegex(ValueError, "count is invalid"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_marker_outside_source(self):
+        self.data["markers"][1]["time"] = 3.8
+        self.write()
+        with self.assertRaisesRegex(ValueError, "exceeds source duration"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_unsorted_markers(self):
+        self.data["markers"].reverse()
+        self.write()
+        with self.assertRaisesRegex(ValueError, "not sorted"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_tsv_json_mismatch(self):
+        self.tsv.write_text("0.000\\t0.000\\tWrong\\tReview manually\\n"
+                            "1.000\\t0.500\\tSilence trim review\\tNOT approved; review first\\n",
+                            encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_malformed_tsv_row(self):
+        self.tsv.write_text("0.000\\t0.000\\tOnly three fields\\n"
+                            "1.000\\t0.500\\tSilence trim review\\tComments\\n",
+                            encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "exactly four fields"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+    def test_rejects_invalid_marker_kind(self):
+        self.data["markers"][0]["kind"] = "cut"
+        self.write()
+        with self.assertRaisesRegex(ValueError, "invalid kind"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
