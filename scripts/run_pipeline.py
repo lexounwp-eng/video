@@ -160,6 +160,7 @@ def main() -> int:
                 "--source-manifest", str(workspace / "Out" / "Analysis" / "keyframes" / source.stem / "keyframes.json"),
                 "--reference-manifest", str(reference_manifest),
                 "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{source.stem}_visual_style_comparison.json"),
+                "--html-output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{source.stem}_visual_style_comparison.html"),
             ]
             code = run_step("Source/reference visual style comparison", visual_comparison)
             if code:
