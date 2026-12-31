@@ -382,15 +382,10 @@ class StudioWindow(QMainWindow):
             scripts_dir = str(self.root / "scripts")
             if scripts_dir not in sys.path:
                 sys.path.insert(0, scripts_dir)
-            from build_timeline_project import update_review_status
+            from build_timeline_project import save_review_decisions, update_review_status
             update_review_status(self.timeline_project, reference[0], reference[1], status, note)
-            target = self.timeline_project_path
-            temporary = target.with_name(target.name + ".tmp")
-            temporary.write_text(
-                json.dumps(self.timeline_project, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-            temporary.replace(target)
+            sidecar = self.timeline_project_path.with_suffix(".reviews.json")
+            save_review_decisions(sidecar, self.timeline_project)
             self._refresh_timeline()
             self.timeline_summary.setText(self.timeline_summary.text() + " | تصمیم بازبینی ذخیره شد.")
         except (OSError, UnicodeError, ValueError, ImportError) as exc:
