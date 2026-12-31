@@ -37,7 +37,7 @@ STAGES = [
 class StudioWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.root = Path(__file__).resolve().parents[2]
+        self.root = (Path(sys.executable).resolve().parent.parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2])
         self.process: QProcess | None = None
         self.started_at = 0.0
         self.current_mode = ""
