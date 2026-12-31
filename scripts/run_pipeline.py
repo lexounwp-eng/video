@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from build_graphics_ass import build_graphics_ass
+from runtime_paths import configure_project_runtime, resolve_project_python
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
 
@@ -99,8 +100,9 @@ def main() -> int:
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
+    configure_project_runtime(workspace)
     run_started_at = time.time()
-    python = sys.executable
+    python = resolve_project_python(workspace, sys.executable)
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:

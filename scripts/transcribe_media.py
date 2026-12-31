@@ -9,10 +9,14 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+from runtime_paths import configure_project_runtime, resolve_project_python
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
 
@@ -47,6 +51,15 @@ def main() -> int:
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
+    configure_project_runtime(workspace)
+    project_python = resolve_project_python(workspace, sys.executable)
+    if os.path.normcase(str(Path(project_python).resolve())) != os.path.normcase(str(Path(sys.executable).resolve())):
+        return subprocess.run(
+            [project_python, str(Path(__file__).resolve()), *sys.argv[1:]],
+            env=os.environ.copy(),
+            check=False,
+        ).returncode
+
     source_folder = workspace / "خام"
     output_folder = workspace / "Out" / "Analysis" / "transcript"
     output_folder.mkdir(parents=True, exist_ok=True)

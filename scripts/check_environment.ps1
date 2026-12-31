@@ -1,22 +1,53 @@
 $ErrorActionPreference = "Continue"
 $missing = [System.Collections.Generic.List[string]]::new()
+$workspace = Split-Path -Parent $PSScriptRoot
+$projectPython = Join-Path $workspace "tools\python310\python.exe"
+$projectFfmpegBin = Join-Path $workspace "tools\ffmpeg\bin"
+$projectFfmpeg = Join-Path $projectFfmpegBin "ffmpeg.exe"
+$projectFfprobe = Join-Path $projectFfmpegBin "ffprobe.exe"
+
+function Get-PreferredCommandPath {
+    param([string]$ProjectPath, [string]$CommandName)
+
+    if ($ProjectPath -and (Test-Path $ProjectPath -PathType Leaf)) {
+        return (Resolve-Path $ProjectPath).Path
+    }
+
+    $found = Get-Command $CommandName -ErrorAction SilentlyContinue
+    if ($found) {
+        return $found.Source
+    }
+    return $null
+}
+
+$pythonExe = Get-PreferredCommandPath -ProjectPath $projectPython -CommandName "python"
+$ffmpegExe = Get-PreferredCommandPath -ProjectPath $projectFfmpeg -CommandName "ffmpeg"
+$ffprobeExe = Get-PreferredCommandPath -ProjectPath $projectFfprobe -CommandName "ffprobe"
+$gitExe = Get-PreferredCommandPath -ProjectPath $null -CommandName "git"
+
+if (Test-Path $projectFfmpegBin -PathType Container) {
+    $env:PATH = $projectFfmpegBin + [System.IO.Path]::PathSeparator + $env:PATH
+}
 
 Write-Host "=== AI Video Editing environment check ===" -ForegroundColor Cyan
-
-foreach ($command in @("python", "ffmpeg", "ffprobe", "git")) {
-    $found = Get-Command $command -ErrorAction SilentlyContinue
-    if ($found) {
-        Write-Host ("{0}: {1}" -f $command, $found.Source) -ForegroundColor Green
+foreach ($item in @(
+    @{ Name = "python"; Path = $pythonExe },
+    @{ Name = "ffmpeg"; Path = $ffmpegExe },
+    @{ Name = "ffprobe"; Path = $ffprobeExe },
+    @{ Name = "git"; Path = $gitExe }
+)) {
+    if ($item.Path) {
+        Write-Host ("{0}: {1}" -f $item.Name, $item.Path) -ForegroundColor Green
     } else {
-        Write-Host ("{0}: NOT FOUND" -f $command) -ForegroundColor Red
-        $missing.Add($command)
+        Write-Host ("{0}: NOT FOUND" -f $item.Name) -ForegroundColor Red
+        $missing.Add($item.Name)
     }
 }
 
-if (Get-Command python -ErrorAction SilentlyContinue) {
+if ($pythonExe) {
     Write-Host ""
-    Write-Host "=== Python and Whisper ===" -ForegroundColor Cyan
-    $pythonCheck = & python -c "import sys; print('Python ' + sys.version.split()[0]); raise SystemExit(0 if sys.version_info >= (3,10) else 1)" 2>&1
+    Write-Host "=== Project Python and Whisper ===" -ForegroundColor Cyan
+    $pythonCheck = & $pythonExe -c "import sys; print('Python executable: ' + sys.executable); print('Python ' + sys.version.split()[0]); raise SystemExit(0 if sys.version_info >= (3,10) else 1)" 2>&1
     $pythonExit = $LASTEXITCODE
     $pythonCheck | ForEach-Object { Write-Host $_ }
     if ($pythonExit -ne 0) {
@@ -24,19 +55,19 @@ if (Get-Command python -ErrorAction SilentlyContinue) {
         $missing.Add("Python 3.10+")
     }
 
-    $whisperCheck = & python -c "import whisper; print('Whisper module: available')" 2>&1
+    $whisperCheck = & $pythonExe -c "import whisper; print('Whisper module: available')" 2>&1
     if ($LASTEXITCODE -eq 0) {
         $whisperCheck | ForEach-Object { Write-Host $_ -ForegroundColor Green }
     } else {
-        Write-Host "Whisper module: NOT FOUND (install openai-whisper)" -ForegroundColor Red
+        Write-Host "Whisper module: NOT FOUND (install openai-whisper in the selected Python runtime)" -ForegroundColor Red
         $missing.Add("openai-whisper")
     }
 }
 
-if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+if ($ffmpegExe) {
     Write-Host ""
     Write-Host "=== FFmpeg subtitle support ===" -ForegroundColor Cyan
-    $filters = (& ffmpeg -hide_banner -filters 2>&1 | Out-String)
+    $filters = (& $ffmpegExe -hide_banner -filters 2>&1 | Out-String)
     if ($filters -match "(?m)^\s*[TSC\.]{3}\s+subtitles\s") {
         Write-Host "libass subtitles filter: available" -ForegroundColor Green
     } else {
@@ -64,4 +95,4 @@ if ($missing.Count -gt 0) {
     Write-Host ("Environment check failed. Missing: " + ($missing -join ", ")) -ForegroundColor Red
     exit 1
 }
-Write-Host "Environment check passed. Adobe applications are optional for the Python pipeline." -ForegroundColor Green
+Write-Host "Environment check passed. Project-local runtimes are preferred; Adobe applications are optional." -ForegroundColor Green
