@@ -1,5 +1,5 @@
 /*
- * Convert an AI Video Editing FCPXML timeline into a native Premiere Pro project.
+ * Convert an AI Video Editing FCP7 XML timeline into a native Premiere Pro project.
  * Run inside Premiere Pro through a supported ExtendScript host/debugger or CEP panel.
  * Requires Premiere Pro's app.openFCPXML(path, projPath) API.
  */
@@ -55,7 +55,7 @@
         }
 
         if (!projectFile.exists || projectFile.length <= 0) {
-            fail("Premiere accepted the FCPXML, but the expected PRPROJ file was not verified. Check the destination in Premiere before continuing.");
+            fail("Premiere accepted the FCP7 XML, but the expected PRPROJ file was not verified. Check the destination in Premiere before continuing.");
             return;
         }
 
