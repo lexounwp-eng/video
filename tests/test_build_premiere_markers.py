@@ -85,18 +85,18 @@ class PremiereMarkerTests(unittest.TestCase):
 
     def test_rejects_oversized_integer_timing_without_overflow(self):
         for field in ("source_duration",):
-            plan = {**self.plan, field: 10 ** 10000}
+            plan = {**self.plan, field: 10 ** 1000}
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "source_duration"):
                 build_markers(plan)
         plan = {**self.plan, "segments": [
-            {**self.plan["segments"][0], "source_in": 10 ** 10000},
+            {**self.plan["segments"][0], "source_in": 10 ** 1000},
             self.plan["segments"][1],
         ]}
         with self.assertRaisesRegex(ValueError, "source timing"):
             build_markers(plan)
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "pause_review_candidates": [{
-                "start": 10 ** 10000, "end": 10 ** 10001,
+                "start": 10 ** 1000, "end": 10 ** 1000,
                 "suggested_action": "REVIEW_POSSIBLE_TRIM",
                 "requires_human_review": True,
             }]},

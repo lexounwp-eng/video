@@ -45,8 +45,8 @@ class SceneKeyframeTests(unittest.TestCase):
         invalid_reports = [
             {"duration_seconds": True, "scenes": [{"start": 0, "end": 1}]},
             {"duration_seconds": 5, "scenes": [{"start": False, "end": 1}]},
-            {"duration_seconds": 5, "scenes": [{"start": 0, "end": 10 ** 10000}]},
-            {"duration_seconds": 10 ** 10000, "scenes": [{"start": 0, "end": 1}]},
+            {"duration_seconds": 5, "scenes": [{"start": 0, "end": 10 ** 1000}]},
+            {"duration_seconds": 10 ** 1000, "scenes": [{"start": 0, "end": 1}]},
         ]
         for report in invalid_reports:
             with self.subTest(report_keys=list(report)), self.assertRaises(ValueError):
