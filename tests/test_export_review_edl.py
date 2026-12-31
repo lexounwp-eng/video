@@ -28,7 +28,7 @@ class ReviewEdlTests(unittest.TestCase):
         self.assertEqual(edl.count("* REVIEW REQUIRED: YES"), 2)
 
     def test_formats_timecode(self):
-        self.assertEqual(frames_to_timecode(90061, 25), "01:00:00:01")
+        self.assertEqual(frames_to_timecode(90061, 25), "01:00:02:11")
 
     def test_parses_fractional_probe_rate(self):
         self.assertAlmostEqual(parse_rate("30000/1001"), 29.97002997, places=5)
