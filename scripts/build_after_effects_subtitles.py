@@ -176,6 +176,9 @@ def build_after_effects_script(
             document.text = cue.text;
             document.fontSize = fontSize;
             document.justification = ParagraphJustification.CENTER_JUSTIFY;
+            try {{ document.direction = ParagraphDirection.DIRECTION_RIGHT_TO_LEFT; }} catch (rtlError) {{}}
+            try {{ document.digitSet = DigitSet.FARSI_DIGITS; }} catch (digitError) {{}}
+            try {{ document.composerEngine = ComposerEngine.UNIVERSAL_TYPE_ENGINE; }} catch (composerError) {{}}
             document.fillColor = [1, 1, 1];
             document.applyFill = true;
             document.applyStroke = true;
