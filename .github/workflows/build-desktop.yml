@@ -10,7 +10,7 @@ on:
       - ".github/workflows/build-desktop.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-desktop-${{ github.ref }}
@@ -37,6 +37,22 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --onedir --windowed --name "Kaveh Video Studio" --collect-all PySide6 desktop/app/main.py
           Compress-Archive -Path "dist/Kaveh Video Studio/*" -DestinationPath "dist/Kaveh-Video-Studio-Windows.zip" -CompressionLevel Optimal
+      - name: Update tracked desktop launcher for GitHub Desktop
+        shell: pwsh
+        run: |
+          $source = "dist/Kaveh Video Studio/Kaveh Video Studio.exe"
+          $target = "Video-Studio/Kaveh Video Studio.exe"
+          if (!(Test-Path $source)) { throw "Built executable was not found: $source" }
+          if (!(Test-Path "Video-Studio")) { throw "Tracked Video-Studio directory was not found." }
+          Copy-Item -LiteralPath $source -Destination $target -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$target"
+          git diff --cached --quiet -- "$target"
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Update Kaveh Video Studio desktop launcher"
+            git push
+          }
       - name: Publish desktop application artifact
         uses: actions/upload-artifact@v6
         with:
