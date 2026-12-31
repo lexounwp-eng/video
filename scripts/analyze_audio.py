@@ -93,12 +93,38 @@ def probe_duration(source: Path) -> float:
         value = float(result.stdout.strip())
     except ValueError as exc:
         raise RuntimeError("ffprobe returned an invalid duration.") from exc
-    if value <= 0:
-        raise RuntimeError("Source duration must be positive.")
+    if not math.isfinite(value) or value <= 0:
+        raise RuntimeError("Source duration must be finite and positive.")
     return value
 
 
+def has_audio_stream(source: Path) -> bool:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=index", "-of", "csv=p=0", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "ffprobe audio-stream detection failed.")
+    return bool(result.stdout.strip())
+
+
+def empty_audio_report(duration: float) -> dict:
+    return {
+        "duration_seconds": round(duration, 3),
+        "has_audio": False,
+        "silence_intervals": [],
+        "non_silent_intervals": [],
+        "mean_volume_db": None,
+        "max_volume_db": None,
+    }
+
+
 def analyze_audio(source: Path, duration: float, noise_db: float, min_silence: float) -> dict:
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Audio analysis duration must be finite and positive.")
+    if not has_audio_stream(source):
+        return empty_audio_report(duration)
     command = [
         "ffmpeg", "-hide_banner", "-nostats", "-i", str(source), "-vn",
         "-af", f"silencedetect=noise={noise_db}dB:d={min_silence},volumedetect",
@@ -107,10 +133,6 @@ def analyze_audio(source: Path, duration: float, noise_db: float, min_silence: f
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     log = result.stderr
     if result.returncode:
-        if "does not contain any stream" in log or "matches no streams" in log:
-            return {"duration_seconds": round(duration, 3), "has_audio": False,
-                    "silence_intervals": [], "non_silent_intervals": [],
-                    "mean_volume_db": None, "max_volume_db": None}
         raise RuntimeError(log.strip()[-3000:] or "FFmpeg audio analysis failed.")
     report = parse_audio_log(log, duration)
     report["has_audio"] = True
