@@ -109,7 +109,7 @@ class PremiereXmemlTests(unittest.TestCase):
                              {"channels": 2, "sample_rate": 44100})
         self.assertIn("-select_streams", run.call_args.args[0])
         self.assertIn("a:0", run.call_args.args[0])
-        self.assertIn("channels,sample_rate", run.call_args.args[0])
+        self.assertIn("stream=index,channels,sample_rate", run.call_args.args[0])
 
     def test_probe_source_audio_reports_ffprobe_failure(self):
         result = SimpleNamespace(returncode=1, stdout="", stderr="probe failed")
