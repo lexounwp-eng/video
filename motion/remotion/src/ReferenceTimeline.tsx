@@ -1,4 +1,5 @@
 import type { FC } from "react";
+import "./fonts.css";
 import {
   AbsoluteFill,
   OffthreadVideo,
