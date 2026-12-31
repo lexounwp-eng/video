@@ -51,7 +51,8 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
             score = _finite_number(row.get("review_priority_score", 0))
             level = row.get("review_priority_level", "low")
             reasons = row.get("review_priority_reasons", [])
-            if score is None or not 0 <= score <= 100 or level not in {"low", "medium", "high"}:
+            if (score is None or not 0 <= score <= 100 or not isinstance(level, str)
+                    or level not in {"low", "medium", "high"}):
                 raise ValueError(f"Reference review priority for scene {scene_id} is invalid.")
             if not isinstance(reasons, list) or any(not isinstance(item, str) for item in reasons):
                 raise ValueError(f"Reference review reasons for scene {scene_id} are invalid.")
@@ -66,8 +67,8 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
                 similarity = _finite_number(alternate.get("visual_similarity"))
                 if (isinstance(alternate_scene, bool) or not isinstance(alternate_scene, int)
                         or alternate_scene < 1 or alternate_scene > len(segments)
-                        or alternate_scene == scene_id or risk not in {"low", "medium", "high"}
-                        or rank is None or not 0 <= rank <= 100
+                        or alternate_scene == scene_id or not isinstance(risk, str)
+                        or risk not in {"low", "medium", "high"} or rank is None or not 0 <= rank <= 100
                         or similarity is None or not 0 <= similarity <= 1
                         or alternate.get("requires_human_approval") is not True
                         or alternate.get("applied") is not False):
