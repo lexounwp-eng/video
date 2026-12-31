@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Validate the structure and local media link of an exported Premiere FCPXML file."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+
+def parse_time(value: str) -> Fraction:
+    if not isinstance(value, str) or not value.endswith("s"):
+        raise ValueError(f"Invalid FCPXML rational time: {value!r}")
+    raw = value[:-1]
+    try:
+        result = Fraction(raw)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"Invalid FCPXML rational time: {value!r}") from exc
+    if result < 0:
+        raise ValueError("FCPXML times cannot be negative.")
+    return result
+
+
+def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise ValueError(f"Could not parse FCPXML: {exc}") from exc
+    if root.tag != "fcpxml" or root.get("version") != "1.10":
+        raise ValueError("Expected an FCPXML 1.10 document.")
+    resources = root.find("resources")
+    if resources is None:
+        raise ValueError("FCPXML resources section is missing.")
+    formats = {item.get("id"): item for item in resources.findall("format")}
+    assets = {item.get("id"): item for item in resources.findall("asset")}
+    if len(formats) != len(resources.findall("format")) or len(assets) != len(resources.findall("asset")):
+        raise ValueError("Resource IDs must be unique.")
+    if not formats or not assets:
+        raise ValueError("FCPXML must define a format and a media asset.")
+    for asset in assets.values():
+        if asset.get("format") not in formats:
+            raise ValueError("An asset references an unknown format.")
+    projects = root.findall("./library/event/project")
+    if len(projects) != 1:
+        raise ValueError("Expected exactly one project inside the library.")
+    sequences = projects[0].findall("sequence")
+    if len(sequences) != 1:
+        raise ValueError("Expected exactly one sequence.")
+    sequence = sequences[0]
+    if sequence.get("format") not in formats:
+        raise ValueError("Sequence references an unknown format.")
+    spine = sequence.find("spine")
+    if spine is None:
+        raise ValueError("Sequence spine is missing.")
+    clips = spine.findall("asset-clip")
+    if not clips:
+        raise ValueError("Sequence contains no asset clips.")
+
+    asset_by_id = assets
+    timeline_cursor = Fraction(0)
+    source_cursor = Fraction(0)
+    for number, clip in enumerate(clips, 1):
+        ref = clip.get("ref")
+        if ref not in asset_by_id:
+            raise ValueError(f"Clip {number} references an unknown asset.")
+        offset = parse_time(clip.get("offset", ""))
+        start = parse_time(clip.get("start", ""))
+        duration = parse_time(clip.get("duration", ""))
+        if duration <= 0 or offset != timeline_cursor or start != source_cursor:
+            raise ValueError(f"Clip {number} has a gap, overlap, or invalid duration.")
+        timeline_cursor += duration
+        source_cursor += duration
+
+    sequence_duration = parse_time(sequence.get("duration", ""))
+    if timeline_cursor != sequence_duration:
+        raise ValueError("Clip durations do not exactly cover the sequence.")
+
+    if len(assets) != 1:
+        raise ValueError("Expected one external source-media asset.")
+    asset = next(iter(assets.values()))
+    uri = asset.get("src", "")
+    parsed = urlparse(uri)
+    if parsed.scheme != "file":
+        raise ValueError("Source media must use a local file:// URI.")
+    media_path = Path(unquote(parsed.path))
+    if parsed.netloc and parsed.netloc not in ("", "localhost"):
+        media_path = Path(f"//{parsed.netloc}{unquote(parsed.path)}")
+    if not media_path.is_file():
+        raise ValueError(f"Referenced source media does not exist: {media_path}")
+    if expected_media is not None and media_path.resolve() != expected_media.resolve():
+        raise ValueError("FCPXML references a different source media file.")
+
+    return {
+        "valid": True,
+        "version": root.get("version"),
+        "clip_count": len(clips),
+        "sequence_duration_seconds": float(sequence_duration),
+        "media_path": str(media_path.resolve()),
+        "checks": [
+            "FCPXML XML structure and version",
+            "unique and resolvable resource references",
+            "contiguous source and timeline clip ranges",
+            "exact sequence duration coverage",
+            "existing local source-media reference",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fcpxml", type=Path, required=True)
+    parser.add_argument("--input", type=Path, help="Optional expected source media path")
+    args = parser.parse_args()
+    try:
+        report = validate_fcpxml(args.fcpxml, args.input)
+    except (OSError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"FCPXML validation passed: {report['clip_count']} clips, "
+          f"{report['sequence_duration_seconds']:.3f}s")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
