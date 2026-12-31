@@ -20,9 +20,10 @@ def _finite_number(value: object) -> float | None:
 
 
 def _safe_text(value: object, limit: int) -> str:
-    text = " ".join(str(value or "").replace("\t", " ").replace("\r", " ").replace("\n", " ").split())
+    raw = str(value if value is not None else "")
+    raw = "".join(char for char in raw if ord(char) >= 32 and not 127 <= ord(char) <= 159)
+    text = " ".join(raw.split())
     return text[:limit]
-
 
 def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict | None = None) -> dict:
     if not isinstance(plan, dict):
