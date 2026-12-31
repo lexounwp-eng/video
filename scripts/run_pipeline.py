@@ -261,22 +261,41 @@ def main() -> int:
             if code:
                 return code
 
-        premiere_timeline = [
+        fcpxml_timeline = [
             python, str(workspace / "scripts" / "export_premiere_fcpxml.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
             "--input", str(source),
-            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.fcpxml"),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_fcpxml.fcpxml"),
         ]
-        code = run_step("Premiere Pro editable review timeline export", premiere_timeline)
+        code = run_step("FCPXML interchange export", fcpxml_timeline)
+        if code:
+            return code
+
+        fcpxml_validation = [
+            python, str(workspace / "scripts" / "validate_premiere_fcpxml.py"),
+            "--fcpxml", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_fcpxml.fcpxml"),
+            "--input", str(source),
+        ]
+        code = run_step("FCPXML interchange structure and media-link validation", fcpxml_validation)
+        if code:
+            return code
+
+        premiere_timeline = [
+            python, str(workspace / "scripts" / "export_premiere_xml.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.xml"),
+        ]
+        code = run_step("Premiere Pro FCP7 XML review timeline export", premiere_timeline)
         if code:
             return code
 
         premiere_validation = [
-            python, str(workspace / "scripts" / "validate_premiere_fcpxml.py"),
-            "--fcpxml", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.fcpxml"),
+            python, str(workspace / "scripts" / "validate_premiere_xml.py"),
+            "--xml", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.xml"),
             "--input", str(source),
         ]
-        code = run_step("Premiere FCPXML structure and media-link validation", premiere_validation)
+        code = run_step("Premiere FCP7 XML structure and media-link validation", premiere_validation)
         if code:
             return code
 
