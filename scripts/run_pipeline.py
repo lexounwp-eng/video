@@ -194,6 +194,16 @@ def main() -> int:
         if code:
             return code
 
+        premiere_timeline = [
+            python, str(workspace / "scripts" / "export_premiere_fcpxml.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.fcpxml"),
+        ]
+        code = run_step("Premiere Pro editable review timeline export", premiere_timeline)
+        if code:
+            return code
+
     if not args.skip_render:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
