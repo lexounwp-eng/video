@@ -139,3 +139,28 @@ When a reference video is available, the pipeline combines the edit plan, shot-r
 ## Visual style comparison
 
 When both source and reference keyframe manifests exist, the pipeline writes `Out/Analysis/edit_plan/<source>_visual_style_comparison.json` and a browser-viewable `<source>_visual_style_comparison.html` report with source thumbnails and the three closest reference thumbnails for each shot. It compares small-frame RGB histograms, brightness, saturation, red/blue warmth, and luminance edge density, then lists the three closest reference shots for each source shot. It also computes a monotonic sequence-level alignment with dynamic time warping, preserving source/reference shot order. When scene intervals are available, the alignment combines visual descriptor distance (85%) with relative shot duration against each video's median (15%); otherwise it falls back to visual-only alignment. The HTML report exposes per-pair visual, relative-duration, and combined distances, plus path length and scene coverage. This is broad appearance-and-pacing guidance, not semantic matching or cut selection. Each candidate also includes a normalized per-dimension distance breakdown (histogram/color, brightness, saturation, warmth, and edge density) so reviewers can see which broad visual properties differ most; these values are diagnostics, not semantic confidence scores. These are broad visual-style matches only—not subject recognition, semantic matching, or cut instructions. All results require human review and no edits are applied.
+
+
+## Optional motion-graphics and reference-download toolchain
+
+The project supports two isolated motion engines without replacing the existing FFmpeg/Whisper pipeline:
+
+- **Remotion** — React-based programmatic video and motion graphics.
+- **HyperFrames** — HTML/CSS/GSAP compositions rendered to video.
+- **yt-dlp** — standalone Windows reference downloader; it does not depend on system Python.
+
+Install all three into the project workspace (including a project-local Node.js LTS runtime and npm cache):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\\scripts\\install_video_toolchain.ps1
+```
+
+Download a permitted reference video into `رفرنس/`:
+
+```powershell
+.\\scripts\\download_reference.ps1 "https://example.com/video"
+```
+
+Implementation and usage notes are in [motion/README.md](motion/README.md). Remotion and HyperFrames dependencies are isolated in separate project folders. Their `node_modules`, Node runtime, npm cache, yt-dlp binary, and media files are local-only and ignored by Git.
+
+The two engines are optional composition/rendering backends. They do not replace the conservative analysis/edit-plan workflow or authorize destructive automatic cuts. Original source footage is preserved.
