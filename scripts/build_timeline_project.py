@@ -326,6 +326,138 @@ def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
     return project
 
 
+def adjust_timeline_cut(project: dict, clip_id: str, edge: str, delta_frames: int) -> dict:
+    """Move a cut by whole frames while preserving full source coverage and linked tracks.
+
+    Positive delta moves a selected clip's start later, or its end later.
+    Only source-adjacent scenes in forward source order can share a cut.
+    """
+    if not isinstance(project, dict) or project.get("schema") != "kaveh-video-timeline" or project.get("schema_version") != 1:
+        raise ValueError("Unsupported timeline project.")
+    if edge not in {"start", "end"}:
+        raise ValueError("Edge must be start or end.")
+    if isinstance(delta_frames, bool) or not isinstance(delta_frames, int) or delta_frames == 0:
+        raise ValueError("Cut adjustment must be a non-zero integer frame count.")
+    tracks = {track.get("id"): track for track in project.get("tracks", []) if isinstance(track, dict)}
+    video_track = tracks.get("V1")
+    if not isinstance(video_track, dict) or not isinstance(video_track.get("clips"), list):
+        raise ValueError("Video track V1 is missing or invalid.")
+    video = sorted(video_track["clips"], key=lambda clip: clip.get("timeline_in_frame", -1)
+                   if isinstance(clip, dict) else -1)
+    if any(not isinstance(clip, dict) for clip in video):
+        raise ValueError("Video track contains an invalid clip.")
+    selected_index = next((i for i, clip in enumerate(video) if clip.get("id") == clip_id), None)
+    if selected_index is None:
+        raise ValueError("Selected video clip was not found.")
+    neighbor_index = selected_index - 1 if edge == "start" else selected_index + 1
+    if neighbor_index < 0 or neighbor_index >= len(video):
+        raise ValueError("The selected cut has no adjacent scene to adjust.")
+    selected, neighbor = video[selected_index], video[neighbor_index]
+    if edge == "start":
+        left, right = neighbor, selected
+    else:
+        left, right = selected, neighbor
+    boundary = left.get("source_out_frame")
+    if boundary != right.get("source_in_frame"):
+        raise ValueError("Cut adjustment requires adjacent scenes in original source order.")
+    left_in, right_out = left.get("source_in_frame"), right.get("source_out_frame")
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (boundary, left_in, right_out)):
+        raise ValueError("Adjacent source frame ranges are invalid.")
+    new_boundary = boundary + delta_frames
+    if new_boundary <= left_in or new_boundary >= right_out:
+        raise ValueError("Cut adjustment would remove an entire scene or exceed its source range.")
+
+    old_timeline = {
+        clip["id"]: (clip["timeline_in_frame"], clip["timeline_out_frame"])
+        for clip in video
+    }
+    if any(
+        not isinstance(value, int) or isinstance(value, bool)
+        for pair in old_timeline.values() for value in pair
+    ):
+        raise ValueError("Video timeline frame ranges are invalid.")
+    audio_track = tracks.get("A1", {})
+    audio_clips = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
+    audio_by_video = {}
+    for audio_clip in audio_clips:
+        if not isinstance(audio_clip, dict):
+            raise ValueError("Original audio track contains an invalid clip.")
+        linked_id = audio_clip.get("linked_video_id")
+        if linked_id in audio_by_video:
+            raise ValueError("Original audio has duplicate video links.")
+        audio_by_video[linked_id] = audio_clip
+    if audio_clips and set(audio_by_video) != {clip.get("id") for clip in video}:
+        raise ValueError("Original audio must have exactly one linked clip per video scene.")
+
+    affected_ids = {left["id"], right["id"]}
+    remapped_items = []
+    for track_id in ("T1", "M1"):
+        track = tracks.get(track_id, {})
+        items = track.get("clips", []) if isinstance(track, dict) else []
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError(f"{track_id} contains an invalid timeline item.")
+            start, end = item.get("timeline_in_frame"), item.get("timeline_out_frame")
+            if (isinstance(start, bool) or not isinstance(start, int)
+                    or isinstance(end, bool) or not isinstance(end, int)
+                    or start < 0 or end <= start):
+                raise ValueError(f"{track_id} contains invalid frame timing.")
+            owners = [
+                clip for clip in video
+                if start >= old_timeline[clip["id"]][0]
+                and end <= old_timeline[clip["id"]][1]
+            ]
+            if len(owners) != 1:
+                raise ValueError(f"{track_id} item crosses a scene boundary.")
+            owner = owners[0]
+            if owner["id"] not in affected_ids:
+                continue
+            source_in = owner["source_in_frame"]
+            old_start = old_timeline[owner["id"]][0]
+            absolute_start = source_in + start - old_start
+            absolute_end = source_in + end - old_start
+            new_source_in = new_boundary if owner is right else owner["source_in_frame"]
+            new_source_out = new_boundary if owner is left else owner["source_out_frame"]
+            if absolute_start < new_source_in or absolute_end > new_source_out:
+                raise ValueError(f"{track_id} item would fall outside its scene after this cut adjustment.")
+            new_timeline_start = (
+                old_start if owner is left else old_start + delta_frames
+            )
+            remapped_items.append((
+                item,
+                new_timeline_start + absolute_start - new_source_in,
+                new_timeline_start + absolute_end - new_source_in,
+            ))
+
+    # All constraints are checked; apply the paired cut atomically.
+    left["source_out_frame"] = new_boundary
+    right["source_in_frame"] = new_boundary
+    left_length = new_boundary - left["source_in_frame"]
+    right_length = right["source_out_frame"] - new_boundary
+    left["duration_frames"] = left_length
+    right["duration_frames"] = right_length
+    left["timeline_out_frame"] = left["timeline_in_frame"] + left_length
+    right["timeline_in_frame"] = left["timeline_out_frame"]
+    right["timeline_out_frame"] = right["timeline_in_frame"] + right_length
+    for video_clip in (left, right):
+        audio_clip = audio_by_video.get(video_clip["id"])
+        if audio_clip is not None:
+            for key in ("source_in_frame", "source_out_frame", "timeline_in_frame", "timeline_out_frame", "duration_frames"):
+                audio_clip[key] = video_clip[key]
+    for item, start, end in remapped_items:
+        item["timeline_in_frame"] = start
+        item["timeline_out_frame"] = end
+
+    policy = project.setdefault("editorial_policy", {})
+    policy["timeline_cut_adjusted"] = True
+    policy["note"] = (
+        "A scene boundary was adjusted manually by whole frames. Source coverage is preserved; "
+        "linked original audio, subtitles and review markers remain synchronized."
+    )
+    return project
+
+
+
 def update_review_status(project: dict, track_id: str, clip_id: str,
                          status: str, note: str = "") -> dict:
     """Record a human review decision without applying edits or changing source timing."""
