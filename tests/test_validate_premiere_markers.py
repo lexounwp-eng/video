@@ -93,6 +93,22 @@ class PremiereMarkerValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly four fields"):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
 
+    def test_rejects_oversized_integer_timing_without_overflow(self):
+        for field in ("source_duration",):
+            self.data[field] = 10 ** 10000
+            self.write()
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "source duration"):
+                validate_marker_sidecars(self.report, self.tsv, 4.0)
+            self.data[field] = 4.0
+        self.data["markers"][0]["time"] = 10 ** 10000
+        self.write()
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+        self.data["markers"][0]["time"] = 0.0
+        self.write()
+        with self.assertRaisesRegex(ValueError, "Expected source duration"):
+            validate_marker_sidecars(self.report, self.tsv, 10 ** 10000)
+
     def test_rejects_non_string_marker_kind(self):
         self.data["markers"][0]["kind"] = []
         self.write()

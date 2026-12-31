@@ -12,6 +12,15 @@ from pathlib import Path
 
 ALLOWED_KINDS = {"scene", "silence", "speech_pause"}
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
 
 def validate_marker_sidecars(report_path: Path, tsv_path: Path,
                              expected_duration: float | None = None) -> dict:
@@ -22,14 +31,12 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
         raise ValueError(f"Could not read Premiere marker sidecars: {exc}") from exc
     if not isinstance(report, dict) or report.get("schema_version") != 1:
         raise ValueError("Premiere marker report has an unsupported schema.")
-    duration = report.get("source_duration")
-    if (isinstance(duration, bool) or not isinstance(duration, (int, float))
-            or not math.isfinite(duration) or duration <= 0):
+    duration = _finite_number(report.get("source_duration"))
+    if duration is None or duration <= 0:
         raise ValueError("Marker source duration must be finite and positive.")
     if expected_duration is not None:
-        if (isinstance(expected_duration, bool)
-                or not isinstance(expected_duration, (int, float))
-                or not math.isfinite(expected_duration) or expected_duration <= 0):
+        expected_duration = _finite_number(expected_duration)
+        if expected_duration is None or expected_duration <= 0:
             raise ValueError("Expected source duration must be finite and positive.")
         if abs(duration - expected_duration) > 0.05:
             raise ValueError("Marker duration does not match the source media duration.")
@@ -47,11 +54,9 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
     for index, marker in enumerate(markers, 1):
         if not isinstance(marker, dict):
             raise ValueError(f"Marker {index} must be an object.")
-        time_value, marker_duration = marker.get("time"), marker.get("duration")
-        if (isinstance(time_value, bool) or isinstance(marker_duration, bool)
-                or not isinstance(time_value, (int, float))
-                or not isinstance(marker_duration, (int, float))
-                or not math.isfinite(time_value) or not math.isfinite(marker_duration)
+        time_value = _finite_number(marker.get("time"))
+        marker_duration = _finite_number(marker.get("duration"))
+        if (time_value is None or marker_duration is None
                 or time_value < 0 or marker_duration < 0
                 or time_value + marker_duration > duration + 0.001):
             raise ValueError(f"Marker {index} has invalid timing or exceeds source duration.")
