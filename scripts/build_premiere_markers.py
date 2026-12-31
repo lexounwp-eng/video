@@ -25,8 +25,9 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain segments.")
-    if isinstance(max_markers, bool) or not isinstance(max_markers, int) or max_markers < 1:
-        raise ValueError("max_markers must be a positive integer.")
+    if (isinstance(max_markers, bool) or not isinstance(max_markers, int)
+            or max_markers < 1 or max_markers > 500):
+        raise ValueError("max_markers must be an integer between 1 and 500.")
 
     markers = []
     previous_out = 0.0
