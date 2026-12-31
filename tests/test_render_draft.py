@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_subtitle_style, ffmpeg_filter_path, validate_render
+from render_draft import build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -16,6 +16,42 @@ class RenderDraftTests(unittest.TestCase):
         rendered = ffmpeg_filter_path(Path("D:/folder/file.srt"))
         self.assertIn("D" + chr(92) + ":", rendered)
 
+
+
+
+class AssSubtitleValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(__file__).resolve().parent / "_test_word_highlight.ass"
+        self.content = """[Script Info]
+ScriptType: v4.00+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.40,Default,,0,0,0,,Hello
+Dialogue: 0,0:00:00.40,0:00:00.90,Default,,0,0,0,,World
+"""
+
+    def tearDown(self):
+        if self.path.exists():
+            self.path.unlink()
+
+    def test_parses_ass_time(self):
+        self.assertEqual(parse_ass_time("0:01:02.50"), 62.5)
+
+    def test_accepts_valid_non_overlapping_events(self):
+        self.path.write_text(self.content, encoding="utf-8")
+        self.assertEqual(validate_ass_file(self.path, 1.0), [])
+
+    def test_rejects_overlapping_events(self):
+        self.path.write_text(self.content.replace("0:00:00.40,0:00:00.90", "0:00:00.30,0:00:00.90"), encoding="utf-8")
+        self.assertTrue(any("overlap" in error for error in validate_ass_file(self.path, 1.0)))
+
+    def test_rejects_events_after_source_duration(self):
+        self.path.write_text(self.content, encoding="utf-8")
+        self.assertTrue(any("after the source duration" in error for error in validate_ass_file(self.path, 0.5)))
+
+    def test_rejects_empty_ass_file(self):
+        self.path.write_text("[Events]\\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\\n", encoding="utf-8")
+        self.assertTrue(any("no Dialogue" in error for error in validate_ass_file(self.path, 1.0)))
 
 
 class SubtitleStyleTests(unittest.TestCase):
