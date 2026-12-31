@@ -9,6 +9,18 @@ import subprocess
 import sys
 from pathlib import Path
 
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
+
+
+def find_reference(folder: Path) -> Path | None:
+    if not folder.exists():
+        return None
+    candidates = sorted(
+        path for path in folder.iterdir()
+        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+    )
+    return candidates[0] if candidates else None
+
 
 def run_step(label: str, command: list[str]) -> int:
     print(f"\n=== {label} ===", flush=True)
@@ -63,6 +75,29 @@ def main() -> int:
         code = run_step("Scene boundary analysis", scene_analysis)
         if code:
             return code
+
+        reference = find_reference(workspace / "رفرنس")
+        if reference is not None:
+            reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
+            reference_scene_analysis = [
+                python, str(workspace / "scripts" / "analyze_scenes.py"),
+                "--input", str(reference), "--output", str(reference_scene_report),
+            ]
+            code = run_step("Reference scene boundary analysis", reference_scene_analysis)
+            if code:
+                return code
+            rhythm_report = workspace / "Out" / "Analysis" / "edit_plan" / f"{source.stem}_rhythm_comparison.json"
+            rhythm_comparison = [
+                python, str(workspace / "scripts" / "analyze_edit_rhythm.py"),
+                "--source-scenes", str(workspace / "Out" / "Analysis" / "scenes" / f"{source.stem}_scenes.json"),
+                "--reference-scenes", str(reference_scene_report),
+                "--output", str(rhythm_report),
+            ]
+            code = run_step("Source/reference shot rhythm comparison", rhythm_comparison)
+            if code:
+                return code
+        else:
+            print("\\nNo reference video found in the رفرنس folder; cadence comparison skipped.")
 
         keyframes = [
             python, str(workspace / "scripts" / "extract_scene_keyframes.py"),
