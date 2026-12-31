@@ -15,7 +15,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, Qt, QTimer
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
@@ -43,6 +43,7 @@ class StudioWindow(QMainWindow):
         self.root = self._resolve_workspace_root()
         self.process: QProcess | None = None
         self.tool_process: QProcess | None = None
+        self.tool_action_after_finish: str | None = None
         self.external_apps = self._load_external_apps()
         self.started_at = 0.0
         self.current_mode = ""
@@ -252,11 +253,14 @@ class StudioWindow(QMainWindow):
         check.clicked.connect(self._check_toolchain)
         remotion = QPushButton("اجرای محیط Remotion")
         remotion.clicked.connect(self._launch_remotion)
+        install_node = QPushButton("نصب Node.js داخل پوشه پروژه")
+        install_node.clicked.connect(self._install_project_node)
         analysis = QPushButton("گزارش تحلیل رفرنس")
         analysis.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "reference_motion"))
         actions.addWidget(check, 0, 0)
         actions.addWidget(remotion, 0, 1)
-        actions.addWidget(analysis, 1, 0)
+        actions.addWidget(install_node, 1, 0)
+        actions.addWidget(analysis, 1, 1)
         engine_box.addLayout(actions)
         self.tool_status = QTextEdit()
         self.tool_status.setReadOnly(True)
@@ -292,9 +296,12 @@ class StudioWindow(QMainWindow):
     def _check_toolchain(self) -> None:
         python = self.root / "tools" / "python310" / "python.exe"
         ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
+        node_home = self.root / "tools" / "node" / "22.24.0"
         checks = [
             ("Python پروژه", python.is_file(), str(python)),
             ("FFmpeg پروژه", ffmpeg.is_file(), str(ffmpeg)),
+            ("Node.js پروژه", (node_home / "node.exe").is_file(), str(node_home / "node.exe")),
+            ("npm پروژه", (node_home / "node_modules" / "npm" / "bin" / "npm-cli.js").is_file(), "tools/node/22.24.0/node_modules/npm/bin/npm-cli.js"),
             ("Whisper small", (self.root / "models" / "whisper" / "small.pt").is_file(), "models/whisper/small.pt"),
             ("RealESRGAN", (self.root / "models" / "image" / "RealESRGAN_x4plus.pth").is_file(), "models/image/RealESRGAN_x4plus.pth"),
             ("Remotion dependencies", (self.root / "motion" / "remotion" / "node_modules").is_dir(), "motion/remotion/node_modules"),
@@ -306,26 +313,76 @@ class StudioWindow(QMainWindow):
             for name, ok, detail in checks
         ))
 
-    def _launch_remotion(self) -> None:
-        package_dir = self.root / "motion" / "remotion"
-        npm = self.root / "tools" / "node" / "npm.cmd"
-        if not npm.is_file():
-            QMessageBox.warning(self, "Node.js موجود نیست", "Runtime محلی Node/npm در tools/node پیدا نشد.")
-            return
-        if not (package_dir / "node_modules").is_dir():
-            QMessageBox.warning(self, "وابستگی Remotion موجود نیست", "وابستگی‌های Remotion باید داخل motion/remotion نصب شوند.")
-            return
+    def _install_project_node(self) -> None:
         if self.tool_process and self.tool_process.state() != QProcess.NotRunning:
             QMessageBox.information(self, "ابزار فعال", "یک ابزار دیگر در حال اجراست.")
             return
+        python = self.root / "tools" / "python310" / "python.exe"
+        if not python.is_file():
+            python = Path(sys.executable)
+        installer = self.root / "scripts" / "install_project_node.py"
         self.tool_process = QProcess(self)
-        self.tool_process.setWorkingDirectory(str(package_dir))
-        self.tool_process.setProgram(str(npm))
-        self.tool_process.setArguments(["run", "dev"])
+        self.tool_action_after_finish = "refresh_tools"
+        self.tool_process.setWorkingDirectory(str(self.root))
+        self.tool_process.setProgram(str(python))
+        self.tool_process.setArguments([str(installer), "--workspace", str(self.root)])
         self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
         self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
+        self.tool_process.finished.connect(self._tool_process_finished)
         self.tool_process.start()
-        self._log("محیط Remotion از مرکز ابزارها اجرا شد.")
+        self._log("نصب Runtime محلی Node.js شروع شد.")
+
+    def _start_project_npm(self, arguments: list[str], *, after_finish: str | None = None) -> None:
+        if self.tool_process and self.tool_process.state() != QProcess.NotRunning:
+            QMessageBox.information(self, "ابزار فعال", "یک ابزار دیگر در حال اجراست.")
+            return
+        node_home = self.root / "tools" / "node" / "22.24.0"
+        node = node_home / "node.exe"
+        npm_cli = node_home / "node_modules" / "npm" / "bin" / "npm-cli.js"
+        if not node.is_file() or not npm_cli.is_file():
+            QMessageBox.warning(self, "Node.js موجود نیست", "ابتدا Node.js پروژه‌ای را از همین مرکز ابزارها نصب کنید.")
+            return
+        self.tool_process = QProcess(self)
+        self.tool_action_after_finish = after_finish
+        self.tool_process.setWorkingDirectory(str(self.root / "motion" / "remotion"))
+        environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("npm_config_cache", str(self.root / "tools" / "node" / "npm-cache"))
+        environment.insert("npm_config_audit", "false")
+        environment.insert("npm_config_fund", "false")
+        self.tool_process.setProcessEnvironment(environment)
+        self.tool_process.setProgram(str(node))
+        self.tool_process.setArguments([str(npm_cli), *arguments])
+        self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
+        self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
+        self.tool_process.finished.connect(self._tool_process_finished)
+        self.tool_process.start()
+
+    def _launch_remotion(self) -> None:
+        package_dir = self.root / "motion" / "remotion"
+        if not package_dir.is_dir():
+            QMessageBox.warning(self, "Remotion موجود نیست", "پروژه Remotion در motion/remotion پیدا نشد.")
+            return
+        node = self.root / "tools" / "node" / "22.24.0" / "node.exe"
+        if not node.is_file():
+            QMessageBox.information(self, "Node.js نصب نشده", "ابتدا دکمه نصب Node.js داخل پوشه پروژه را بزنید.")
+            return
+        if not (package_dir / "node_modules").is_dir():
+            self._log("نصب وابستگی‌های Remotion در پوشه پروژه آغاز شد.")
+            self._start_project_npm(
+                ["install", "--package-lock=false", "--no-audit", "--no-fund"],
+                after_finish="launch_remotion",
+            )
+            return
+        self._start_project_npm(["run", "dev"])
+
+    def _tool_process_finished(self, exit_code: int, exit_status: QProcess.ExitStatus) -> None:
+        action = self.tool_action_after_finish
+        self.tool_action_after_finish = None
+        success = exit_code == 0 and exit_status == QProcess.NormalExit
+        self._log(f"پایان ابزار داخلی؛ exit_code={exit_code}; success={success}")
+        self._check_toolchain()
+        if success and action == "launch_remotion":
+            self._launch_remotion()
 
     def _read_tool_output(self) -> None:
         if self.tool_process:
