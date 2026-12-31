@@ -109,6 +109,14 @@ def main() -> int:
         if code:
             return code
 
+        contact_sheet = [
+            python, str(workspace / "scripts" / "build_keyframe_contact_sheet.py"),
+            "--manifest", str(workspace / "Out" / "Analysis" / "keyframes" / source.stem / "keyframes.json"),
+        ]
+        code = run_step("Scene keyframe contact sheet", contact_sheet)
+        if code:
+            return code
+
         audio_analysis = [
             python, str(workspace / "scripts" / "analyze_audio.py"),
             "--input", str(source),
