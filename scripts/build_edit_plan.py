@@ -21,7 +21,8 @@ def load_json(path: Path) -> dict:
 
 
 def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict | None = None,
-                    silence_review_min: float = 0.6) -> dict:
+                    silence_review_min: float = 0.6,
+                    speech_map_data: dict | None = None) -> dict:
     duration = float(scenes_data.get("duration_seconds", 0))
     scenes = scenes_data.get("scenes", [])
     cues = transcript_data.get("segments", [])
@@ -70,6 +71,40 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                     "end": min(silence_end, duration),
                 })
                 previous_silence_end = silence_end
+
+    normalized_speech_pauses = []
+    if speech_map_data is not None:
+        if not isinstance(speech_map_data, dict):
+            raise ValueError("Speech map must be a JSON object.")
+        try:
+            speech_duration = float(speech_map_data["duration_seconds"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Speech map duration is invalid.") from exc
+        if not math.isfinite(speech_duration) or abs(speech_duration - duration) > 0.1:
+            raise ValueError("Speech map duration does not match the scene report.")
+        pauses = speech_map_data.get("pause_candidates")
+        if not isinstance(pauses, list):
+            raise ValueError("Speech map pause_candidates must be a list.")
+        previous_pause_end = 0.0
+        for index, pause in enumerate(pauses, start=1):
+            if not isinstance(pause, dict):
+                raise ValueError(f"Speech map pause {index} must be an object.")
+            try:
+                pause_start, pause_end = float(pause["start"]), float(pause["end"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Speech map pause {index} has invalid timing.") from exc
+            if (not math.isfinite(pause_start) or not math.isfinite(pause_end)
+                    or pause_start < 0 or pause_end <= pause_start
+                    or pause_end > duration + 0.05
+                    or pause_start < previous_pause_end - 0.001):
+                raise ValueError(f"Speech map pause {index} has invalid or overlapping timing.")
+            normalized_speech_pauses.append({
+                "start": pause_start, "end": min(pause_end, duration),
+                "kind": str(pause.get("kind", "pause")),
+                "silence_overlap_seconds": pause.get("silence_overlap_seconds", 0.0),
+                "review_hint": str(pause.get("review_hint", "Review pause; do not auto-cut.")),
+            })
+            previous_pause_end = pause_end
 
     normalized_cues = []
     for cue in cues:
@@ -132,6 +167,22 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                     "reason": "Detected silence outside Whisper transcript timing; verify audio and visual continuity before any trim.",
                     "requires_human_review": True,
                 })
+        speech_pauses = []
+        for pause in normalized_speech_pauses:
+            pause_start = max(source_in, pause["start"])
+            pause_end = min(source_out, pause["end"])
+            if pause_end > pause_start:
+                speech_pauses.append({
+                    "start": round(pause_start, 3),
+                    "end": round(pause_end, 3),
+                    "duration": round(pause_end - pause_start, 3),
+                    "kind": pause["kind"],
+                    "silence_overlap_seconds": round(min(
+                        pause["silence_overlap_seconds"], pause_end - pause_start
+                    ), 3),
+                    "review_hint": pause["review_hint"],
+                    "requires_human_review": True,
+                })
         plan_segments.append({
             "segment": index,
             "source_in": round(source_in, 3),
@@ -144,6 +195,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             "audio_silence_intervals": audio_silences,
             "audio_silence_duration": round(silence_duration, 3),
             "pause_review_candidates": pause_review_candidates,
+            "speech_pause_candidates": speech_pauses,
             "decision": "REVIEW",
             "reason": "Visual scene boundary only; no automatic removal or cut decision is made.",
             "requires_human_review": True,
@@ -155,6 +207,9 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         for segment in plan_segments
         for candidate in segment["pause_review_candidates"]
     ]
+    all_speech_pauses = [
+        pause for segment in plan_segments for pause in segment["speech_pause_candidates"]
+    ]
     review_summary = {
         "scene_count": len(plan_segments),
         "segments_requiring_human_review": sum(
@@ -163,6 +218,10 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         "possible_trim_candidate_count": len(all_pause_candidates),
         "possible_trim_candidate_duration_seconds": round(
             sum(candidate["duration"] for candidate in all_pause_candidates), 3
+        ),
+        "speech_pause_candidate_count": len(all_speech_pauses),
+        "speech_pause_candidate_duration_seconds": round(
+            sum(pause["duration"] for pause in all_speech_pauses), 3
         ),
         "automatic_cuts_applied": 0,
         "source_coverage_preserved": True,
@@ -176,6 +235,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         "decision_policy": "Conservative: preserve all source intervals; silence-based trim candidates are advisory and require human review.",
         "silence_review_min_seconds": silence_review_min,
         "audio_analysis_included": audio_data is not None,
+        "speech_map_included": speech_map_data is not None,
         "review_summary": review_summary,
         "segments": plan_segments,
     }
@@ -186,6 +246,8 @@ def main() -> int:
     parser.add_argument("--scenes", type=Path, required=True)
     parser.add_argument("--transcript", type=Path, required=True)
     parser.add_argument("--audio", type=Path)
+    parser.add_argument("--speech-map", type=Path,
+                        help="Optional transcript-aligned speech/pause map JSON")
     parser.add_argument("--silence-review-min", type=float, default=0.6,
                         help="Minimum silence duration to flag for manual trim review (default: 0.6s)")
     parser.add_argument("--output", type=Path, required=True)
@@ -193,8 +255,9 @@ def main() -> int:
 
     try:
         audio_data = load_json(args.audio) if args.audio else None
+        speech_map_data = load_json(args.speech_map) if args.speech_map else None
         plan = build_edit_plan(load_json(args.scenes), load_json(args.transcript), audio_data,
-                               args.silence_review_min)
+                               args.silence_review_min, speech_map_data)
     except (ValueError, TypeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
