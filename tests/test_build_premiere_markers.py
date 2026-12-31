@@ -91,6 +91,14 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_markers(plan)
 
+    def test_rejects_marker_limit_above_importer_cap(self):
+        with self.assertRaisesRegex(ValueError, "between 1 and 500"):
+            build_markers(self.plan, max_markers=501)
+
+    def test_rejects_boolean_marker_limit(self):
+        with self.assertRaisesRegex(ValueError, "between 1 and 500"):
+            build_markers(self.plan, max_markers=True)
+
     def test_enforces_marker_limit(self):
         with self.assertRaisesRegex(ValueError, "safety limit"):
             build_markers(self.plan, max_markers=2)
