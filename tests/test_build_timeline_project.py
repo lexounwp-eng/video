@@ -238,7 +238,7 @@ class TimelineProjectTests(unittest.TestCase):
     def test_cut_adjustment_is_atomic_when_subtitle_would_be_trimmed(self):
         project = build_timeline_project(
             self.plan, self.source, self.media,
-            [{"timeline_in_frame": 48, "timeline_out_frame": 50, "text": "مرز"}],
+            [{"timeline_in_frame": 50, "timeline_out_frame": 52, "text": "مرز"}],
         )
         before = __import__("copy").deepcopy(project)
         with self.assertRaisesRegex(ValueError, "outside its scene"):
