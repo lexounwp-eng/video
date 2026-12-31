@@ -146,6 +146,7 @@ class PremiereMarkerTests(unittest.TestCase):
         scene = next(item for item in result["markers"] if item["kind"] == "scene")
         self.assertIn("HIGH (72.0/100)", scene["comments"])
         self.assertIn("Alternate-shot options: 1", scene["comments"])
+        self.assertIn("Best alternate: scene 2", scene["comments"])
 
     def test_rejects_incomplete_reference_review_coverage(self):
         review = {"scenes": [{"source_scene": 1, "review_priority_score": 20, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []}]}
