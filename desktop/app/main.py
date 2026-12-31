@@ -180,6 +180,25 @@ class StudioWindow(QMainWindow):
         self.aspect_choice.addItem("مربع 1:1 (1080×1080)", "1080x1080")
         left_box.addWidget(QLabel("نسبت تصویر خروجی"))
         left_box.addWidget(self.aspect_choice)
+        self.fit_choice = QComboBox()
+        self.fit_choice.addItem("پر کردن کادر با برش کنترل‌شده", "crop")
+        self.fit_choice.addItem("حفظ کامل تصویر با حاشیه", "pad")
+        left_box.addWidget(QLabel("نحوه تطبیق تصویر با کادر"))
+        left_box.addWidget(self.fit_choice)
+        self.music_path: Path | None = None
+        music_row = QHBoxLayout()
+        self.music_button = QPushButton("انتخاب موسیقی پس‌زمینه")
+        self.music_button.clicked.connect(self._choose_music)
+        self.music_clear_button = QPushButton("حذف موسیقی")
+        self.music_clear_button.clicked.connect(self._clear_music)
+        self.music_clear_button.setEnabled(False)
+        music_row.addWidget(self.music_button)
+        music_row.addWidget(self.music_clear_button)
+        left_box.addLayout(music_row)
+        self.music_label = QLabel("موسیقی انتخاب نشده؛ صدای اصلی حفظ می‌شود.")
+        self.music_label.setObjectName("muted")
+        self.music_label.setWordWrap(True)
+        left_box.addWidget(self.music_label)
         self.motion_choice = QComboBox()
         self.motion_choice.addItems(["طبیعی و مستند", "حرکت ظریف", "پویا"])
         left_box.addWidget(QLabel("حرکت دوربین"))
@@ -677,6 +696,22 @@ class StudioWindow(QMainWindow):
         script = self.root / "scripts" / "analyze_reference_motion.py"
         self._start_process("reference_analysis", [str(python), str(script)])
 
+    def _choose_music(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب موسیقی پس‌زمینه", str(self.root),
+            "Audio files (*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.opus);;All files (*.*)",
+        )
+        if not path:
+            return
+        self.music_path = Path(path).resolve()
+        self.music_label.setText(self.music_path.name)
+        self.music_clear_button.setEnabled(True)
+
+    def _clear_music(self) -> None:
+        self.music_path = None
+        self.music_label.setText("موسیقی انتخاب نشده؛ صدای اصلی حفظ می‌شود.")
+        self.music_clear_button.setEnabled(False)
+
     def _start_production(self) -> None:
         source_value = self.source_choice.currentData()
         if not source_value:
@@ -694,6 +729,13 @@ class StudioWindow(QMainWindow):
             command.append("--skip-render")
         dimensions = self.aspect_choice.currentData().split("x")
         command.extend(["--width", dimensions[0], "--height", dimensions[1]])
+        fit_mode = self.fit_choice.currentData()
+        command.extend(["--fit-mode", fit_mode])
+        if self.music_path is not None:
+            if not self.music_path.is_file():
+                QMessageBox.warning(self, "موسیقی در دسترس نیست", "فایل موسیقی انتخاب‌شده پیدا نشد.")
+                return
+            command.extend(["--music", str(self.music_path), "--music-gain", "0.12"])
         motion = {0: "documentary", 1: "subtle", 2: "dynamic"}[self.motion_choice.currentIndex()]
         command.extend(["--camera-motion", motion])
         settings = {
@@ -703,6 +745,9 @@ class StudioWindow(QMainWindow):
             "width": int(dimensions[0]),
             "height": int(dimensions[1]),
             "camera_motion": motion,
+            "fit_mode": fit_mode,
+            "music": self.music_path.name if self.music_path else None,
+            "music_gain": 0.12 if self.music_path else 0.0,
             "render_enabled": self.profile_choice.currentIndex() != 3,
         }
         self._start_process("video_production", command, settings)
