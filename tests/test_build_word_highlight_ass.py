@@ -19,7 +19,7 @@ class WordHighlightAssTests(unittest.TestCase):
     def test_builds_one_dialogue_per_word_with_highlight_color(self):
         output = build_ass(self.payload)
         self.assertEqual(output.count("Dialogue:"), 2)
-        self.assertIn(r"{\\c&H000000FF}", output)
+        self.assertIn(r"{\c&H000000FF}", output)
         self.assertIn("Vazirmatn", output)
 
     def test_rejects_missing_word_timestamps(self):
