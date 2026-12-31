@@ -3,6 +3,7 @@
   "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_word_highlight.ass",
   "subtitle_format": "ass",
   "graphics_ass": null,
+  "audio_override": null,
   "audio_processing": {
     "mode": "loudnorm",
     "requested_mode": "loudnorm",
@@ -15,7 +16,8 @@
   "output_profile": {
     "width": 1080,
     "height": 1920,
-    "fit_mode": "crop"
+    "fit_mode": "crop",
+    "camera_motion": "subtle"
   },
   "source_probe": {
     "programs": [],
@@ -26,13 +28,15 @@
         "codec_type": "video",
         "width": 3840,
         "height": 2160,
+        "avg_frame_rate": "2246000/74861",
         "side_data_list": [
           {}
         ]
       },
       {
         "codec_name": "aac",
-        "codec_type": "audio"
+        "codec_type": "audio",
+        "avg_frame_rate": "0/0"
       }
     ],
     "format": {
@@ -48,16 +52,18 @@
         "codec_name": "h264",
         "codec_type": "video",
         "width": 1080,
-        "height": 1920
+        "height": 1920,
+        "avg_frame_rate": "515259/17174"
       },
       {
         "codec_name": "aac",
-        "codec_type": "audio"
+        "codec_type": "audio",
+        "avg_frame_rate": "0/0"
       }
     ],
     "format": {
-      "duration": "37.433333",
-      "size": "37898352"
+      "duration": "37.430500",
+      "size": "36053518"
     }
   },
   "subtitle_style": {

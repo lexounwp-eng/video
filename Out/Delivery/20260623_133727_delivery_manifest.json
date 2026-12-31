@@ -7,7 +7,7 @@
     "copied_into_delivery": false
   },
   "workspace": "E:\\AI Video Editing",
-  "run_started_at": 1798733828.5974207,
+  "run_started_at": 1798739649.3634436,
   "ready": true,
   "required_missing": [],
   "summary": {
@@ -27,7 +27,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 826,
-      "modified_timestamp": 1798733835.3339863,
+      "modified_timestamp": 1798739656.256027,
       "note": ""
     },
     {
@@ -37,7 +37,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 375,
-      "modified_timestamp": 1798733842.7418761,
+      "modified_timestamp": 1798739665.6452644,
       "note": ""
     },
     {
@@ -47,7 +47,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 462,
-      "modified_timestamp": 1798733844.8066902,
+      "modified_timestamp": 1798739667.5782106,
       "note": ""
     },
     {
@@ -57,7 +57,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 1307,
-      "modified_timestamp": 1798733844.8452342,
+      "modified_timestamp": 1798739667.6199546,
       "note": ""
     },
     {
@@ -67,7 +67,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 369,
-      "modified_timestamp": 1798733845.1446528,
+      "modified_timestamp": 1798739667.899853,
       "note": ""
     },
     {
@@ -77,7 +77,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 5219,
-      "modified_timestamp": 1798733852.5770197,
+      "modified_timestamp": 1798739678.8716376,
       "note": ""
     },
     {
@@ -87,7 +87,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 15709,
-      "modified_timestamp": 1798733852.1489172,
+      "modified_timestamp": 1798739678.312979,
       "note": ""
     },
     {
@@ -97,7 +97,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 1187,
-      "modified_timestamp": 1798733852.1499178,
+      "modified_timestamp": 1798739678.3139787,
       "note": ""
     },
     {
@@ -107,7 +107,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 778,
-      "modified_timestamp": 1798733852.1489172,
+      "modified_timestamp": 1798739678.3139787,
       "note": ""
     },
     {
@@ -117,7 +117,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 1267,
-      "modified_timestamp": 1798733852.6148129,
+      "modified_timestamp": 1798739678.9151208,
       "note": ""
     },
     {
@@ -127,7 +127,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 307,
-      "modified_timestamp": 1798733852.6148129,
+      "modified_timestamp": 1798739678.9151208,
       "note": ""
     },
     {
@@ -136,8 +136,8 @@
       "path": "Out/Analysis/transcript/20260623_133727_word_highlight.ass",
       "status": "available",
       "required": false,
-      "size_bytes": 25464,
-      "modified_timestamp": 1798733852.6536505,
+      "size_bytes": 25392,
+      "modified_timestamp": 1798739678.9549754,
       "note": "Optional; the renderer falls back to clean SRT."
     },
     {
@@ -147,7 +147,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 6211,
-      "modified_timestamp": 1798733852.691659,
+      "modified_timestamp": 1798739678.9942453,
       "note": ""
     },
     {
@@ -157,7 +157,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 942,
-      "modified_timestamp": 1798733852.8857155,
+      "modified_timestamp": 1798739679.185108,
       "note": "Modern Final Cut Pro XML interchange; not directly importable by Premiere Pro."
     },
     {
@@ -167,7 +167,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 5374,
-      "modified_timestamp": 1798733861.255512,
+      "modified_timestamp": 1798739688.6203659,
       "note": "Legacy Final Cut Pro 7 XML (XMEML v5) for Premiere Pro import; review after import."
     },
     {
@@ -177,7 +177,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 241,
-      "modified_timestamp": 1798733852.7714815,
+      "modified_timestamp": 1798739679.0783587,
       "note": "Optional marker import in the Premiere JSX helper; all trim suggestions remain unapproved."
     },
     {
@@ -187,7 +187,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 485,
-      "modified_timestamp": 1798733852.7714815,
+      "modified_timestamp": 1798739679.0783587,
       "note": "Machine-readable source for the Premiere marker sidecar."
     },
     {
@@ -197,7 +197,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 3259,
-      "modified_timestamp": 1798733861.4317503,
+      "modified_timestamp": 1798739688.7838852,
       "note": ""
     },
     {
@@ -217,7 +217,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 2795,
-      "modified_timestamp": 1798733861.5445354,
+      "modified_timestamp": 1798739688.8860495,
       "note": "Review-only proposal; no automatic cuts are applied."
     },
     {
@@ -227,7 +227,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 829,
-      "modified_timestamp": 1798733843.7209122,
+      "modified_timestamp": 1798739666.5588443,
       "note": ""
     },
     {
@@ -237,7 +237,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 1601,
-      "modified_timestamp": 1798733844.416904,
+      "modified_timestamp": 1798739667.2053857,
       "note": ""
     },
     {
@@ -247,7 +247,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 2029,
-      "modified_timestamp": 1798733844.455482,
+      "modified_timestamp": 1798739667.2428684,
       "note": ""
     },
     {
@@ -257,7 +257,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 2605,
-      "modified_timestamp": 1798733843.7683291,
+      "modified_timestamp": 1798739666.6016493,
       "note": ""
     },
     {
@@ -267,7 +267,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 3923,
-      "modified_timestamp": 1798733845.029328,
+      "modified_timestamp": 1798739667.7940779,
       "note": ""
     },
     {
@@ -277,7 +277,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 4029,
-      "modified_timestamp": 1798733845.0309746,
+      "modified_timestamp": 1798739667.7950783,
       "note": ""
     },
     {
@@ -287,7 +287,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 9363,
-      "modified_timestamp": 1798733852.7327414,
+      "modified_timestamp": 1798739679.0356495,
       "note": ""
     },
     {
@@ -297,7 +297,7 @@
       "status": "available",
       "required": true,
       "size_bytes": 5065,
-      "modified_timestamp": 1798733852.7327414,
+      "modified_timestamp": 1798739679.0356495,
       "note": ""
     },
     {
@@ -316,8 +316,8 @@
       "path": "Out/Drafts/20260623_133727_draft.mp4",
       "status": "available",
       "required": true,
-      "size_bytes": 37898352,
-      "modified_timestamp": 1798733886.338269,
+      "size_bytes": 36053518,
+      "modified_timestamp": 1798739705.127563,
       "note": ""
     },
     {
@@ -326,8 +326,8 @@
       "path": "Out/Drafts/20260623_133727_draft.json",
       "status": "available",
       "required": true,
-      "size_bytes": 1791,
-      "modified_timestamp": 1798733886.4774911,
+      "size_bytes": 2005,
+      "modified_timestamp": 1798739705.2323453,
       "note": ""
     }
   ],
