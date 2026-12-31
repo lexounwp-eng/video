@@ -74,6 +74,69 @@ def descriptor_distance(left: dict, right: dict) -> float:
     return sum(WEIGHTS[key] * value for key, value in distances.items())
 
 
+def align_visual_sequences(source_items: list[dict], reference_items: list[dict],
+                           source_descriptors: list[dict], reference_descriptors: list[dict]) -> dict:
+    """Monotonic dynamic-time-warping alignment of two shot sequences."""
+    if not source_items or not reference_items:
+        raise ValueError("Sequence alignment requires non-empty source and reference shots.")
+    if len(source_items) != len(source_descriptors) or len(reference_items) != len(reference_descriptors):
+        raise ValueError("Sequence alignment descriptors do not match shot counts.")
+
+    rows, columns = len(source_items), len(reference_items)
+    costs = []
+    for i in range(rows):
+        row = []
+        for j in range(columns):
+            visual = descriptor_distance(source_descriptors[i], reference_descriptors[j])
+            source_time = source_items[i]["timestamp"]
+            reference_time = reference_items[j]["timestamp"]
+            # Duration is not available in the keyframe manifest; keep this alignment strictly visual.
+            row.append(visual)
+        costs.append(row)
+
+    dp = [[float("inf")] * columns for _ in range(rows)]
+    previous = [[None] * columns for _ in range(rows)]
+    dp[0][0] = costs[0][0]
+    for i in range(rows):
+        for j in range(columns):
+            if i == 0 and j == 0:
+                continue
+            options = []
+            if i > 0 and j > 0:
+                options.append((dp[i - 1][j - 1], i - 1, j - 1))
+            if i > 0:
+                options.append((dp[i - 1][j], i - 1, j))
+            if j > 0:
+                options.append((dp[i][j - 1], i, j - 1))
+            best, pi, pj = min(options, key=lambda value: value[0])
+            dp[i][j] = best + costs[i][j]
+            previous[i][j] = (pi, pj)
+
+    path = []
+    i, j = rows - 1, columns - 1
+    while True:
+        path.append({
+            "source_scene": source_items[i]["scene"],
+            "reference_scene": reference_items[j]["scene"],
+            "visual_distance": round(costs[i][j], 4),
+        })
+        if i == 0 and j == 0:
+            break
+        i, j = previous[i][j]
+    path.reverse()
+    return {
+        "method": "Monotonic dynamic time warping over per-shot visual descriptors; sequence order is preserved.",
+        "path": path,
+        "mean_visual_distance": round(sum(item["visual_distance"] for item in path) / len(path), 4),
+        "requires_human_review": True,
+        "automatic_edits_applied": 0,
+        "limitations": [
+            "Alignment uses broad color and tonal descriptors only; it does not recognize subjects, speech, or editorial meaning.",
+            "Repeated path entries and skipped shots are possible; inspect the actual footage before using the alignment.",
+        ],
+    }
+
+
 def read_manifest(path: Path) -> list[dict]:
     try:
         manifest = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -123,12 +186,15 @@ def extract_descriptor(image: Path, ffmpeg: str = "ffmpeg") -> dict:
 def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg: str = "ffmpeg") -> dict:
     source_items = read_manifest(source_manifest)
     reference_items = read_manifest(reference_manifest)
-    reference_descriptors = [(item, extract_descriptor(item["path"], ffmpeg)) for item in reference_items]
+    reference_descriptors = [extract_descriptor(item["path"], ffmpeg) for item in reference_items]
+    source_descriptors = [extract_descriptor(item["path"], ffmpeg) for item in source_items]
+    sequence_alignment = align_visual_sequences(
+        source_items, reference_items, source_descriptors, reference_descriptors
+    )
     source_results = []
-    for source in source_items:
-        descriptor = extract_descriptor(source["path"], ffmpeg)
+    for source, descriptor in zip(source_items, source_descriptors):
         matches = []
-        for reference, reference_descriptor in reference_descriptors:
+        for reference, reference_descriptor in zip(reference_items, reference_descriptors):
             breakdown = descriptor_distance_breakdown(descriptor, reference_descriptor)
             distance = sum(WEIGHTS[key] * value for key, value in breakdown.items())
             matches.append({
@@ -156,6 +222,7 @@ def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg
         "source_keyframe_count": len(source_items),
         "reference_keyframe_count": len(reference_items),
         "matches": source_results,
+        "sequence_alignment": sequence_alignment,
         "automatic_edits_applied": 0,
         "limitations": [
             "Visual similarity measures broad color and tonal properties, not people, objects, actions, speech, or semantic meaning.",
