@@ -43,6 +43,7 @@ Local Whisper transcript ─────────────────> Re
 - Media metadata and contact-sheet generation: implemented.
 - FFmpeg scene-boundary detection for source and first reference video: implemented; results are candidate boundaries, not edit decisions.
 - Source/reference shot-rhythm comparison: implemented as descriptive review data only.
+- Source/reference keyframe visual-style comparison: implemented using RGB histograms, brightness, saturation, warmth, and edge-density descriptors; nearest-shot suggestions are review-only and do not claim semantic understanding.
 - One representative midpoint thumbnail per detected scene for source and reference, with JSON manifests and HTML contact sheets: implemented.
 - ffprobe audio-stream detection plus FFmpeg silence interval and audio volume analysis: implemented; audio-free media is reported explicitly and real probe/decode failures are not mistaken for missing audio. Intervals are review cues, not automatic edit decisions.
 - Transcript-aligned speech interval and pause-candidate map: implemented; merges nearby Whisper cues and annotates pauses with overlapping FFmpeg silence. The report validates audio-presence metadata and handles audio-free media explicitly; this is not neural VAD and never triggers automatic cuts.
