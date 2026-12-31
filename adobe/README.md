@@ -41,3 +41,14 @@ Adobe's newer extensibility platform is UXP. The current helper remains ExtendSc
 ## After Effects
 
 Native After Effects project generation is not implemented yet. The next safe approach is to generate compositions and text layers through After Effects scripting or UXP, validated against the installed version, and to keep edit decisions in a tool-neutral JSON format.
+
+
+## Editable After Effects subtitle composition
+
+After the pipeline prepares the cleaned Persian SRT, it generates:
+- `Out/Delivery/<source>_after_effects_subtitles.jsx`
+- Intended native project destination: `Out/Delivery/<source>_AfterEffects_Subtitles.aep`
+
+Use the **Kaveh Video Studio → Tool Center → Adobe → Create editable subtitle project** action. The app invokes the configured After Effects executable with Adobe's documented `-r` script switch. After Effects asks for confirmation, creates one editable text layer per subtitle cue, applies a restrained fade, and saves a new AEP file. It refuses to overwrite an existing destination.
+
+The generated composition is a starting point, not a claim of final typographic correctness. Check the installed font, Persian right-to-left shaping, line breaks, safe margins, and cue timing. Save any open After Effects project before accepting the new-project confirmation. This generator currently creates subtitle layers only; complex kinetic titles, branded lower-thirds, shape animations, and motion matched to reference footage remain later milestones.
