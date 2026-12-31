@@ -20,6 +20,7 @@
 | Premiere Pro / After Effects | Final editorial refinement; project automation is not implemented |
 | GitHub | Version control for scripts, documentation, and selected analysis images |
 
+- Timed callout graphics: optional JSON configuration is converted into a separate ASS overlay and composited after subtitles; all graphic events are checked against source duration.
 ## Data flow
 
 ```text
