@@ -99,10 +99,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 highlighted = []
                 for index, word in enumerate(chunk):
                     value = ass_escape(word["text"])
-                    if index == active_index:
-                        highlighted.append(r"{\c" + highlight + "}" + value + r"{\c" + primary + "}")
-                    else:
-                        highlighted.append(r"{\c" + highlight + "}" + value + r"{\c" + primary + "}")
+                    color = highlight if index == active_index else primary
+                    highlighted.append(r"{\\c" + color + "}" + value + r"{\\c" + primary + "}")
                 line = "".join(highlighted)
                 events.append(
                     f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{line}"
