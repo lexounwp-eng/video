@@ -152,6 +152,45 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_edit_plan(scenes, self.transcript)
 
+    def test_maps_speech_pause_candidates_into_scene_intervals(self):
+        speech_map = {
+            "duration_seconds": 10.0,
+            "pause_candidates": [
+                {"start": 0.0, "end": 1.0, "kind": "leading",
+                 "silence_overlap_seconds": 0.8, "review_hint": "Review opening."},
+                {"start": 3.0, "end": 5.0, "kind": "between_cues",
+                 "silence_overlap_seconds": 1.5},
+                {"start": 9.0, "end": 10.0, "kind": "trailing"},
+            ],
+        }
+        plan = build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
+        self.assertTrue(plan["speech_map_included"])
+        self.assertEqual(plan["review_summary"]["speech_pause_candidate_count"], 4)
+        self.assertEqual(plan["segments"][0]["speech_pause_candidates"][0]["kind"], "leading")
+        self.assertEqual(
+            (plan["segments"][0]["speech_pause_candidates"][1]["start"],
+             plan["segments"][0]["speech_pause_candidates"][1]["end"]),
+            (3.0, 4.0),
+        )
+        self.assertEqual(
+            (plan["segments"][1]["speech_pause_candidates"][0]["start"],
+             plan["segments"][1]["speech_pause_candidates"][0]["end"]),
+            (4.0, 5.0),
+        )
+        self.assertEqual(plan["review_summary"]["speech_pause_candidate_duration_seconds"], 4.0)
+
+    def test_rejects_speech_map_duration_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "Speech map duration"):
+            build_edit_plan(self.scenes, self.transcript,
+                            speech_map_data={"duration_seconds": 9, "pause_candidates": []})
+
+    def test_rejects_overlapping_speech_map_pauses(self):
+        speech_map = {"duration_seconds": 10, "pause_candidates": [
+            {"start": 1, "end": 3}, {"start": 2, "end": 4}
+        ]}
+        with self.assertRaisesRegex(ValueError, "overlapping timing"):
+            build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
+
     def test_rejects_non_list_transcript_segments(self):
         transcript = {**self.transcript, "segments": {}}
         with self.assertRaises(ValueError):
