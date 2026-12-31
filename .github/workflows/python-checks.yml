@@ -28,20 +28,27 @@ jobs:
             sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y ffmpeg
             ffmpeg -version
           fi
-      - name: Validate PowerShell preflight syntax
+      - name: Validate PowerShell script syntax
         shell: pwsh
         run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            "scripts/check_environment.ps1",
-            [ref]$tokens,
-            [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | Format-List
-            exit 1
+          $failed = $false
+          Get-ChildItem "scripts" -Filter "*.ps1" -File | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $_.FullName,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Error ("PowerShell syntax errors in " + $_.Name)
+              $errors | Format-List
+              $failed = $true
+            } else {
+              Write-Host ("PowerShell syntax OK: " + $_.Name)
+            }
           }
+          if ($failed) { exit 1 }
       - name: Compile Python scripts
         run: python -m compileall -q scripts tests
       - name: Run unit tests
