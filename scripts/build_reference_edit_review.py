@@ -233,7 +233,9 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid kind.")
             if review_hint is not None and (not isinstance(review_hint, str) or not review_hint.strip()):
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid review hint.")
-            if suggested_action is not None and suggested_action not in {"KEEP_OR_REVIEW", "REVIEW_POSSIBLE_TRIM"}:
+            if suggested_action is not None and (
+                    not isinstance(suggested_action, str)
+                    or suggested_action not in {"KEEP_OR_REVIEW", "REVIEW_POSSIBLE_TRIM"}):
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid suggested action.")
             if "requires_human_review" in pause and pause["requires_human_review"] is not True:
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} must remain marked for human review.")

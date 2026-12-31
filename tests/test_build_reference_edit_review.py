@@ -376,6 +376,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
             {"kind": []},
             {"review_hint": 12},
             {"suggested_action": "AUTO_TRIM"},
+            {"suggested_action": []},
+            {"suggested_action": {}},
             {"requires_human_review": False},
         )
         for update in invalid_updates:
