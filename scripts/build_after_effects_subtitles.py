@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -64,6 +65,8 @@ def build_after_effects_script(
     fps: float = 50.0,
     font: str = "Vazirmatn",
     font_size: int = 58,
+    source_media: Path | None = None,
+    duration: float | None = None,
 ) -> str:
     if not isinstance(cues, list) or not cues:
         raise ValueError("At least one subtitle cue is required.")
@@ -91,9 +94,22 @@ def build_after_effects_script(
         normalized.append({"start": round(float(start), 3), "end": round(float(end), 3), "text": text})
         previous_start = float(start)
 
-    duration = max(item["end"] for item in normalized)
+    cue_duration = max(item["end"] for item in normalized)
+    if duration is not None:
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Composition duration must be finite and positive.")
+        if cue_duration > duration + 0.05:
+            raise ValueError("A subtitle cue exceeds the source composition duration.")
+    comp_duration = max(cue_duration, float(duration) if duration is not None else cue_duration)
+    source_path = None
+    if source_media is not None:
+        source_media = source_media.resolve()
+        if not source_media.is_file():
+            raise ValueError("Source video for the After Effects composition does not exist.")
+        source_path = str(source_media)
     data = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"))
     output = json.dumps(str(output_project.resolve()), ensure_ascii=False)
+    source_js = json.dumps(source_path, ensure_ascii=False)
     font_js = json.dumps(font, ensure_ascii=False)
     return f'''/*
  * Kaveh Video Studio - editable Persian subtitle composition for After Effects.
@@ -103,10 +119,11 @@ def build_after_effects_script(
 (function () {{
     var cues = {data};
     var outputPath = {output};
+    var sourcePath = {source_js};
     var compWidth = {width};
     var compHeight = {height};
     var frameRate = {float(fps)};
-    var compDuration = {duration:.3f};
+    var compDuration = {comp_duration:.3f};
     var preferredFont = {font_js};
     var fontSize = {font_size};
 
@@ -126,6 +143,25 @@ def build_after_effects_script(
         );
         comp.workAreaStart = 0;
         comp.workAreaDuration = compDuration;
+
+        if (sourcePath) {
+            var sourceFile = new File(sourcePath);
+            if (!sourceFile.exists) {
+                throw new Error("Source video is missing: " + sourcePath);
+            }
+            var footage = app.project.importFile(new ImportOptions(sourceFile));
+            if (!footage) {
+                throw new Error("After Effects could not import the source video.");
+            }
+            var footageLayer = comp.layers.add(footage);
+            footageLayer.name = "SOURCE FOOTAGE - " + footage.name;
+            footageLayer.startTime = 0;
+            footageLayer.inPoint = 0;
+            footageLayer.outPoint = compDuration;
+            var fitScale = Math.max(compWidth / footage.width, compHeight / footage.height) * 100;
+            footageLayer.property("Transform").property("Scale").setValue([fitScale, fitScale]);
+            footageLayer.property("Transform").property("Position").setValue([compWidth / 2, compHeight / 2]);
+        }
 
         for (var i = 0; i < cues.length; i++) {{
             var cue = cues[i];
@@ -188,6 +224,7 @@ def main() -> int:
     parser.add_argument("--srt", type=Path, required=True)
     parser.add_argument("--output-jsx", type=Path, required=True)
     parser.add_argument("--output-aep", type=Path, required=True)
+    parser.add_argument("--input", type=Path)
     parser.add_argument("--duration", type=float)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
@@ -198,7 +235,8 @@ def main() -> int:
     try:
         cues = parse_srt(args.srt.read_text(encoding="utf-8-sig"), args.duration)
         script = build_after_effects_script(
-            cues, args.output_aep, args.width, args.height, args.fps, args.font, args.font_size
+            cues, args.output_aep, args.width, args.height, args.fps, args.font,
+            args.font_size, args.input, args.duration
         )
         args.output_jsx.parent.mkdir(parents=True, exist_ok=True)
         args.output_jsx.write_text(script, encoding="utf-8-sig")
