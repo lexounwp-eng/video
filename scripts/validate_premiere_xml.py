@@ -25,6 +25,31 @@ def parse_rate(node: ET.Element) -> Fraction:
     return Fraction(base * 1000, 1001) if ntsc else Fraction(base, 1)
 
 
+def validate_video_characteristics(node: ET.Element, label: str) -> dict:
+    sample = node.find("samplecharacteristics")
+    if sample is None:
+        raise ValueError(f"{label} video sample characteristics are missing.")
+    try:
+        width = int(sample.findtext("width", "0"))
+        height = int(sample.findtext("height", "0"))
+    except ValueError as exc:
+        raise ValueError(f"{label} video dimensions are invalid.") from exc
+    pixel_aspect = sample.findtext("pixelaspectratio", "")
+    anamorphic = sample.findtext("anamorphic", "FALSE").upper()
+    field = sample.findtext("fielddominance", "")
+    supported_aspects = {"square", "NTSC-CCIR-601", "PAL-CCIR-601"}
+    if width <= 0 or height <= 0:
+        raise ValueError(f"{label} video dimensions must be positive.")
+    if pixel_aspect not in supported_aspects or anamorphic not in ("TRUE", "FALSE"):
+        raise ValueError(f"{label} pixel aspect ratio metadata is invalid.")
+    if (pixel_aspect == "square") != (anamorphic == "FALSE"):
+        raise ValueError(f"{label} anamorphic flag does not match pixel aspect ratio.")
+    if field not in ("none", "upper", "lower"):
+        raise ValueError(f"{label} field dominance is invalid.")
+    return {"width": width, "height": height, "pixel_aspect_ratio": pixel_aspect,
+            "anamorphic": anamorphic == "TRUE", "field_dominance": field}
+
+
 def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     try:
         root = ET.parse(path).getroot()
@@ -75,6 +100,14 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     if len(file_ids) != 1 or len(file_definitions) != 1:
         raise ValueError("Review timeline must use one shared media ID with exactly one full file declaration.")
     file_node = file_definitions[0]
+    sequence_video = media.find("video")
+    source_video = file_node.find("media/video")
+    if sequence_video is None or source_video is None:
+        raise ValueError("Sequence or source-file video metadata is missing.")
+    sequence_characteristics = validate_video_characteristics(sequence_video, "Sequence")
+    source_characteristics = validate_video_characteristics(source_video, "Source")
+    if sequence_characteristics != source_characteristics:
+        raise ValueError("Sequence video characteristics do not match linked source-file metadata.")
     uri = file_node.findtext("pathurl", "")
     parsed = urlparse(uri)
     if parsed.scheme != "file":
@@ -178,6 +211,7 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
             "has_audio_track": audio_node is not None,
             "audio_output_channels": audio_output_channels,
             "audio_sample_rate": audio_sample_rate,
+            "video_characteristics": sequence_characteristics,
             "sequence_duration_frames": sequence_duration,
             "sequence_duration_seconds": float(Fraction(sequence_duration, 1) / rate),
             "frame_rate": str(rate), "media_path": str(media_path.resolve())}
