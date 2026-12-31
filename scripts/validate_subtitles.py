@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Parse and validate SubRip subtitle files before rendering."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+TIMESTAMP = re.compile(
+    r"^(\d{2,}):(\d{2}):(\d{2}),(\d{3})$"
+)
+
+
+def timestamp_seconds(value: str) -> float:
+    match = TIMESTAMP.fullmatch(value.strip())
+    if not match:
+        raise ValueError(f"Invalid SRT timestamp: {value!r}")
+    hours, minutes, seconds, milliseconds = map(int, match.groups())
+    if minutes >= 60 or seconds >= 60:
+        raise ValueError(f"Out-of-range SRT timestamp: {value!r}")
+    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000
+
+
+def parse_srt(content: str) -> list[dict]:
+    normalized = content.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    blocks = re.split(r"\n\s*\n", normalized.strip()) if normalized.strip() else []
+    cues = []
+    for block_index, block in enumerate(blocks, start=1):
+        lines = block.splitlines()
+        if len(lines) < 3 or not lines[0].strip().isdigit():
+            raise ValueError(f"Malformed SRT block {block_index}: missing numeric cue index or text")
+        timing = lines[1].split("-->")
+        if len(timing) != 2:
+            raise ValueError(f"Malformed SRT block {block_index}: invalid timing line")
+        start = timestamp_seconds(timing[0])
+        end = timestamp_seconds(timing[1])
+        text = "\n".join(lines[2:]).strip()
+        if end <= start:
+            raise ValueError(f"Cue {lines[0].strip()} has a non-positive duration")
+        if not text:
+            raise ValueError(f"Cue {lines[0].strip()} has no subtitle text")
+        cues.append({
+            "index": int(lines[0].strip()),
+            "start": start,
+            "end": end,
+            "text": text,
+        })
+    return cues
+
+
+def validate_srt(content: str, media_duration: float | None = None) -> list[str]:
+    try:
+        cues = parse_srt(content)
+    except ValueError as exc:
+        return [str(exc)]
+    errors = []
+    if not cues:
+        errors.append("Subtitle file contains no cues.")
+        return errors
+    previous = None
+    for cue in cues:
+        if previous is not None:
+            if cue["start"] < previous["start"]:
+                errors.append(f"Cue {cue['index']} is out of chronological order.")
+            if cue["start"] < previous["end"]:
+                errors.append(f"Cue {cue['index']} overlaps the previous cue.")
+        if media_duration is not None and cue["end"] > media_duration + 0.05:
+            errors.append(
+                f"Cue {cue['index']} ends at {cue['end']:.3f}s, "
+                f"after media duration {media_duration:.3f}s."
+            )
+        previous = cue
+    return errors
+
+
+def validate_srt_file(path: Path, media_duration: float | None = None) -> list[str]:
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        return [f"Could not read subtitle file: {exc}"]
+    return validate_srt(content, media_duration)
