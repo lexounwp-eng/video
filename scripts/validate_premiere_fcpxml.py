@@ -41,6 +41,9 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         raise ValueError("Resource IDs must be unique.")
     if not formats or not assets:
         raise ValueError("FCPXML must define a format and a media asset.")
+    resource_ids = [item.get("id") for item in resources]
+    if any(not item for item in resource_ids) or len(resource_ids) != len(set(resource_ids)):
+        raise ValueError("All FCPXML resource IDs must be present and globally unique.")
     for fmt in formats.values():
         frame_duration = parse_time(fmt.get("frameDuration", ""))
         if frame_duration <= 0:
@@ -62,8 +65,13 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     if len(sequences) != 1:
         raise ValueError("Expected exactly one sequence.")
     sequence = sequences[0]
-    if sequence.get("format") not in formats:
+    sequence_format_id = sequence.get("format")
+    if sequence_format_id not in formats:
         raise ValueError("Sequence references an unknown format.")
+    sequence_format = formats[sequence_format_id]
+    frame_duration = parse_time(sequence_format.get("frameDuration", ""))
+    if frame_duration <= 0:
+        raise ValueError("Sequence frameDuration must be positive.")
     spine = sequence.find("spine")
     if spine is None:
         raise ValueError("Sequence spine is missing.")
@@ -78,13 +86,15 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         ref = clip.get("ref")
         if ref not in asset_by_id:
             raise ValueError(f"Clip {number} references an unknown asset.")
-        if ref != "r2":
+        if ref != next(iter(assets)):
             raise ValueError("All review clips must reference the single source-media asset.")
         offset = parse_time(clip.get("offset", ""))
         start = parse_time(clip.get("start", ""))
         duration = parse_time(clip.get("duration", ""))
         if duration <= 0 or offset != timeline_cursor or start != source_cursor:
             raise ValueError(f"Clip {number} has a gap, overlap, or invalid duration.")
+        if any(value % frame_duration for value in (offset, start, duration)):
+            raise ValueError(f"Clip {number} timing is not aligned to the sequence frame duration.")
         timeline_cursor += duration
         source_cursor += duration
 
@@ -95,7 +105,11 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     if len(assets) != 1:
         raise ValueError("Expected one external source-media asset.")
     asset = next(iter(assets.values()))
+    if asset.get("format") != sequence_format_id:
+        raise ValueError("Source asset and sequence must use the same video format.")
     asset_duration = parse_time(asset.get("duration", ""))
+    if asset_duration % frame_duration:
+        raise ValueError("Source asset duration is not aligned to the sequence frame duration.")
     if asset_duration != source_cursor:
         raise ValueError("Clip source ranges do not exactly cover the source asset duration.")
     uri = asset.get("src", "")
@@ -124,6 +138,7 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
             "contiguous source and timeline clip ranges",
             "exact source asset and sequence coverage",
             "existing local source-media reference",
+            "frame-aligned clip timing and matching sequence/source formats",
         ],
     }
 
