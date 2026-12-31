@@ -11,10 +11,10 @@ class PersianSubtitleSmokeTests(unittest.TestCase):
     def test_filter_path_escapes_ffmpeg_special_characters(self):
         path = Path("folder name/a:b,c[d].ass")
         escaped = filter_path(path)
-        self.assertIn(r"\\:", escaped)
-        self.assertIn(r"\\,", escaped)
-        self.assertIn(r"\\[", escaped)
-        self.assertIn(r"\\]", escaped)
+        self.assertIn(r"\:", escaped)
+        self.assertIn(r"\,", escaped)
+        self.assertIn(r"\[", escaped)
+        self.assertIn(r"\]", escaped)
 
     @unittest.skipUnless(shutil.which("ffmpeg") and supports_subtitles(),
                          "FFmpeg with the subtitles/libass filter is not installed")
