@@ -65,6 +65,35 @@ class VisualStyleTests(unittest.TestCase):
         self.assertTrue(result["requires_human_review"])
         self.assertEqual(result["automatic_edits_applied"], 0)
 
+    def test_sequence_alignment_uses_relative_shot_duration_when_available(self):
+        source = [
+            {"scene": 1, "timestamp": 1.0, "start": 0.0, "end": 2.0},
+            {"scene": 2, "timestamp": 4.0, "start": 2.0, "end": 6.0},
+        ]
+        reference = [
+            {"scene": 1, "timestamp": 2.0, "start": 0.0, "end": 4.0},
+            {"scene": 2, "timestamp": 5.0, "start": 4.0, "end": 6.0},
+        ]
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        result = align_visual_sequences(source, reference, [descriptor, descriptor], [descriptor, descriptor])
+        self.assertTrue(result["duration_aware"])
+        self.assertIn("relative shot duration", result["method"])
+        self.assertIn("relative_duration_distance", result["path"][0])
+        self.assertEqual(result["path"][0]["relative_duration_distance"], 0.0)
+
+    def test_sequence_alignment_falls_back_when_duration_metadata_is_missing(self):
+        items = [{"scene": 1, "timestamp": 0.5}]
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        result = align_visual_sequences(items, items, [descriptor], [descriptor])
+        self.assertFalse(result["duration_aware"])
+        self.assertIsNone(result["path"][0]["relative_duration_distance"])
+
+    def test_sequence_alignment_rejects_invalid_scene_interval_midpoint(self):
+        source = [{"scene": 1, "timestamp": 0.7, "start": 0.0, "end": 1.0}]
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        with self.assertRaisesRegex(ValueError, "midpoint"):
+            align_visual_sequences(source, source, [descriptor], [descriptor])
+
     def test_sequence_alignment_reports_scene_coverage(self):
         items = [{"scene": 1, "timestamp": 0.5}, {"scene": 2, "timestamp": 1.5}]
         descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
