@@ -149,6 +149,7 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                 tracks.append({
                     "first_seen_seconds": observation["time_seconds"],
                     "last_seen_seconds": observation["time_seconds"],
+                    "last_time": observation["time_seconds"],
                     "first_x": round(cx, 3), "first_y": round(cy, 3),
                     "last_x": round(cx, 3), "last_y": round(cy, 3),
                     "width_ratio": round(box["width"] / fw, 4),
