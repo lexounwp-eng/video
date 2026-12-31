@@ -45,7 +45,12 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(root.tag, "xmeml")
         self.assertEqual(root.get("version"), "5")
         self.assertEqual(len(root.findall("./sequence/media/video/track/clipitem")), 2)
-        self.assertEqual(len(root.findall("./sequence/media/audio/track/clipitem")), 2)
+        self.assertEqual(len(root.findall("./sequence/media/audio/track")), 2)
+        self.assertEqual(len(root.findall("./sequence/media/audio/track[1]/clipitem")), 2)
+        self.assertEqual(len(root.findall("./sequence/media/audio/track[2]/clipitem")), 2)
+        self.assertEqual(root.findtext("./sequence/media/audio/track[1]/clipitem[1]/sourcetrack/trackindex"), "1")
+        self.assertEqual(root.findtext("./sequence/media/audio/track[2]/clipitem[1]/sourcetrack/trackindex"), "2")
+        self.assertEqual(root.findtext("./sequence/media/audio/outputs/group/numchannels"), "2")
         self.assertEqual(root.findtext("./sequence/duration"), "100")
         self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[2]/in"), "50")
 
@@ -64,6 +69,31 @@ class PremiereXmemlTests(unittest.TestCase):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
         self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
+
+    def test_preflight_rejects_wrong_audio_source_channel_mapping(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/audio/track[2]/clipitem[1]/sourcetrack/trackindex").text = "1"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "does not map to source channel 2"):
+            validate_xmeml(self.output)
+
+    def test_preflight_rejects_missing_audio_channel_track(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        audio = tree.find("./sequence/media/audio")
+        audio.remove(audio.findall("track")[-1])
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "one audio track for each source channel"):
+            validate_xmeml(self.output)
+
+    def test_preflight_rejects_invalid_output_channel_map(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/audio/outputs/group/channel[2]/index").text = "1"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "does not cover each source channel"):
+            validate_xmeml(self.output)
 
     def test_preflight_rejects_audio_video_timing_mismatch(self):
         self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
@@ -141,6 +171,8 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(result["clip_count"], 2)
         self.assertEqual(result["sequence_duration_seconds"], 4.0)
         self.assertEqual(result["audio_output_channels"], 2)
+        self.assertEqual(result["audio_track_count"], 2)
+        self.assertEqual(result["audio_clip_count"], 4)
         self.assertEqual(result["audio_sample_rate"], 44100)
 
     def test_rejects_source_gap(self):
