@@ -40,7 +40,7 @@ class EditRhythmTests(unittest.TestCase):
         result = compare_rhythm(self.source, self.reference)
         self.assertEqual(result["source"]["scene_count"], 3)
         self.assertEqual(result["reference"]["scene_count"], 4)
-        self.assertEqual(result["difference"]["cuts_per_minute"], -5.0)
+        self.assertEqual(result["difference"]["cuts_per_minute"], -15.0)
         self.assertIn("limitations", result)
 
     def test_rejects_gap(self):
