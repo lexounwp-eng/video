@@ -481,6 +481,8 @@ def main() -> int:
         use_denoised_voice = denoise_code == 0 and denoised_voice.is_file()
         if denoise_code == 3:
             print("DeepFilterNet3 runtime is not installed; preserving the original voice audio.", file=sys.stderr)
+        elif denoise_code == 4:
+            print("Source has no audio stream; skipping speech denoising.", file=sys.stderr)
         elif denoise_code != 0:
             return denoise_code
 
