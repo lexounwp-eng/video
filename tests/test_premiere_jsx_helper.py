@@ -65,7 +65,10 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn("var createdMarkers = []", self.source)
         self.assertIn("sequence.markers.deleteMarker(createdMarkers[rollbackIndex])", self.source)
         self.assertIn("markerCount = 0", self.source)
-        self.assertIn("created markers were rolled back where possible", self.source)
+        self.assertIn("sequence.markers.deleteMarker(createdMarkers[rollbackIndex]) === false", self.source)
+        self.assertIn("sequence.markers.numMarkers === markerCountBefore", self.source)
+        self.assertIn("All newly created markers were removed", self.source)
+        self.assertIn("marker rollback could not be fully verified", self.source)
 
     def test_marker_import_can_be_skipped(self):
         self.assertIn('if (markerFile)', self.source)
