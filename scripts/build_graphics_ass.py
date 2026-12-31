@@ -112,6 +112,15 @@ def _exit_animation_tag(item: dict, index: int, x: int, y: int) -> str:
     return rf"\move({x},{y},{x + dx},{y + dy},0,{duration})"
 
 
+def _coordinate(item: dict, field: str, default: int, maximum: int, index: int) -> int:
+    value = item.get(field, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= maximum:
+        raise ValueError(
+            f"Callout {index} {field} must be an integer from 0 to {maximum}."
+        )
+    return value
+
+
 def _scale_settings(item: dict, field: str, duration_field: str, index: int) -> tuple[int, int]:
     scale = item.get(field, 100)
     if isinstance(scale, bool) or not isinstance(scale, int) or not 50 <= scale <= 150:
@@ -176,18 +185,25 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         fade_tag = (rf"\fad({fade_in_ms},{fade_out_ms})"
                     if fade_in_ms or fade_out_ms else "")
         position = item.get("position", "top")
-        if position not in POSITIONS:
+        if not isinstance(position, str) or position not in POSITIONS:
             raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
+        default_x, default_y = POSITIONS[position]
+        x = _coordinate(item, "x", default_x, 140, index)
+        y = _coordinate(item, "y", default_y, 1730, index)
         title = safe_text(item.get("title"), "title")
         body = wrap_ass_text(safe_text(item.get("body"), "body"), 45)
         accent = item.get("accent_color", "&H0000D7FF")
         if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
             raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
-        for previous_position, previous_start, previous_end in occupied_positions:
-            if position == previous_position and start < previous_end and end > previous_start:
-                raise ValueError(f"Callout {index} overlaps another callout at the same position.")
-        occupied_positions.append((position, start, end))
-        x, y = POSITIONS[position]
+        for previous_x, previous_y, previous_start, previous_end in occupied_positions:
+            overlaps_in_time = start < previous_end and end > previous_start
+            overlaps_in_space = (
+                x < previous_x + 940 and x + 940 > previous_x
+                and y < previous_y + 190 and y + 190 > previous_y
+            )
+            if overlaps_in_time and overlaps_in_space:
+                raise ValueError(f"Callout {index} overlaps another callout on screen.")
+        occupied_positions.append((x, y, start, end))
         entry_animation = item.get("entry_animation", "none")
         exit_animation = item.get("exit_animation", "none")
         entry_slide_ms = item.get("animation_duration_ms", 350) if entry_animation != "none" else 0

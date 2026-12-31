@@ -173,6 +173,47 @@ class GraphicsAssTests(unittest.TestCase):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, "fade"):
                 build_graphics_ass({"callouts": [{**base, **values}]}, 2)
 
+    def test_supports_custom_panel_coordinates(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 0, "end": 2, "title": "Title", "body": "Body",
+            "position": "top", "x": 120, "y": 430,
+            "entry_animation": "slide_left",
+        }]}, 2)
+        self.assertIn(r"\pos(120,430)", result)
+        self.assertIn(r"\move(200,430,120,430,0,350)", result)
+        self.assertIn(r"\pos(158,458)", result)
+        self.assertIn(r"\pos(158,532)", result)
+
+    def test_allows_simultaneous_callouts_when_custom_panels_do_not_overlap(self):
+        result = build_graphics_ass({"callouts": [
+            {"start": 0, "end": 2, "title": "First", "body": "Body",
+             "position": "top", "x": 0, "y": 0},
+            {"start": 0, "end": 2, "title": "Second", "body": "Body",
+             "position": "bottom", "x": 0, "y": 190},
+        ]}, 2)
+        self.assertEqual(result.count("Dialogue:"), 8)
+
+    def test_rejects_custom_panel_coordinates_outside_canvas(self):
+        base = {"start": 0, "end": 2, "title": "Title", "body": "Body"}
+        invalid = (
+            {"x": -1}, {"x": 141}, {"x": True}, {"x": 1.5},
+            {"y": -1}, {"y": 1731}, {"y": False}, {"y": "100"},
+            {"position": []},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "position|coordinate|integer"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
+    def test_rejects_custom_panel_overlap_even_when_position_names_differ(self):
+        callouts = [
+            {"start": 0, "end": 2, "title": "First", "body": "Body",
+             "position": "top", "x": 20, "y": 300},
+            {"start": 1, "end": 3, "title": "Second", "body": "Body",
+             "position": "bottom", "x": 100, "y": 350},
+        ]
+        with self.assertRaisesRegex(ValueError, "overlaps another callout"):
+            build_graphics_ass({"callouts": callouts}, 4)
+
     def test_supports_multiple_positions_and_accent(self):
         result = build_graphics_ass({
             "callouts": [{

@@ -6,6 +6,8 @@
       "title": "عنوان کوتاه",
       "body": "توضیح تکمیلی",
       "position": "top",
+      "x": 70,
+      "y": 170,
       "accent_color": "&H0000D7FF",
       "fade_in_ms": 250,
       "fade_out_ms": 250,
