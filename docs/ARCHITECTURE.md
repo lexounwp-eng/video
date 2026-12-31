@@ -31,7 +31,7 @@ Local Whisper transcript ─────────────────> Re
                                       Current vertical subtitle draft
                                                     |
                                                     v
-                              Future EDL + graphics + Adobe project
+                              Review EDL + future graphics + Adobe project
 ```
 
 ## Current implementation
@@ -42,8 +42,8 @@ Local Whisper transcript ─────────────────> Re
 - FFmpeg silence interval and audio volume analysis with local JSON report: implemented; intervals are review cues, not automatic edit decisions.
 - Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.\n- CMX 3600 review EDL export with full-timeline and review-flag validation: implemented for integer, non-drop frame rates; fractional rates are not supported yet.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
-- One-command runner for inventory, scene analysis, transcription, and draft render: implemented.
-- Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
+- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, edit planning, and draft rendering: implemented.
+- Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.\n- Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
 - Automatic reference matching, intelligent cut selection, animated graphics, music design, and Adobe project generation: not implemented yet.
 
 ## Local data and privacy
