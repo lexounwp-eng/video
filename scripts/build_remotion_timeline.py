@@ -37,9 +37,27 @@ def build_props(plan: dict, source: Path, fps: int = 50,
         raise ValueError("Edit plan must contain a positive duration and non-empty segments.")
 
     reference_by_scene = {}
+    reference_benchmark = {}
     if reference_review is not None:
         if not isinstance(reference_review, dict) or not isinstance(reference_review.get("scenes"), list):
             raise ValueError("Reference review must contain a scenes list.")
+        summary = reference_review.get("summary", {})
+        if not isinstance(summary, dict):
+            raise ValueError("Reference review summary must be an object.")
+        benchmark = summary.get("reference_shot_duration_benchmark", {})
+        if not isinstance(benchmark, dict):
+            raise ValueError("Reference shot-duration benchmark must be an object.")
+        for key in ("q1_seconds", "median_seconds", "q3_seconds"):
+            value = benchmark.get(key)
+            if value is not None:
+                value = finite_number(value, f"Reference {key}")
+                if value <= 0:
+                    raise ValueError(f"Reference {key} must be positive.")
+                reference_benchmark[key] = value
+        known = [reference_benchmark.get(k) for k in ("q1_seconds", "median_seconds", "q3_seconds")]
+        known = [v for v in known if v is not None]
+        if known != sorted(known):
+            raise ValueError("Reference shot-duration benchmarks must be ordered q1, median, q3.")
         for row in reference_review["scenes"]:
             if not isinstance(row, dict):
                 raise ValueError("Reference review contains an invalid scene row.")
@@ -72,12 +90,39 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                 raise ValueError(f"Pacing category for source scene {scene_id} is invalid.")
             if not isinstance(hint, str):
                 raise ValueError(f"Pacing review hint for source scene {scene_id} must be a string.")
+            raw_pauses = row.get("speech_pause_candidates", [])
+            raw_silences = row.get("audio_silence_intervals", [])
+            if not isinstance(raw_pauses, list) or not isinstance(raw_silences, list):
+                raise ValueError(f"Review timing cues for source scene {scene_id} must be lists.")
+            cues = []
+            for cue_type, items in (("speech_pause", raw_pauses), ("audio_silence", raw_silences)):
+                previous_end = -1.0
+                for cue in items:
+                    if not isinstance(cue, dict):
+                        raise ValueError(f"Review cue for source scene {scene_id} must be an object.")
+                    cue_start = finite_number(cue.get("start"), f"{cue_type} start")
+                    cue_end = finite_number(cue.get("end"), f"{cue_type} end")
+                    if cue_start < 0 or cue_end <= cue_start or cue_start < previous_end - 0.001:
+                        raise ValueError(f"Review cue for source scene {scene_id} has invalid timing.")
+                    previous_end = cue_end
+                    cues.append({
+                        "type": cue_type,
+                        "startSeconds": round(cue_start, 3),
+                        "endSeconds": round(cue_end, 3),
+                        "durationSeconds": round(cue_end - cue_start, 3),
+                        "suggestedAction": cue.get("suggested_action", "REVIEW"),
+                        "requiresHumanReview": True,
+                    })
             reference_by_scene[scene_id] = {
                 "referenceScene": ref_scene,
                 "referenceSimilarity": similarity,
                 "referenceTimestampSeconds": timestamp,
                 "pacingCategory": pacing,
                 "pacingHint": hint,
+                "referenceShotDurationQ1Seconds": reference_benchmark.get("q1_seconds"),
+                "referenceShotDurationMedianSeconds": reference_benchmark.get("median_seconds"),
+                "referenceShotDurationQ3Seconds": reference_benchmark.get("q3_seconds"),
+                "reviewCues": cues,
             }
 
     clips = []

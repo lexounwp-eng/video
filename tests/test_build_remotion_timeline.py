@@ -55,6 +55,42 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changes playback duration"):
             build_props(plan, self.source)
 
+    def test_exports_reference_pacing_benchmarks_and_review_cues(self):
+        review = {
+            "summary": {
+                "reference_shot_duration_benchmark": {
+                    "q1_seconds": 1.0, "median_seconds": 2.0, "q3_seconds": 3.0
+                }
+            },
+            "scenes": [{
+                "source_scene": 1,
+                "pacing_category": "longer_than_reference_typical",
+                "pacing_review_hint": "Review this long shot.",
+                "closest_reference_scenes": [],
+                "speech_pause_candidates": [{
+                    "start": 0.5, "end": 0.8, "suggested_action": "REVIEW_POSSIBLE_TRIM"
+                }],
+                "audio_silence_intervals": [{"start": 1.0, "end": 1.2}],
+            }],
+        }
+        result = build_props(self.plan, self.source, reference_review=review)
+        clip = result["clips"][0]
+        self.assertEqual(clip["referenceShotDurationMedianSeconds"], 2.0)
+        self.assertEqual(clip["referenceShotDurationQ1Seconds"], 1.0)
+        self.assertEqual(len(clip["reviewCues"]), 2)
+        self.assertEqual(clip["reviewCues"][0]["type"], "speech_pause")
+        self.assertTrue(clip["reviewCues"][0]["requiresHumanReview"])
+
+    def test_rejects_unordered_reference_pacing_benchmarks(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {
+                "q1_seconds": 3.0, "median_seconds": 2.0, "q3_seconds": 4.0
+            }},
+            "scenes": [],
+        }
+        with self.assertRaisesRegex(ValueError, "must be ordered"):
+            build_props(self.plan, self.source, reference_review=review)
+
     def test_includes_reference_match_and_pacing_metadata(self):
         review = {
             "scenes": [{
