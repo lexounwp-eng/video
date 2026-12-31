@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_timeline_project import (
-    apply_review_decisions, build_timeline_project, parse_srt,
+    adjust_timeline_cut, apply_review_decisions, build_timeline_project, parse_srt,
     move_timeline_clip, review_decisions_payload, save_review_decisions, update_review_status,
 )
 
@@ -209,6 +209,49 @@ class TimelineProjectTests(unittest.TestCase):
             move_timeline_clip(project, "scene-0001", "left")
         with self.assertRaisesRegex(ValueError, "not found"):
             move_timeline_clip(project, "missing", "up")
+
+
+    def test_adjusts_scene_cut_by_frames_and_keeps_linked_tracks_synchronized(self):
+        project = build_timeline_project(
+            self.plan, self.source, self.media,
+            [{"timeline_in_frame": 10, "timeline_out_frame": 20, "text": "زیرنویس"}],
+        )
+        adjust_timeline_cut(project, "scene-0002", "start", 5)
+        video = project["tracks"][0]["clips"]
+        audio = project["tracks"][1]["clips"]
+        self.assertEqual(
+            [(clip["source_in_frame"], clip["source_out_frame"],
+              clip["timeline_in_frame"], clip["timeline_out_frame"], clip["duration_frames"])
+             for clip in video],
+            [(0, 55, 0, 55, 55), (55, 100, 55, 100, 45)],
+        )
+        self.assertEqual(
+            [(clip["source_in_frame"], clip["source_out_frame"],
+              clip["timeline_in_frame"], clip["timeline_out_frame"])
+             for clip in audio],
+            [(0, 55, 0, 55), (55, 100, 55, 100)],
+        )
+        self.assertEqual(project["tracks"][2]["clips"][0]["timeline_in_frame"], 10)
+        self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 13)
+        self.assertTrue(project["editorial_policy"]["timeline_cut_adjusted"])
+
+    def test_cut_adjustment_is_atomic_when_subtitle_would_be_trimmed(self):
+        project = build_timeline_project(
+            self.plan, self.source, self.media,
+            [{"timeline_in_frame": 48, "timeline_out_frame": 50, "text": "مرز"}],
+        )
+        before = __import__("copy").deepcopy(project)
+        with self.assertRaisesRegex(ValueError, "outside its scene"):
+            adjust_timeline_cut(project, "scene-0002", "start", 5)
+        self.assertEqual(project, before)
+
+    def test_cut_adjustment_rejects_non_adjacent_source_scenes_and_invalid_frames(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        move_timeline_clip(project, "scene-0002", "up")
+        with self.assertRaisesRegex(ValueError, "original source order"):
+            adjust_timeline_cut(project, "scene-0002", "end", 1)
+        with self.assertRaisesRegex(ValueError, "non-zero integer"):
+            adjust_timeline_cut(project, "scene-0001", "end", 0)
 
 
 if __name__ == "__main__":
