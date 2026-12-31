@@ -64,6 +64,14 @@ def build_packet(report: dict) -> dict:
         if not isinstance(references, list) or any(not isinstance(item, dict) for item in references):
             raise ValueError(f"Scene {scene} reference candidates must be a list of objects.")
         best_reference = references[0] if references else None
+        if best_reference is not None:
+            reference_scene = best_reference.get("reference_scene")
+            if isinstance(reference_scene, bool) or not isinstance(reference_scene, int) or reference_scene < 1:
+                raise ValueError(f"Scene {scene} has an invalid best reference scene.")
+            similarity = _number(best_reference.get("visual_similarity"), f"Scene {scene} reference similarity")
+            timestamp = _number(best_reference.get("reference_timestamp"), f"Scene {scene} reference timestamp")
+            if not 0 <= similarity <= 1 or timestamp < 0:
+                raise ValueError(f"Scene {scene} has invalid best reference similarity or timestamp.")
         decisions.append({
             "source_scene": scene,
             "source_in": round(start, 3),
@@ -91,10 +99,16 @@ def build_packet(report: dict) -> dict:
             "automatic_edit_applied": False,
         })
     decisions.sort(key=lambda item: (-item["priority"]["score"], item["source_scene"]))
+    source_file = report.get("source_file")
+    if source_file is not None and (not isinstance(source_file, str) or not source_file.strip()):
+        raise ValueError("Source file must be a non-empty string when provided.")
+    source_duration = report.get("source_duration")
+    if source_duration is not None and _number(source_duration, "Source duration") <= 0:
+        raise ValueError("Source duration must be positive when provided.")
     return {
         "schema_version": 1,
-        "source_file": report.get("source_file"),
-        "source_duration": report.get("source_duration"),
+        "source_file": source_file,
+        "source_duration": source_duration,
         "scene_count": len(decisions),
         "summary": {
             "high_priority": sum(x["priority"]["level"] == "high" for x in decisions),
