@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -89,6 +90,10 @@ def create_contact_sheet(source: Path, destination: Path, duration: float) -> No
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, help="Optional explicit source video")
+    args = parser.parse_args()
+
     workspace = Path(__file__).resolve().parents[1]
     output = workspace / "Out" / "Analysis"
     output.mkdir(parents=True, exist_ok=True)
@@ -108,7 +113,13 @@ def main() -> int:
 
     for group, folder in folders.items():
         items = []
-        if folder.exists():
+        if group == "source" and args.input is not None:
+            explicit_source = args.input.resolve()
+            if not explicit_source.is_file() or explicit_source.suffix.lower() not in VIDEO_EXTENSIONS:
+                print(f"Invalid source video: {explicit_source}", file=sys.stderr)
+                return 2
+            videos = [explicit_source]
+        elif folder.exists():
             videos = sorted(
                 p for p in folder.iterdir()
                 if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
