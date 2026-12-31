@@ -50,14 +50,54 @@ def add_rate(parent: ET.Element, rate: Fraction) -> None:
     ET.SubElement(node, "ntsc").text = "TRUE" if ntsc else "FALSE"
 
 
+PIXEL_ASPECT_RATIOS = {
+    "1:1": "square",
+    "10:11": "NTSC-CCIR-601",
+    "40:33": "NTSC-CCIR-601",
+    "12:11": "PAL-CCIR-601",
+    "16:11": "PAL-CCIR-601",
+}
+
+
+def parse_pixel_aspect_ratio(value: str | None) -> tuple[str, bool]:
+    raw = (value or "1:1").strip()
+    if raw in ("N/A", "0:1", "0/1", ""):
+        raw = "1:1"
+    parts = raw.replace("/", ":").split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Unsupported source pixel aspect ratio: {value}")
+    try:
+        ratio = Fraction(int(parts[0]), int(parts[1]))
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"Invalid source pixel aspect ratio: {value}") from exc
+    if ratio <= 0:
+        raise ValueError(f"Invalid source pixel aspect ratio: {value}")
+    normalized = f"{ratio.numerator}:{ratio.denominator}"
+    label = PIXEL_ASPECT_RATIOS.get(normalized)
+    if label is None:
+        raise ValueError(f"Unsupported source pixel aspect ratio for safe XMEML export: {value}")
+    return label, ratio != 1
+
+
+def parse_field_dominance(value: str | None) -> str:
+    order = (value or "progressive").lower()
+    if order in ("progressive", "unknown", "unspecified", "n/a", ""):
+        return "none"
+    if order in ("tt", "tb"):
+        return "upper"
+    if order in ("bb", "bt"):
+        return "lower"
+    raise ValueError(f"Unsupported source field order: {value}")
+
+
 def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
     sample = ET.SubElement(parent, "samplecharacteristics")
     add_rate(sample, media["rate"])
     ET.SubElement(sample, "width").text = str(media["width"])
     ET.SubElement(sample, "height").text = str(media["height"])
-    ET.SubElement(sample, "anamorphic").text = "FALSE"
-    ET.SubElement(sample, "pixelaspectratio").text = "square"
-    ET.SubElement(sample, "fielddominance").text = "none"
+    ET.SubElement(sample, "anamorphic").text = "TRUE" if media["anamorphic"] else "FALSE"
+    ET.SubElement(sample, "pixelaspectratio").text = media["pixel_aspect_ratio"]
+    ET.SubElement(sample, "fielddominance").text = media["field_dominance"]
 
 
 def probe_media(source: Path) -> dict:
@@ -88,6 +128,8 @@ def probe_media(source: Path) -> dict:
         except (TypeError, ValueError):
             duration = float(fmt.get("duration"))
         width, height = int(video["width"]), int(video["height"])
+        pixel_aspect_ratio, anamorphic = parse_pixel_aspect_ratio(video.get("sample_aspect_ratio"))
+        field_dominance = parse_field_dominance(video.get("field_order"))
         if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
             raise ValueError("Source media metadata is invalid.")
         audio_channels = int(audio.get("channels", 0)) if audio else 0
@@ -95,6 +137,8 @@ def probe_media(source: Path) -> dict:
         if audio and (audio_channels <= 0 or audio_rate <= 0):
             raise ValueError("Source audio channel count and sample rate must be positive.")
         return {"rate": rate, "duration": duration, "width": width, "height": height,
+                "pixel_aspect_ratio": pixel_aspect_ratio, "anamorphic": anamorphic,
+                "field_dominance": field_dominance,
                 "has_audio": audio is not None, "audio_channels": audio_channels,
                 "audio_rate": audio_rate}
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
@@ -112,6 +156,13 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
     width, height = int(media.get("width", 0)), int(media.get("height", 0))
     if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
         raise ValueError("Source media metadata is invalid.")
+    pixel_aspect_ratio = media.get("pixel_aspect_ratio", "square")
+    if pixel_aspect_ratio not in set(PIXEL_ASPECT_RATIOS.values()):
+        raise ValueError("Source pixel aspect ratio is not supported for XMEML export.")
+    anamorphic = media.get("anamorphic", pixel_aspect_ratio != "square")
+    field_dominance = media.get("field_dominance", "none")
+    if not isinstance(anamorphic, bool) or field_dominance not in ("none", "upper", "lower"):
+        raise ValueError("Source pixel or field-dominance metadata is invalid.")
     has_audio = media.get("has_audio")
     if not isinstance(has_audio, bool):
         raise ValueError("Source audio presence metadata must be boolean.")
