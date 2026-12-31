@@ -79,10 +79,22 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
         review = review_by_scene.get(index)
         review_note = ""
         if review is not None:
+            alternate_note = ""
+            if review["alternates"]:
+                best_alternate = review["alternates"][0]
+                alternate_scene = best_alternate.get("source_scene")
+                risk = best_alternate.get("continuity_risk", "unspecified")
+                rank = best_alternate.get("review_rank_score")
+                if isinstance(alternate_scene, int) and not isinstance(alternate_scene, bool):
+                    alternate_note = f" Best alternate: scene {alternate_scene} (continuity {risk}"
+                    if isinstance(rank, (int, float)) and not isinstance(rank, bool) and math.isfinite(rank):
+                        alternate_note += f", rank {rank:.1f}/100"
+                    alternate_note += "). Human review only."
             review_note = (
                 f" Priority {review['level'].upper()} ({review['score']:.1f}/100)."
                 f" Reasons: {', '.join(review['reasons']) or 'general review'}."
                 f" Alternate-shot options: {len(review['alternates'])}."
+                f"{alternate_note}"
             )
         markers.append({
             "time": round(float(start), 3),
