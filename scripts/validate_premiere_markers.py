@@ -72,8 +72,8 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
     if len(tsv_lines) != count:
         raise ValueError("Marker TSV row count does not match the JSON report.")
     for index, (line, expected) in enumerate(zip(tsv_lines, normalized_rows), 1):
-        fields = line.split("\\t")
         fields = line.split("\t")
+        if len(fields) != 4:
             raise ValueError(f"Marker TSV row {index} must contain exactly four fields.")
         try:
             tsv_time, tsv_duration = float(fields[0]), float(fields[1])
