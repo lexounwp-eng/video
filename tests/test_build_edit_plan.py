@@ -74,6 +74,45 @@ class EditPlanTests(unittest.TestCase):
         plan = build_edit_plan(self.scenes, self.transcript, {"has_audio": False})
         self.assertEqual(plan["segments"][0]["audio_silence_intervals"], [])
 
+    def test_rejects_audio_silence_missing_end(self):
+        audio = {"has_audio": True, "silence_intervals": [{"start": 1.0}]}
+        with self.assertRaises(ValueError):
+            build_edit_plan(self.scenes, self.transcript, audio)
+
+    def test_rejects_overlapping_audio_silences(self):
+        audio = {"has_audio": True, "silence_intervals": [
+            {"start": 1.0, "end": 3.0},
+            {"start": 2.0, "end": 4.0},
+        ]}
+        with self.assertRaises(ValueError):
+            build_edit_plan(self.scenes, self.transcript, audio)
+
+    def test_rejects_audio_duration_mismatch(self):
+        audio = {"duration_seconds": 9.0, "has_audio": False}
+        with self.assertRaises(ValueError):
+            build_edit_plan(self.scenes, self.transcript, audio)
+
+    def test_rejects_scene_timeline_gap(self):
+        scenes = {**self.scenes, "scenes": [
+            {"start": 0.0, "end": 3.0},
+            {"start": 4.0, "end": 10.0},
+        ]}
+        with self.assertRaises(ValueError):
+            build_edit_plan(scenes, self.transcript)
+
+    def test_rejects_non_finite_scene_timing(self):
+        scenes = {**self.scenes, "scenes": [
+            {"start": 0.0, "end": float("nan")},
+            {"start": 4.0, "end": 10.0},
+        ]}
+        with self.assertRaises(ValueError):
+            build_edit_plan(scenes, self.transcript)
+
+    def test_rejects_non_list_transcript_segments(self):
+        transcript = {**self.transcript, "segments": {}}
+        with self.assertRaises(ValueError):
+            build_edit_plan(self.scenes, transcript)
+
 
 if __name__ == "__main__":
     unittest.main()
