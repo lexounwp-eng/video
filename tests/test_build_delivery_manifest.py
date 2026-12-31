@@ -181,6 +181,33 @@ class DeliveryManifestTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Run start timestamp"):
                     build_manifest(self.workspace, self.source, run_started_at=value)
 
+    def test_manifest_records_editorial_profile_and_output_dimensions(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+            profile="clinic", width=1080, height=1920,
+        )
+        self.assertEqual(
+            manifest["output"],
+            {"profile": "clinic", "width": 1080, "height": 1920},
+        )
+        page = render_html(manifest)
+        self.assertIn("clinic", page)
+        self.assertIn("1080×1920", page)
+
+    def test_manifest_rejects_invalid_output_dimensions_or_profile(self):
+        for kwargs in (
+            {"profile": "unknown"},
+            {"width": 0},
+            {"height": 1081},
+            {"width": True},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                build_manifest(
+                    self.workspace, self.source, skip_scenes=True,
+                    skip_analysis=True, skip_render=True, **kwargs,
+                )
+
     def test_optional_after_effects_subtitle_script_is_tracked(self):
         manifest = build_manifest(
             self.workspace, self.source, skip_scenes=True,
