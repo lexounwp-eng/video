@@ -39,6 +39,16 @@ class PipelineReferenceTests(unittest.TestCase):
             self.assertEqual(find_reference(folder), folder / "a.mp4")
 
 
+class PipelinePreflightOrderTests(unittest.TestCase):
+    def test_reference_is_validated_before_any_analysis_stage(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        reference_check = source.index('reference = find_reference(workspace / "رفرنس", args.reference)')
+        inventory = source.index('run_step("Media inventory", analyze)')
+        scenes = source.index('run_step("Scene boundary analysis", scene_analysis)')
+        self.assertLess(reference_check, inventory)
+        self.assertLess(reference_check, scenes)
+
+
 class PipelinePremiereMarkerTests(unittest.TestCase):
     def test_pipeline_builds_premiere_marker_sidecar_after_edit_plan(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
