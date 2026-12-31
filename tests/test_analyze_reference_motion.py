@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_reference_motion import _fraction, _safe_mean, group_ocr_words
+from analyze_reference_motion import _fraction, _safe_mean, estimate_text_color, group_ocr_words
 
 
 class ReferenceMotionAnalyzerTests(unittest.TestCase):
@@ -19,6 +19,26 @@ class ReferenceMotionAnalyzerTests(unittest.TestCase):
 
     def test_safe_mean_handles_empty_values(self):
         self.assertEqual(_safe_mean([]), 0.0)
+
+    def test_estimates_high_contrast_reference_text_color(self):
+        import numpy as np
+
+        frame = np.zeros((40, 90, 3), dtype=np.uint8)
+        frame[12:28, 18:72] = 245
+        color = estimate_text_color(frame, {
+            "x": 10, "y": 5, "width": 70, "height": 30,
+        })
+        self.assertEqual(color, "#F5F5F5")
+
+    def test_ignores_low_contrast_reference_text_color(self):
+        import numpy as np
+
+        frame = np.full((40, 90, 3), 120, dtype=np.uint8)
+        frame[12:28, 18:72] = 145
+        color = estimate_text_color(frame, {
+            "x": 10, "y": 5, "width": 70, "height": 30,
+        })
+        self.assertIsNone(color)
 
     def test_groups_word_boxes_into_one_line_geometry(self):
         data = {
