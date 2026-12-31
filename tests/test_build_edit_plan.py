@@ -300,5 +300,51 @@ class EditPlanTests(unittest.TestCase):
             build_edit_plan(self.scenes, transcript)
 
 
+    def test_rejects_boolean_and_oversized_numeric_thresholds(self):
+        invalid_cases = (
+            ({"silence_review_min": True}, "silence_review_min"),
+            ({"silence_review_min": 10 ** 1000}, "silence_review_min"),
+            ({"speech_pause_review_min": False}, "speech_pause_review_min"),
+            ({"speech_pause_review_min": 10 ** 1000}, "speech_pause_review_min"),
+            ({"silence_overlap_ratio": True}, "silence_overlap_ratio"),
+            ({"silence_overlap_ratio": 10 ** 1000}, "silence_overlap_ratio"),
+        )
+        for kwargs, message in invalid_cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, message):
+                    build_edit_plan(self.scenes, self.transcript, **kwargs)
+
+    def test_rejects_boolean_and_oversized_numbers_in_all_report_inputs(self):
+        invalid_inputs = (
+            ("scene timing", lambda: build_edit_plan(
+                {**self.scenes, "scenes": [
+                    {"start": True, "end": 4.0},
+                    {"start": 4.0, "end": 10.0},
+                ]}, self.transcript)),
+            ("transcript timing", lambda: build_edit_plan(
+                self.scenes, {"segments": [{"start": 10 ** 1000, "end": 2}]})),
+            ("audio duration", lambda: build_edit_plan(
+                self.scenes, self.transcript, {"duration_seconds": True})),
+            ("audio silence timing", lambda: build_edit_plan(
+                self.scenes, self.transcript, {"silence_intervals": [
+                    {"start": 1, "end": 10 ** 1000}
+                ]})),
+            ("speech map duration", lambda: build_edit_plan(
+                self.scenes, self.transcript, speech_map_data={
+                    "duration_seconds": 10 ** 1000, "pause_candidates": []
+                })),
+            ("speech pause overlap", lambda: build_edit_plan(
+                self.scenes, self.transcript, speech_map_data={
+                    "duration_seconds": 10,
+                    "pause_candidates": [{
+                        "start": 1, "end": 2, "silence_overlap_seconds": True
+                    }],
+                })),
+        )
+        for label, build in invalid_inputs:
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                build()
+
+
 if __name__ == "__main__":
     unittest.main()
