@@ -230,7 +230,8 @@ class TimelinePreviewTests(unittest.TestCase):
         args = build_sequence_proxy_arguments(sequence, "preview.mp4")
         graph = args[args.index("-filter_complex") + 1]
         self.assertIn("anullsrc", graph)
-        self.assertIn("[a2mix]anull[mixed_audio]", graph)
+        self.assertIn("apad=whole_dur=2.000000000", graph)
+        self.assertIn("[mixed_audio]", graph)
         self.assertIn("-c:a", args)
 
 
