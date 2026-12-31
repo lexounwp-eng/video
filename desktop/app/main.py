@@ -313,6 +313,14 @@ class StudioWindow(QMainWindow):
             project = json.loads(path.read_text(encoding="utf-8-sig"))
             if project.get("schema") != "kaveh-video-timeline" or project.get("schema_version") != 1:
                 raise ValueError("نسخه یا ساختار تایم‌لاین پشتیبانی نمی‌شود.")
+            sidecar = path.with_suffix(".reviews.json")
+            if sidecar.is_file():
+                scripts_dir = str(self.root / "scripts")
+                if scripts_dir not in sys.path:
+                    sys.path.insert(0, scripts_dir)
+                from build_timeline_project import apply_review_decisions
+                saved_decisions = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+                apply_review_decisions(project, saved_decisions)
             settings = project["project"]
             fps = settings["frame_rate"]["numerator"] / settings["frame_rate"]["denominator"]
             if fps <= 0:
