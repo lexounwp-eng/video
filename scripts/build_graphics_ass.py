@@ -53,9 +53,12 @@ def build_graphics_ass(data: dict, duration: float) -> str:
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Source duration must be finite and positive.")
     callouts = data["callouts"]
+    if not callouts:
+        raise ValueError("Graphics config must contain at least one callout.")
     if len(callouts) > 30:
         raise ValueError("At most 30 callouts are supported.")
     events = []
+    occupied_positions = []
     for index, item in enumerate(callouts, start=1):
         if not isinstance(item, dict):
             raise ValueError(f"Callout {index} must be an object.")
@@ -75,6 +78,10 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         accent = item.get("accent_color", "&H0000D7FF")
         if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
             raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
+        for previous_position, previous_start, previous_end in occupied_positions:
+            if position == previous_position and start < previous_end and end > previous_start:
+                raise ValueError(f"Callout {index} overlaps another callout at the same position.")
+        occupied_positions.append((position, start, end))
         x, y = POSITIONS[position]
         finish = ass_time(end)
         begin = ass_time(start)
