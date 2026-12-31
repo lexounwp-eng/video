@@ -8,10 +8,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import html
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 WIDTH = 32
 HEIGHT = 32
@@ -133,7 +136,11 @@ def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg
         source_results.append({
             "source_scene": source["scene"],
             "source_timestamp": round(source["timestamp"], 3),
-            "closest_reference_scenes": matches[:min(3, len(matches))],
+            "source_file": source["file"],
+            "closest_reference_scenes": [
+                {**match, "reference_file": next(item["file"] for item in reference_items if item["scene"] == match["reference_scene"])}
+                for match in matches[:min(3, len(matches))]
+            ],
             "decision": "REVIEW",
             "requires_human_review": True,
         })
@@ -152,11 +159,65 @@ def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg
     }
 
 
+def build_html_report(report: dict, source_manifest: Path, reference_manifest: Path, output_path: Path) -> str:
+    source_items = {item["scene"]: item for item in read_manifest(source_manifest)}
+    reference_items = {item["scene"]: item for item in read_manifest(reference_manifest)}
+
+    def image_url(image_path: Path) -> str:
+        relative = os.path.relpath(image_path, output_path.resolve().parent)
+        return quote(relative.replace("\\", "/"), safe="/")
+
+    rows = []
+    for match in report["matches"]:
+        source = source_items[match["source_scene"]]
+        source_url = image_url(source["path"])
+        candidates = []
+        for candidate in match["closest_reference_scenes"]:
+            reference = reference_items[candidate["reference_scene"]]
+            reference_url = image_url(reference["path"])
+            candidates.append(
+                '<div class="candidate">'
+                f'<img src="{html.escape(reference_url, quote=True)}" alt="Reference scene {candidate["reference_scene"]}">'
+                f'<div><strong>Reference scene {candidate["reference_scene"]}</strong>'
+                f'<br>{candidate["visual_similarity"]:.1%} broad visual similarity'
+                f'<br><small>{candidate["reference_timestamp"]:.2f}s</small></div></div>'
+            )
+        rows.append(
+            '<section class="match">'
+            f'<div class="source"><img src="{html.escape(source_url, quote=True)}" alt="Source scene {match["source_scene"]}">'
+            f'<div><strong>Source scene {match["source_scene"]}</strong><br><small>{match["source_timestamp"]:.2f}s</small></div></div>'
+            f'<div class="candidates">{"".join(candidates)}</div></section>'
+        )
+    limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source / Reference Visual Style Review</title>
+<style>
+body{{font-family:Arial,sans-serif;margin:24px;background:#f4f6f8;color:#202833}}
+h1{{font-size:24px}} .notice{{padding:14px;background:#fff4d6;border-radius:8px;line-height:1.5}}
+.match{{display:grid;grid-template-columns:minmax(180px,1fr) 3fr;gap:16px;padding:16px;margin:14px 0;background:white;border:1px solid #dce2e8;border-radius:10px}}
+.source,.candidate{{display:flex;gap:12px;align-items:center;min-width:0}}
+.source img{{width:180px;max-width:42%;height:auto;object-fit:contain;background:#111}}
+.candidates{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+.candidate{{display:block}} .candidate img{{width:100%;height:auto;max-height:180px;object-fit:contain;background:#111}}
+small{{color:#687586}} ul{{line-height:1.6}}
+@media(max-width:720px){{.match{{grid-template-columns:1fr}}.candidates{{grid-template-columns:1fr}}.source img{{width:120px}}}}
+</style></head><body>
+<h1>Source / Reference Visual Style Review</h1>
+<p class="notice">Similarity is based only on broad color and tonal descriptors. It does not identify subjects or editorial meaning. Treat every match as a manual review suggestion; no edits were applied.</p>
+<p>Source keyframes: {report["source_keyframe_count"]} · Reference keyframes: {report["reference_keyframe_count"]}</p>
+{"".join(rows)}
+<h2>Limitations</h2><ul>{limitations}</ul>
+</body></html>
+"""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-manifest", type=Path, required=True)
     parser.add_argument("--reference-manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--html-output", type=Path, help="Optional browser-viewable visual comparison report")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
     if not shutil.which(args.ffmpeg):
@@ -167,6 +228,10 @@ def main() -> int:
         output = args.output.resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.html_output is not None:
+            html_output = args.html_output.resolve()
+            html_output.parent.mkdir(parents=True, exist_ok=True)
+            html_output.write_text(build_html_report(report, args.source_manifest, args.reference_manifest, html_output), encoding="utf-8")
     except (OSError, UnicodeError, ValueError, RuntimeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
