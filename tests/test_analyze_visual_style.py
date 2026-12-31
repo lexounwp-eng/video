@@ -71,8 +71,8 @@ class VisualStyleTests(unittest.TestCase):
             {"scene": 2, "timestamp": 4.0, "start": 2.0, "end": 6.0},
         ]
         reference = [
-            {"scene": 1, "timestamp": 2.0, "start": 0.0, "end": 4.0},
-            {"scene": 2, "timestamp": 5.0, "start": 4.0, "end": 6.0},
+            {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0},
+            {"scene": 2, "timestamp": 2.0, "start": 1.0, "end": 3.0},
         ]
         descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
         result = align_visual_sequences(source, reference, [descriptor, descriptor], [descriptor, descriptor])
