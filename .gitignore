@@ -19,6 +19,10 @@ assets/fonts/*.otf
 assets/fonts/*.woff
 assets/fonts/*.woff2
 
+# Local audio-source metadata and timeline config
+assets/audio/**/*.license.json
+assets/audio/sfx/sfx_config.json
+
 # Video and audio media (keep these files local)
 *.mp4
 *.mov

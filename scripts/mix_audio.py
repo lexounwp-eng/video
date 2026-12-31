@@ -120,12 +120,14 @@ def build_mix_filter(duration: float, has_source_audio: bool, music_index: int |
         )
         tracks.append("[original]")
     if music_index is not None:
-        fade_out_start = max(0.0, duration - 1.8)
+        fade_in = min(1.2, duration / 3)
+        fade_out_duration = min(1.8, duration / 3)
+        fade_out_start = max(0.0, duration - fade_out_duration)
         filters.append(
             f"[{music_index}:a]atrim=duration={duration:.3f},asetpts=PTS-STARTPTS,"
             f"aformat=sample_rates=48000:channel_layouts=stereo,volume={music_gain:.4f},"
-            "afade=t=in:st=0:d=1.2,"
-            f"afade=t=out:st={fade_out_start:.3f}:d={min(1.8, duration):.3f}[music]"
+            f"afade=t=in:st=0:d={fade_in:.3f},"
+            f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_duration:.3f}[music]"
         )
         if has_source_audio and ducking:
             filters.append(
@@ -198,6 +200,9 @@ def main() -> int:
         if music is None and not effects:
             if output.exists():
                 output.unlink()
+            stale_report = output.with_suffix(".json")
+            if stale_report.exists():
+                stale_report.unlink()
             print("No selected music or sound effects found; source audio will be used unchanged.")
             return 0
         if not 0 <= args.music_gain <= 1:
