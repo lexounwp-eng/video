@@ -3,9 +3,40 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_pipeline import get_media_duration
+from run_pipeline import find_reference, get_media_duration
+
+
+class PipelineReferenceTests(unittest.TestCase):
+    def test_explicit_reference_overrides_folder_candidates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "refs"
+            folder.mkdir()
+            (folder / "a.mp4").write_bytes(b"")
+            chosen = Path(directory) / "chosen.mov"
+            chosen.write_bytes(b"")
+            self.assertEqual(find_reference(folder, chosen), chosen.resolve())
+
+    def test_explicit_reference_must_exist_and_be_video(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "refs"
+            folder.mkdir()
+            with self.assertRaisesRegex(ValueError, "Invalid reference video"):
+                find_reference(folder, Path(directory) / "missing.mp4")
+            invalid = Path(directory) / "notes.txt"
+            invalid.write_text("not video")
+            with self.assertRaisesRegex(ValueError, "Invalid reference video"):
+                find_reference(folder, invalid)
+
+    def test_default_reference_is_first_supported_video(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "b.mov").write_bytes(b"")
+            (folder / "a.mp4").write_bytes(b"")
+            (folder / "ignore.txt").write_text("x")
+            self.assertEqual(find_reference(folder), folder / "a.mp4")
 
 
 class PipelineDurationTests(unittest.TestCase):
