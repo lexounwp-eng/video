@@ -124,6 +124,24 @@ def validate_graphics_ass_file(path: Path, duration: float) -> list[str]:
     return errors
 
 
+def build_video_filter(width: int, height: int, subtitle_filter: str,
+                       graphics_filter: str | None = None, fit_mode: str = "crop") -> str:
+    if width <= 0 or height <= 0:
+        raise ValueError("Output dimensions must be positive.")
+    if fit_mode not in {"crop", "pad"}:
+        raise ValueError("Fit mode must be 'crop' or 'pad'.")
+    if fit_mode == "crop":
+        fit = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+               f"crop={width}:{height}")
+    else:
+        fit = (f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+               f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+    filters = [fit, subtitle_filter]
+    if graphics_filter:
+        filters.append(graphics_filter)
+    return ",".join(filters)
+
+
 def validate_output_path(source: Path, output: Path) -> None:
     if source.resolve() == output.resolve():
         raise ValueError("Output path must differ from the source video; refusing to overwrite original media.")
@@ -275,6 +293,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--width", type=int, default=1080)
     parser.add_argument("--height", type=int, default=1920)
+    parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
+                        help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--font", default="Arial")
     parser.add_argument("--font-size", type=int, default=54)
     parser.add_argument("--primary-color", default="&H00FFFFFF")
@@ -372,10 +392,8 @@ def main() -> int:
         else f"subtitles='{subtitle_path}':force_style='{style}'"
     )
     graphics_filter = f"subtitles='{ffmpeg_filter_path(graphics_ass)}'" if graphics_ass else None
-    video_filter = (
-        f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
-        f"crop={args.width}:{args.height},{subtitle_filter}"
-        + (f",{graphics_filter}" if graphics_filter else "")
+    video_filter = build_video_filter(
+        args.width, args.height, subtitle_filter, graphics_filter, args.fit_mode
     )
     command = [
         "ffmpeg", "-hide_banner", "-y", "-i", str(source),
@@ -415,6 +433,7 @@ def main() -> int:
         "audio_processing": {"mode": audio_mode_used, "requested_mode": args.audio_normalization, "filter": audio_filter, "measurements": audio_measurements,
                              "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
+        "output_profile": {"width": args.width, "height": args.height, "fit_mode": args.fit_mode},
         "source_probe": source_metadata,
         "render": metadata,
         "subtitle_style": ({"format": "ASS", "source_file": str(ass_subtitle)} if ass_subtitle else
