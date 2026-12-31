@@ -29,7 +29,7 @@ def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
               margin_v: int = 115, max_chars: int = 34) -> str:
     if not isinstance(payload, dict) or not isinstance(payload.get("segments"), list):
         raise ValueError("Transcript JSON must contain a segments list.")
-    if not font or any(char in font for char in ",:'{}\\n\\r"):
+    if not font or any(char in font for char in {",", ":", "'", "{", "}", chr(10), chr(13)}):
         raise ValueError("Invalid font name.")
     if not 8 <= font_size <= 200 or not 0 <= outline_width <= 20 or not 0 <= margin_v <= 1000:
         raise ValueError("Subtitle style values are out of range.")
