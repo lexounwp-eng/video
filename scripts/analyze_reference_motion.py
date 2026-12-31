@@ -151,12 +151,25 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                     "last_seen_seconds": observation["time_seconds"],
                     "first_x": round(cx, 3), "first_y": round(cy, 3),
                     "last_x": round(cx, 3), "last_y": round(cy, 3),
+                    "width_ratio": round(box["width"] / fw, 4),
+                    "height_ratio": round(box["height"] / fh, 4),
+                    "average_ocr_confidence": round(box["confidence"], 1),
                     "samples": 1, "text_examples": [box["text"]],
                 })
             else:
                 match["last_time"] = observation["time_seconds"]
                 match["last_x"], match["last_y"] = cx, cy
                 match["last_seen_seconds"] = observation["time_seconds"]
+                sample_count = match["samples"]
+                match["width_ratio"] = round(
+                    (match["width_ratio"] * sample_count + box["width"] / fw) / (sample_count + 1), 4
+                )
+                match["height_ratio"] = round(
+                    (match["height_ratio"] * sample_count + box["height"] / fh) / (sample_count + 1), 4
+                )
+                match["average_ocr_confidence"] = round(
+                    (match["average_ocr_confidence"] * sample_count + box["confidence"]) / (sample_count + 1), 1
+                )
                 match["samples"] += 1
                 if box["text"] not in match["text_examples"] and len(match["text_examples"]) < 4:
                     match["text_examples"].append(box["text"])
