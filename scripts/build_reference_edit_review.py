@@ -70,9 +70,10 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         alignment_by_scene[scene] = pair
 
     try:
-        source_duration = strict_number(edit_plan["source_duration"], "Source duration")
-    except (KeyError, TypeError, ValueError) as exc:
+        raw_source_duration = edit_plan["source_duration"]
+    except KeyError as exc:
         raise ValueError("Edit plan must include a valid source_duration.") from exc
+    source_duration = strict_number(raw_source_duration, "Source duration")
     if not math.isfinite(source_duration) or source_duration <= 0:
         raise ValueError("Edit-plan source_duration must be finite and positive.")
 
