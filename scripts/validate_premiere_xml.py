@@ -150,6 +150,25 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
                     raise ValueError(f"Audio clip {index} does not reference the shared source media.")
                 audio_clip_count += 1
             audio_track_count += 1
+        for clip_index, video_clip in enumerate(clips, 1):
+            links = video_clip.findall("link")
+            expected_links = [("video", 1, clip_index, 0)] + [
+                ("audio", channel_index, clip_index, 1)
+                for channel_index in range(1, source_channels + 1)
+            ]
+            actual_links = []
+            for link in links:
+                try:
+                    actual_links.append((
+                        link.findtext("mediatype", ""),
+                        int(link.findtext("trackindex", "0")),
+                        int(link.findtext("clipindex", "0")),
+                        int(link.findtext("groupindex", "0")),
+                    ))
+                except ValueError as exc:
+                    raise ValueError(f"Video clip {clip_index} has invalid audio/video link metadata.") from exc
+            if sorted(actual_links) != sorted(expected_links):
+                raise ValueError(f"Video clip {clip_index} is not linked to its matching audio channel clips.")
 
     if rate <= 0:
         raise ValueError("Invalid sequence frame rate.")
