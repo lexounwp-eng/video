@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -50,7 +51,7 @@ def get_media_duration(source: Path, ffprobe: str) -> float:
 
 
 def validate_distinct_media(source: Path, reference: Path | None) -> None:
-    if reference is not None and source.resolve() == reference.resolve():
+    if reference is not None and os.path.samefile(source, reference):
         raise ValueError("Source and reference videos must be different files.")
 
 

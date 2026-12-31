@@ -82,6 +82,18 @@ class PipelineReferenceValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must be different files"):
                 run_pipeline.validate_distinct_media(source, alias)
 
+    def test_rejects_hard_link_to_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            source.write_bytes(b"video")
+            alias = Path(directory) / "hardlink.mp4"
+            try:
+                alias.hardlink_to(source)
+            except (OSError, NotImplementedError):
+                self.skipTest("Hard links are unavailable in this environment.")
+            with self.assertRaisesRegex(ValueError, "must be different files"):
+                run_pipeline.validate_distinct_media(source, alias)
+
     def test_accepts_distinct_source_and_reference(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.mp4"
