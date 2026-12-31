@@ -56,7 +56,7 @@ def _fade_value(item: dict, field: str, index: int) -> int:
 
 def _animation_tag(item: dict, index: int, x: int, y: int) -> str:
     animation = item.get("entry_animation", "none")
-    if animation not in {"none", "slide_left", "slide_right", "slide_up", "slide_down"}:
+    if not isinstance(animation, str) or animation not in {"none", "slide_left", "slide_right", "slide_up", "slide_down"}:
         raise ValueError(
             f"Callout {index} entry_animation must be none, slide_left, slide_right, slide_up, or slide_down."
         )
@@ -78,6 +78,38 @@ def _animation_tag(item: dict, index: int, x: int, y: int) -> str:
     }
     dx, dy = offsets[animation]
     return rf"\move({x + dx},{y + dy},{x},{y},0,{duration})"
+
+
+def _exit_animation_tag(item: dict, index: int, x: int, y: int) -> str:
+    animation = item.get("exit_animation", "none")
+    if not isinstance(animation, str) or animation not in {
+        "none", "slide_left", "slide_right", "slide_up", "slide_down"
+    }:
+        raise ValueError(
+            f"Callout {index} exit_animation must be none, slide_left, slide_right, slide_up, or slide_down."
+        )
+    distance = item.get("exit_animation_distance", 60)
+    if (isinstance(distance, bool) or not isinstance(distance, int)
+            or not 1 <= distance <= 300):
+        raise ValueError(
+            f"Callout {index} exit_animation_distance must be an integer from 1 to 300."
+        )
+    duration = item.get("exit_animation_duration_ms", 350)
+    if (isinstance(duration, bool) or not isinstance(duration, int)
+            or not 100 <= duration <= 1500):
+        raise ValueError(
+            f"Callout {index} exit_animation_duration_ms must be an integer from 100 to 1500."
+        )
+    if animation == "none":
+        return ""
+    offsets = {
+        "slide_left": (-distance, 0),
+        "slide_right": (distance, 0),
+        "slide_up": (0, -distance),
+        "slide_down": (0, distance),
+    }
+    dx, dy = offsets[animation]
+    return rf"\move({x},{y},{x + dx},{y + dy},0,{duration})"
 
 
 def build_graphics_ass(data: dict, duration: float) -> str:
@@ -133,21 +165,63 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 raise ValueError(f"Callout {index} overlaps another callout at the same position.")
         occupied_positions.append((position, start, end))
         x, y = POSITIONS[position]
-        panel_position = _animation_tag(item, index, x, y) or rf"\pos({x},{y})"
-        title_position = _animation_tag(item, index, x + 38, y + 28) or rf"\pos({x + 38},{y + 28})"
-        body_position = _animation_tag(item, index, x + 38, y + 102) or rf"\pos({x + 38},{y + 102})"
-        finish = ass_time(end)
-        begin = ass_time(start)
-        # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
-        panel = r"{\an7" + fade_tag + panel_position + r"\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
+        entry_ms = item.get("animation_duration_ms", 350) if item.get("entry_animation", "none") != "none" else 0
+        exit_ms = item.get("exit_animation_duration_ms", 350) if item.get("exit_animation", "none") != "none" else 0
+        if entry_ms + exit_ms > (end - start) * 1000:
+            raise ValueError(f"Callout {index} entry and exit animations exceed its display duration.")
+        panel_static = rf"\pos({x},{y})"
+        title_static = rf"\pos({x + 38},{y + 28})"
+        body_static = rf"\pos({x + 38},{y + 102})"
+        panel_entry = _animation_tag(item, index, x, y) or panel_static
+        title_entry = _animation_tag(item, index, x + 38, y + 28) or title_static
+        body_entry = _animation_tag(item, index, x + 38, y + 102) or body_static
+        panel_exit = _exit_animation_tag(item, index, x, y) or panel_static
+        title_exit = _exit_animation_tag(item, index, x + 38, y + 28) or title_static
+        body_exit = _exit_animation_tag(item, index, x + 38, y + 102) or body_static
+        # Split the callout into entry, hold, and exit events for independent motion.
+        entry_end = start + entry_ms / 1000
+        exit_start = end - exit_ms / 1000
+        segments = []
+        if entry_ms:
+            segments.append((start, entry_end, "entry"))
+        if exit_start > entry_end:
+            segments.append((entry_end, exit_start, "hold"))
+        if exit_ms:
+            segments.append((exit_start, end, "exit"))
+        if not segments:
+            segments.append((start, end, "hold"))
+        panel = r"{\an7\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
-        rail = (r"{\an7" + fade_tag + panel_position +
-                r"\p1\bord0\shad0\1c&H" + accent[4:] + r"&\1a&H" + accent[2:4] + r"&}" +
-                "m 0 0 l 12 0 12 190 0 190")
-        title_text = r"{\an7" + fade_tag + title_position + r"\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7" + fade_tag + body_position + r"\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
-        for layer, text in ((0, panel), (1, rail), (2, title_text), (2, body_text)):
-            events.append(f"Dialogue: {layer},{begin},{finish},Default,,0,0,0,,{text}")
+        rail = (r"{\an7\p1\bord0\shad0\1c&H" + accent[4:] +
+                r"&\1a&H" + accent[2:4] + r"&}" + "m 0 0 l 12 0 12 190 0 190")
+        title_text = r"{\an7\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        for segment_start, segment_end, phase in segments:
+            segment_fade_in = fade_in_ms if segment_start == start else 0
+            segment_fade_out = fade_out_ms if segment_end == end else 0
+            segment_fade = (
+                rf"\fad({segment_fade_in},{segment_fade_out})"
+                if segment_fade_in or segment_fade_out else ""
+            )
+            if phase == "entry":
+                positions = (panel_entry, title_entry, body_entry)
+            elif phase == "exit":
+                positions = (panel_exit, title_exit, body_exit)
+            else:
+                positions = (panel_static, title_static, body_static)
+            panel_pos, title_pos, body_pos = positions
+            layer_templates = (
+                (0, panel, panel_static, panel_pos),
+                (1, rail, panel_static, panel_pos),
+                (2, title_text, title_static, title_pos),
+                (2, body_text, body_static, body_pos),
+            )
+            for layer, template, static_pos, position_tag in layer_templates:
+                event_text = template.replace(r"{\an7", r"{\an7" + segment_fade, 1)
+                event_text = event_text.replace(static_pos, position_tag, 1)
+                events.append(
+                    f"Dialogue: {layer},{ass_time(segment_start)},{ass_time(segment_end)},Default,,0,0,0,,{event_text}"
+                )
     header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080

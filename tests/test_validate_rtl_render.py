@@ -24,6 +24,7 @@ class PersianSubtitleSmokeTests(unittest.TestCase):
         self.assertTrue(result["visible_glyph_pixels"])
         self.assertTrue(result["graphics_fade_rendered"])
         self.assertTrue(result["graphics_animation_rendered"])
+        self.assertTrue(result["graphics_exit_animation_rendered"])
         self.assertFalse(result["bidi_and_shaping_visually_verified"])
 
 

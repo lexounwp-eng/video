@@ -11,7 +11,10 @@
       "fade_out_ms": 250,
       "entry_animation": "slide_up",
       "animation_distance": 60,
-      "animation_duration_ms": 350
+      "animation_duration_ms": 350,
+      "exit_animation": "slide_down",
+      "exit_animation_distance": 60,
+      "exit_animation_duration_ms": 350
     }
   ]
 }

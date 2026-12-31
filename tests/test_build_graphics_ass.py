@@ -43,6 +43,46 @@ class GraphicsAssTests(unittest.TestCase):
         self.assertIn(r"\move(188,198,108,198,0,500)", result)
         self.assertIn(r"\move(188,272,108,272,0,500)", result)
 
+    def test_applies_independent_slide_exit_animation_to_all_layers(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 1, "end": 4, "title": "Title", "body": "Body",
+            "entry_animation": "slide_left", "animation_distance": 80,
+            "animation_duration_ms": 400,
+            "exit_animation": "slide_down", "exit_animation_distance": 45,
+            "exit_animation_duration_ms": 600,
+            "fade_in_ms": 150, "fade_out_ms": 250,
+        }]}, 5)
+        self.assertEqual(result.count(r"\move("), 8)
+        self.assertEqual(result.count(r"\fad(150,0)"), 4)
+        self.assertEqual(result.count(r"\fad(0,250)"), 4)
+        self.assertIn(r"\move(150,170,70,170,0,400)", result)
+        self.assertIn(r"\move(70,170,70,215,0,600)", result)
+        self.assertIn("Dialogue: 0,0:00:01.40,0:00:03.40", result)
+
+    def test_rejects_invalid_exit_animation_settings(self):
+        base = {"start": 0, "end": 2, "title": "Title", "body": "Body"}
+        invalid = (
+            {"exit_animation": "bounce"},
+            {"exit_animation": []},
+            {"exit_animation_distance": True},
+            {"exit_animation_distance": 0},
+            {"exit_animation_distance": 301},
+            {"exit_animation_duration_ms": False},
+            {"exit_animation_duration_ms": 99},
+            {"exit_animation_duration_ms": 1501},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "exit_animation"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
+    def test_rejects_entry_and_exit_animations_longer_than_callout(self):
+        with self.assertRaisesRegex(ValueError, "exceed its display duration"):
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 0.5, "title": "Title", "body": "Body",
+                "entry_animation": "slide_left", "animation_duration_ms": 350,
+                "exit_animation": "slide_right", "exit_animation_duration_ms": 350,
+            }]}, 1)
+
     def test_default_callout_has_no_motion_tag(self):
         result = build_graphics_ass({"callouts": [{
             "start": 0, "end": 2, "title": "Title", "body": "Body"
