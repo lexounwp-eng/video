@@ -7,6 +7,7 @@ on:
     paths:
       - "desktop/**"
       - "scripts/**"
+      - ".github/workflows/build-desktop.yml"
 
 permissions:
   contents: read
