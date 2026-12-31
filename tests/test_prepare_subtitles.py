@@ -10,6 +10,12 @@ class SubtitlePreparationTests(unittest.TestCase):
     def test_normalizes_persian_characters_and_spacing(self):
         self.assertEqual(normalize_text("  كیف  يک   تست ؟"), "کیف یک تست؟")
 
+    def test_normalizes_persian_half_spaces_and_punctuation(self):
+        self.assertEqual(normalize_text("مي خواهم كتاب ها را بهتر كنم, واقعا"), "می\u200cخواهم کتاب\u200cها را بهتر\u200cکنم، واقعا")
+
+    def test_normalizes_arabic_yah_and_kaf_without_losing_persian_text(self):
+        self.assertEqual(normalize_text("اين كلمه عربي نيست"), "این کلمه عربی نیست")
+
     def test_wraps_into_two_lines(self):
         lines = wrap_caption("این یک متن فارسی برای آزمایش خوانایی زیرنویس است", 20, 2)
         self.assertTrue(all(len(line.splitlines()) <= 2 for line in lines))
