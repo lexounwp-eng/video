@@ -167,6 +167,17 @@ class DeliveryManifestTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Run start timestamp"):
                     build_manifest(self.workspace, self.source, run_started_at=value)
 
+    def test_manifest_discloses_premiere_interchange_limitations(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+        )
+        limitations = " ".join(manifest["limitations"])
+        self.assertIn("one audio stream", limitations)
+        self.assertIn("rotation", limitations)
+        self.assertIn("field-order", limitations)
+        self.assertIn("not a native Premiere .prproj", limitations)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
