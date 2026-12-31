@@ -30,7 +30,7 @@ This is a technical pipeline test, not a finished reference-matched edit. Animat
 
 ## Stage 5 — Review timeline interchange
 
-Generate a CMX 3600 EDL with `scripts/export_review_edl.py` or an OpenTimelineIO JSON timeline with `scripts/export_review_otio.py`. Both consume the reviewable edit-plan JSON, preserve the complete source sequence, and reject segments that are not explicitly marked for human review. The OTIO exporter records rational frame-rate metadata (including rates such as 30000/1001 and 60000/1001) and stores the source media as an external reference. It does not copy media into the repository. The OTIO file can be opened or converted with OpenTimelineIO-compatible tools; it is not a final creative edit.
+Generate a CMX 3600 EDL with `scripts/export_review_edl.py`, an OpenTimelineIO JSON timeline with `scripts/export_review_otio.py`, or a Premiere-importable FCPXML sequence with `scripts/export_premiere_fcpxml.py`. Both consume the reviewable edit-plan JSON, preserve the complete source sequence, and reject segments that are not explicitly marked for human review. The OTIO exporter records rational frame-rate metadata (including rates such as 30000/1001 and 60000/1001) and stores the source media as an external reference. It does not copy media into the repository. The OTIO file can be opened or converted with OpenTimelineIO-compatible tools. FCPXML export creates one linked media asset and frame-accurate review clips, and can be imported into Premiere Pro; the source file must remain at its referenced local path. These are editable review assemblies, not final creative edits.
 
 ## Stage 6 — Reference-matched edit and Adobe project
 
