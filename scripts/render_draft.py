@@ -335,8 +335,8 @@ def main() -> int:
     parser.add_argument("--graphics-ass", type=Path, help="Optional timed ASS callout graphics overlay")
     parser.add_argument("--audio-override", type=Path, help="Optional pre-mixed audio track to use instead of source audio")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--width", type=int, default=1080)
-    parser.add_argument("--height", type=int, default=1920)
+    parser.add_argument("--width", type=int, default=1920, help="Output width in pixels (default: 1920, landscape)")
+    parser.add_argument("--height", type=int, default=1080, help="Output height in pixels (default: 1080, landscape)")
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
