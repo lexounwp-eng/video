@@ -34,7 +34,7 @@ class EditorialDecisionPacketTests(unittest.TestCase):
                         "confidence": 0.7, "requires_human_approval": True, "applied": False,
                     }],
                     "alternate_shot_proposals": [{
-                        "source_scene": 3, "visual_similarity": 0.9, "review_rank_score": 85,
+                        "source_scene": 1, "visual_similarity": 0.9, "review_rank_score": 85,
                         "continuity_risk": "low", "requires_human_approval": True, "applied": False,
                     }],
                     "closest_reference_scenes": [{
