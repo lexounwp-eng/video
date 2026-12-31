@@ -10,6 +10,16 @@ import sys
 from pathlib import Path
 
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def read_json(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -22,11 +32,14 @@ def read_json(path: Path) -> dict:
 
 def build_speech_map(transcript: dict, audio: dict, duration: float,
                      merge_gap: float = 0.25, pause_min: float = 0.3) -> dict:
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(duration)
+    merge_gap = _finite_number(merge_gap)
+    pause_min = _finite_number(pause_min)
+    if duration is None or duration <= 0:
         raise ValueError("Duration must be finite and positive.")
-    if not math.isfinite(merge_gap) or merge_gap < 0:
+    if merge_gap is None or merge_gap < 0:
         raise ValueError("merge_gap must be finite and non-negative.")
-    if not math.isfinite(pause_min) or pause_min <= 0:
+    if pause_min is None or pause_min <= 0:
         raise ValueError("pause_min must be finite and positive.")
     if not isinstance(transcript, dict):
         raise ValueError("Transcript report must be a JSON object.")
@@ -40,11 +53,10 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
         raise ValueError("Audio report has_audio must be a boolean.")
     audio_duration = audio.get("duration_seconds")
     if audio_duration is not None:
-        try:
-            audio_duration = float(audio_duration)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Audio report duration is invalid.") from exc
-        if not math.isfinite(audio_duration) or abs(audio_duration - duration) > 0.1:
+        audio_duration = _finite_number(audio_duration)
+        if audio_duration is None:
+            raise ValueError("Audio report duration is invalid.")
+        if abs(audio_duration - duration) > 0.1:
             raise ValueError("Audio report duration does not match source duration.")
     if not isinstance(audio.get("silence_intervals", []), list):
         raise ValueError("Audio silence_intervals must be a list.")
@@ -53,11 +65,11 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
     for index, cue in enumerate(cues, start=1):
         if not isinstance(cue, dict):
             raise ValueError(f"Transcript cue {index} must be an object.")
-        try:
-            start, end = float(cue["start"]), float(cue["end"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Transcript cue {index} has invalid timing.") from exc
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
+        start = _finite_number(cue.get("start"))
+        end = _finite_number(cue.get("end"))
+        if start is None or end is None:
+            raise ValueError(f"Transcript cue {index} has invalid timing.")
+        if start < 0 or end <= start or end > duration + 0.05:
             raise ValueError(f"Transcript cue {index} is outside source duration.")
         normalized.append({"start": max(0.0, start), "end": min(duration, end),
                            "text": str(cue.get("text", "")).strip(),
@@ -94,12 +106,12 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
     for index, item in enumerate(silence_intervals, start=1):
         if not isinstance(item, dict):
             raise ValueError(f"Audio silence interval {index} must be an object.")
-        try:
-            start, end = float(item["start"]), float(item["end"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Audio silence interval {index} has invalid timing.") from exc
-        if (not math.isfinite(start) or not math.isfinite(end) or start < 0
-                or start < previous_end - 0.001 or end <= start or end > duration + 0.05):
+        start = _finite_number(item.get("start"))
+        end = _finite_number(item.get("end"))
+        if start is None or end is None:
+            raise ValueError(f"Audio silence interval {index} has invalid timing.")
+        if (start < 0 or start < previous_end - 0.001
+                or end <= start or end > duration + 0.05):
             raise ValueError(f"Audio silence interval {index} has invalid or overlapping timing.")
         normalized_silences.append((start, min(end, duration)))
         previous_end = end

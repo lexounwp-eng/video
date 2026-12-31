@@ -47,6 +47,18 @@ class SpeechMapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_speech_map(self.transcript, audio, 7)
 
+    def test_rejects_boolean_and_oversized_numeric_inputs(self):
+        for value in (True, 10 ** 1000):
+            with self.subTest(value_type=type(value).__name__), self.assertRaises(ValueError):
+                build_speech_map(self.transcript, self.audio, value)
+        transcript = {"segments": [{"start": 10 ** 1000, "end": 2}]}
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            build_speech_map(transcript, self.audio, 7.0)
+        audio = {**self.audio, "silence_intervals": [
+            {"start": 1, "end": 10 ** 1000}]}
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            build_speech_map(self.transcript, audio, 7.0)
+
     def test_rejects_non_finite_duration(self):
         with self.assertRaises(ValueError):
             build_speech_map(self.transcript, self.audio, float("nan"))
