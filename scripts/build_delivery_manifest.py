@@ -198,6 +198,8 @@ def build_manifest(
             "Unknown or missing source field-order metadata is rejected rather than assumed to be progressive.",
             "The source and reference media remain in their original local folders and are not copied into this inventory.",
             "The FCP7 XML export is an interchange file, not a native Premiere .prproj project.",
+            "RTL rasterization checks only that glyph pixels are present; Persian bidirectional ordering and glyph shaping must be visually checked in the rendered draft.",
+            "Reference visual-style matching uses low-level image descriptors and is heuristic; it does not identify semantic subjects or make automatic edit decisions.",
         ],
     }
 
