@@ -70,7 +70,7 @@ Export an OpenTimelineIO JSON timeline (no Python package dependency required by
 python scripts\\export_review_otio.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "خام\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.otio"
 ```
 
-Both exports preserve the full source and require human review for every clip. The EDL uses SMPTE drop-frame timecode for 29.97/59.94 and non-drop for 23.976; unsupported fractional rates are rejected by CMX export. The OTIO exporter stores the exact rational frame-rate numerator/denominator and supports fractional rates without converting them to integer frame rates. Import the resulting `.otio` file into an OpenTimelineIO-compatible editor or convert it with the OpenTimelineIO tools. The OTIO export is an interchange/review timeline, not a finished edit.
+Both exports preserve the full source and require human review for every clip. The EDL requires a finite source duration and validates zero-based, gap-free, overlap-free, complete source coverage at frame precision before writing; segments outside the source duration are rejected. The EDL uses SMPTE drop-frame timecode for 29.97/59.94 and non-drop for 23.976; unsupported fractional rates are rejected by CMX export. The OTIO exporter stores the exact rational frame-rate numerator/denominator and supports fractional rates without converting them to integer frame rates. Import the resulting `.otio` file into an OpenTimelineIO-compatible editor or convert it with the OpenTimelineIO tools. The OTIO export is an interchange/review timeline, not a finished edit.
 
 ## Current limits
 
