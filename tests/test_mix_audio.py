@@ -54,6 +54,11 @@ class AudioMixTests(unittest.TestCase):
         self.assertIn("amix=inputs=2:duration=first", graph)
         self.assertIn("volume=0.1200", graph)
 
+    def test_builds_mix_from_project_local_denoised_voice_input(self):
+        graph = build_mix_filter(20, True, 2, [], 0.12, True, source_audio_index=1)
+        self.assertIn("[1:a]apad=", graph)
+        self.assertIn("[music][original]sidechaincompress", graph)
+
     def test_builds_sfx_mix_without_source_audio(self):
         effects = [{"input_index": 1, "start": 2.5, "gain": 0.2,
                     "fade_in": 0.05, "duration": None}]
