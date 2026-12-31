@@ -393,7 +393,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--subtitle", type=Path)
-    parser.add_argument("--ass", type=Path, help="Optional animated ASS overlay rendered in addition to the full SRT subtitles")
+    parser.add_argument("--caption-ass", type=Path, help="Complete styled ASS caption track; replaces SRT rendering while retaining SRT validation")
+    parser.add_argument("--ass", type=Path, help="Optional additional ASS overlay rendered above the complete captions")
     parser.add_argument("--graphics-ass", type=Path, help="Optional timed ASS callout graphics overlay")
     parser.add_argument("--audio-override", type=Path, help="Optional pre-mixed audio track to use instead of source audio")
     parser.add_argument("--output", type=Path)
@@ -423,6 +424,7 @@ def main() -> int:
     source = args.input.resolve() if args.input else find_source(workspace / "خام")
     subtitle = args.subtitle.resolve() if args.subtitle else transcript_dir / f"{source.stem}.srt"
     ass_subtitle = args.ass.resolve() if args.ass else None
+    caption_ass = args.caption_ass.resolve() if args.caption_ass else None
     graphics_ass = args.graphics_ass.resolve() if args.graphics_ass else None
     audio_override = args.audio_override.resolve() if args.audio_override else None
     output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
@@ -438,6 +440,9 @@ def main() -> int:
         return 2
     if ass_subtitle is not None and not ass_subtitle.is_file():
         print(f"ASS subtitle file not found: {ass_subtitle}", file=sys.stderr)
+        return 2
+    if caption_ass is not None and not caption_ass.is_file():
+        print(f"Complete caption ASS file not found: {caption_ass}", file=sys.stderr)
         return 2
     if graphics_ass is not None and not graphics_ass.is_file():
         print(f"Graphics ASS file not found: {graphics_ass}", file=sys.stderr)
@@ -490,6 +495,8 @@ def main() -> int:
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
     subtitle_errors = validate_srt_file(subtitle, source_duration)
+    if caption_ass is not None:
+        subtitle_errors.extend(validate_ass_file(caption_ass, source_duration))
     if ass_subtitle is not None:
         subtitle_errors.extend(validate_ass_file(ass_subtitle, source_duration))
     if graphics_ass is not None:
@@ -508,7 +515,7 @@ def main() -> int:
         if fonts_dir.is_dir() else ""
     )
     subtitle_filter, graphics_filter = build_subtitle_filter_chain(
-        subtitle, fonts_option, style, ass_subtitle, graphics_ass
+        subtitle, fonts_option, style, ass_subtitle, graphics_ass, caption_ass
     )
     video_stream = next((stream for stream in source_metadata.get("streams", [])
                          if stream.get("codec_type") == "video"), {})
@@ -566,7 +573,8 @@ def main() -> int:
     report.write_text(json.dumps({
         "source": str(source),
         "subtitle": str(subtitle),
-        "subtitle_format": "srt",
+        "subtitle_format": "ass" if caption_ass else "srt",
+        "complete_caption_ass": str(caption_ass) if caption_ass else None,
         "animated_ass_overlay": str(ass_subtitle) if ass_subtitle else None,
         "graphics_ass": str(graphics_ass) if graphics_ass else None,
         "audio_override": str(audio_override) if audio_override else None,
@@ -577,7 +585,7 @@ def main() -> int:
                           "camera_motion": args.camera_motion},
         "source_probe": source_metadata,
         "render": metadata,
-        "subtitle_style": {"format": "SRT", "font": args.font, "font_size": args.font_size,
+        "subtitle_style": {"format": "ASS" if caption_ass else "SRT", "font": args.font, "font_size": args.font_size,
              "primary_color": args.primary_color, "outline_color": args.outline_color,
              "outline": args.outline, "shadow": args.shadow, "alignment": args.alignment,
              "margin_v": args.margin_v, "bold": not args.no_bold,
