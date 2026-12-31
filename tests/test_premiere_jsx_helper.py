@@ -38,7 +38,7 @@ class PremiereProjectHelperTests(unittest.TestCase):
 
     def test_optionally_imports_review_marker_tsv(self):
         self.assertIn('Optionally select the generated review markers TSV', self.source)
-        self.assertIn('sequence.markers.createMarker(markerTime)', self.source)
+        self.assertIn('sequence.markers.createMarker(markerData.time)', self.source)
         self.assertIn('marker.name = markerData.name', self.source)
         self.assertIn('marker.comments = markerData.comments', self.source)
         self.assertIn('marker.end = markerData.time + markerData.duration', self.source)
