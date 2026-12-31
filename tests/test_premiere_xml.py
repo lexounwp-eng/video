@@ -18,7 +18,7 @@ class PremiereXmemlTests(unittest.TestCase):
         self.source.write_bytes(b"placeholder")
         self.media = {"rate": Fraction(25, 1), "duration": 4.0,
                       "width": 1920, "height": 1080,
-                      "has_audio": True, "audio_channels": 2}
+                      "has_audio": True, "audio_channels": 2, "audio_rate": 44100}
         self.plan = {"source_file": "source.mp4", "source_duration": 4.0,
                      "segments": [
                          {"source_in": 0, "source_out": 2, "decision": "REVIEW",
@@ -53,10 +53,10 @@ class PremiereXmemlTests(unittest.TestCase):
 
     def test_audio_output_channel_count_is_preserved(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
-        self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
+        self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")\n        self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
 
     def test_export_without_audio_has_no_audio_track(self):
-        media = {**self.media, "has_audio": False, "audio_channels": 0}
+        media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
         root = ET.fromstring(build_xmeml(self.plan, self.source, media))
         self.assertIsNone(root.find("./sequence/media/audio"))
 
