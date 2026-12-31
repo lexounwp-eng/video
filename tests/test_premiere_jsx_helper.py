@@ -55,6 +55,12 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('markerFile.encoding = "UTF-8"', self.source)
         self.assertIn('!isFinite(markerTime)', self.source)
         self.assertIn('!isFinite(markerDuration)', self.source)
+        self.assertIn('var sequenceEndTicks = Number(sequence.end)', self.source)
+        self.assertIn('var ticksPerSecond = 254016000000', self.source)
+        self.assertIn('sequenceDurationSeconds = sequenceEndTicks / ticksPerSecond', self.source)
+        self.assertIn('markerTime > sequenceDurationSeconds + 0.001', self.source)
+        self.assertIn('markerEnd > sequenceDurationSeconds + 0.001', self.source)
+        self.assertIn('falls outside the sequence duration', self.source)
         self.assertIn('markerTime < 0 || markerDuration < 0', self.source)
 
     def test_does_not_quit_premiere_or_delete_user_files(self):
