@@ -65,7 +65,9 @@ class PremiereXmemlTests(unittest.TestCase):
     def test_pixel_aspect_ratio_parser_normalizes_supported_ratios(self):
         self.assertEqual(parse_pixel_aspect_ratio("1:1"), ("square", False))
         self.assertEqual(parse_pixel_aspect_ratio("10:11"), ("NTSC-CCIR-601", True))
-        self.assertEqual(parse_pixel_aspect_ratio("12/11"), ("PAL-CCIR-601", True))
+        self.assertEqual(parse_pixel_aspect_ratio("16/15"), ("PAL-CCIR-601", True))
+        with self.assertRaisesRegex(ValueError, "Unsupported source pixel aspect ratio"):
+            parse_pixel_aspect_ratio("12:11")
         with self.assertRaisesRegex(ValueError, "Unsupported source pixel aspect ratio"):
             parse_pixel_aspect_ratio("40:33")
         with self.assertRaisesRegex(ValueError, "Unsupported source pixel aspect ratio"):
