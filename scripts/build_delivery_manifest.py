@@ -181,7 +181,8 @@ def build_manifest(
         "artifacts": artifacts,
         "limitations": [
             "All edit decisions remain subject to human review; no automatic cuts are applied.",
-            "FCP7 XML structure and media paths are preflighted, but Premiere import must be verified in the installed Premiere version.",
+            "FCP7 XML structure, media paths, and source-matched audio metadata are preflighted, but Premiere import must be verified in the installed Premiere version.",
+            "The optional JSX conversion helper uses app.openFCPXML with XMEML v5; Adobe's API reference does not explicitly confirm this dialect, so this path is experimental until tested in Premiere.",
             "The source and reference media remain in their original local folders and are not copied into this inventory.",
             "The FCP7 XML export is an interchange file, not a native Premiere .prproj project.",
         ],
