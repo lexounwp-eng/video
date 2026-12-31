@@ -32,8 +32,14 @@ def normalize_text(value: str) -> str:
     value = re.sub(r"([،؛؟.!:])(?=\S)", r"\1 ", value)
     # Normalize common Persian prefixes and suffixes with a ZWNJ without
     # rewriting the lexical content produced by speech recognition.
-    value = re.sub(r"(?<!\S)(نمی|می) +(?=[آ-ی])", r"\1\u200c", value)
-    value = re.sub(r"(?<=[آ-ی]) +(ها|های|تر|ترین)(?=$|[ ،؛؟.!:])", r"\u200c\1", value)
+    value = re.sub(
+        r"(?<!\S)(نمی|می) +(?=[آ-ی])",
+        lambda match: match.group(1) + "\u200c", value,
+    )
+    value = re.sub(
+        r"(?<=[آ-ی]) +(ها|های|تر|ترین)(?=$|[ ،؛؟.!:])",
+        lambda match: "\u200c" + match.group(1), value,
+    )
     value = re.sub(r" {2,}", " ", value)
     return value.strip()
 
