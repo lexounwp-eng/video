@@ -49,6 +49,12 @@ class PremiereMarkerValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             validate_marker_sidecars(self.report, self.tsv, 5.0)
 
+    def test_rejects_boolean_automatic_edit_count(self):
+        self.data["automatic_edits_applied"] = False
+        self.write()
+        with self.assertRaisesRegex(ValueError, "automatic edits"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
     def test_rejects_automatic_edits(self):
         self.data["automatic_edits_applied"] = 1
         self.write()
