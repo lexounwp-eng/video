@@ -306,16 +306,17 @@ def main() -> int:
     if code:
         return code
 
-    word_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_word_highlight.ass"
-    build_word_subtitles = [
-        python, str(workspace / "scripts" / "build_word_highlight_ass.py"),
+    phrase_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_phrase_pop.ass"
+    build_phrase_subtitles = [
+        python, str(workspace / "scripts" / "build_phrase_pop_ass.py"),
         "--input", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.json"),
-        "--output", str(word_subtitle),
+        "--output", str(phrase_subtitle),
+        "--width", str(args.width), "--height", str(args.height),
     ]
-    code = run_step("Word-level highlighted subtitle generation", build_word_subtitles)
+    code = run_step("Selective animated Persian phrase overlays", build_phrase_subtitles)
     if code:
-        print("Word-highlight generation unavailable; continuing with the cleaned SRT fallback.", file=sys.stderr)
-        word_subtitle = None
+        print("Animated phrase overlays unavailable; the cleaned Persian transcript will be used.", file=sys.stderr)
+        phrase_subtitle = None
 
     if not args.skip_scenes:
         stem = source.stem
@@ -493,8 +494,8 @@ def main() -> int:
         ]
         if mixed_audio.is_file():
             render.extend(["--audio-override", str(mixed_audio)])
-        if word_subtitle is not None:
-            render.extend(["--ass", str(word_subtitle)])
+        if phrase_subtitle is not None and phrase_subtitle.is_file() and phrase_subtitle.stat().st_size > 0:
+            render.extend(["--ass", str(phrase_subtitle)])
         if graphics_config is not None:
             try:
                 render_duration = get_media_duration(source, ffprobe)
