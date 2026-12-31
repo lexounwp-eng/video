@@ -13,14 +13,14 @@ class PauseTrimProposalTests(unittest.TestCase):
             "source_file": "source.mp4",
             "source_duration": 10.0,
             "segments": [
-                {"requires_human_review": True,
+                {"requires_human_review": True, "source_in": 0.0, "source_out": 4.0,
                  "pause_review_candidates": [
                      {"start": 2.0, "end": 3.0, "suggested_action": "REVIEW_POSSIBLE_TRIM",
                       "requires_human_review": True, "reason": "Audio silence"}],
                  "speech_pause_candidates": [
                      {"start": 5.0, "end": 6.0, "suggested_action": "KEEP_OR_REVIEW",
                       "requires_human_review": True}]},
-                {"requires_human_review": True,
+                {"requires_human_review": True, "source_in": 4.0, "source_out": 10.0,
                  "pause_review_candidates": [],
                  "speech_pause_candidates": [
                      {"start": 7.0, "end": 8.0, "suggested_action": "REVIEW_POSSIBLE_TRIM",
@@ -45,6 +45,19 @@ class PauseTrimProposalTests(unittest.TestCase):
         self.assertFalse(metadata["automatic_cuts_applied"])
         self.assertTrue(metadata["approval_required_before_use"])
         self.assertEqual(metadata["proposed_removed_frame_count"], 50)
+
+    def test_rejects_edit_plan_with_incomplete_source_coverage(self):
+        bad = {
+            "source_duration": 10,
+            "segments": [
+                {"requires_human_review": True, "source_in": 0, "source_out": 4,
+                 "pause_review_candidates": []},
+                {"requires_human_review": True, "source_in": 5, "source_out": 10,
+                 "pause_review_candidates": []},
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "gap"):
+            collect_trim_ranges(bad)
 
     def test_rejects_candidate_without_human_review_flag(self):
         bad = {"source_duration": 10, "segments": [{
