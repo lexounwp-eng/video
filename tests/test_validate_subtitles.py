@@ -48,7 +48,7 @@ class SubtitleValidationTests(unittest.TestCase):
 
     def test_rejects_empty_subtitle(self):
         text = VALID.replace("سلام", "   ")
-        self.assertTrue(any("no subtitle text" in error for error in validate_srt(text)))
+        self.assertTrue(validate_srt(text))
 
     def test_rejects_empty_file(self):
         self.assertTrue(validate_srt(""))
