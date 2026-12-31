@@ -255,6 +255,49 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid geometry or timing"):
             build_props(self.plan, self.source, reference_motion=reference_motion)
 
+    def test_exports_srt_captions_with_reference_layout_and_clip_relative_timing(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {}},
+            "scenes": [{
+                "source_scene": 1,
+                "closest_reference_scenes": [{
+                    "reference_scene": 1, "visual_similarity": 0.9,
+                    "reference_timestamp": 1.0,
+                }],
+            }],
+        }
+        reference_motion = {"visual": {"text_motion_tracks": [{
+            "first_seen_seconds": 0.5, "last_seen_seconds": 1.5,
+            "last_x": 0.5, "last_y": 0.78, "width_ratio": 0.55,
+            "height_ratio": 0.09, "average_ocr_confidence": 91.0,
+            "samples": 5, "estimated_motion": "moves_up",
+        }]}}
+        subtitles = [
+            {"index": 1, "start": 1.0, "end": 3.0, "text": "متن زمان‌بندی‌شده"},
+            {"index": 2, "start": 3.5, "end": 4.5, "text": "پایان"},
+        ]
+        result = build_props(
+            self.plan, self.source, reference_review=review,
+            reference_motion=reference_motion, subtitle_cues=subtitles,
+        )
+        first = result["clips"][0]["captions"]
+        second = result["clips"][1]["captions"]
+        self.assertEqual(first[0]["startFrame"], 50)
+        self.assertEqual(first[0]["durationInFrames"], 50)
+        self.assertEqual(first[0]["text"], "متن زمان‌بندی‌شده")
+        self.assertEqual(first[0]["style"]["y"], 0.78)
+        self.assertEqual(first[0]["style"]["motion"], "moves_up")
+        self.assertEqual(second[0]["startFrame"], 75)
+        self.assertEqual(second[0]["durationInFrames"], 25)
+        self.assertEqual(second[0]["text"], "پایان")
+
+    def test_rejects_invalid_subtitle_cue_timing(self):
+        with self.assertRaisesRegex(ValueError, "invalid timing or text"):
+            build_props(
+                self.plan, self.source,
+                subtitle_cues=[{"start": 2, "end": 1, "text": "نامعتبر"}],
+            )
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             build_props(self.plan, self.source.with_name("missing.mp4"))
