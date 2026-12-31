@@ -59,11 +59,6 @@
             return;
         }
 
-        if (typeof app.isDocument === "function" && !app.isDocument(projectFile.fsName)) {
-            fail("A file was created, but Premiere does not recognize it as a valid project. Do not use it; inspect the import in Premiere and try again.");
-            return;
-        }
-
         if (!app.project || !app.project.sequences
                 || typeof app.project.sequences.numSequences !== "number"
                 || app.project.sequences.numSequences < 1) {
@@ -71,9 +66,21 @@
             return;
         }
 
+        if (!app.project.path) {
+            fail("Premiere opened a project, but its active project path could not be verified.");
+            return;
+        }
+        var normalizePath = function (value) {
+            return String(value).replace(/\\\\/g, "/").toLowerCase();
+        };
+        if (normalizePath(app.project.path) !== normalizePath(projectFile.fsName)) {
+            fail("Premiere opened a project, but it is not the requested destination project. Check the active project before continuing.");
+            return;
+        }
+
         alert(
             "Native Premiere project created and verified.\n" +
-            (typeof app.isDocument === "function" ? "Premiere recognizes the project file.\n" : "") +
+            "Active project path verified.\n" +
             "Sequence count: " + app.project.sequences.numSequences + "\n\n" +
             projectFile.fsName +
             "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
