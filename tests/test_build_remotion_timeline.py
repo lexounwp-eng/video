@@ -163,6 +163,36 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "between 0 and 1"):
             build_props(self.plan, self.source, reference_review=review)
 
+    def test_exports_conservative_reference_color_adjustments(self):
+        visual_style = {
+            "matches": [
+                {"source_scene": 1, "color_match": {
+                    "brightness": 1.1, "saturation": 0.9, "warmth_delta": 0.05,
+                    "visual_similarity": 0.82, "applicable": True,
+                }},
+                {"source_scene": 2, "color_match": {
+                    "brightness": 1.0, "saturation": 1.0, "warmth_delta": 0.0,
+                    "visual_similarity": 0.42, "applicable": False,
+                }},
+            ]
+        }
+        result = build_props(self.plan, self.source, visual_style=visual_style)
+        self.assertEqual(result["clips"][0]["colorAdjustment"]["brightness"], 1.1)
+        self.assertEqual(result["clips"][0]["colorAdjustment"]["saturation"], 0.9)
+        self.assertEqual(result["clips"][0]["colorAdjustment"]["warmthDelta"], 0.05)
+        self.assertTrue(result["clips"][0]["colorAdjustment"]["requiresHumanReview"])
+        self.assertNotIn("colorAdjustment", result["clips"][1])
+
+    def test_rejects_unsafe_reference_color_adjustments(self):
+        visual_style = {"matches": [{
+            "source_scene": 1, "color_match": {
+                "brightness": 2.0, "saturation": 1.0, "warmth_delta": 0.0,
+                "visual_similarity": 0.9, "applicable": True,
+            },
+        }]}
+        with self.assertRaisesRegex(ValueError, "outside safe limits"):
+            build_props(self.plan, self.source, visual_style=visual_style)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             build_props(self.plan, self.source.with_name("missing.mp4"))
