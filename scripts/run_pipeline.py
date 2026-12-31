@@ -95,6 +95,7 @@ def main() -> int:
             python, str(workspace / "scripts" / "build_edit_plan.py"),
             "--scenes", str(workspace / "Out" / "Analysis" / "scenes" / f"{stem}_scenes.json"),
             "--transcript", str(workspace / "Out" / "Analysis" / "transcript" / f"{stem}.json"),
+            "--audio", str(workspace / "Out" / "Analysis" / "audio" / f"{stem}_audio.json"),
             "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
         ]
         code = run_step("Reviewable edit plan", edit_plan)
