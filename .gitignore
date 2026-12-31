@@ -63,4 +63,5 @@ npm-debug.log*
 /config/desktop_apps.json
 /desktop/build/
 /desktop/dist/
+/Out/PreviewCache/
 *.spec
