@@ -65,6 +65,11 @@ def validate_srt(content: str, media_duration: float | None = None) -> list[str]
     if not cues:
         errors.append("Subtitle file contains no cues.")
         return errors
+    seen_indices = set()
+    for cue in cues:
+        if cue["index"] in seen_indices:
+            errors.append(f"Duplicate subtitle cue index {cue['index']}.")
+        seen_indices.add(cue["index"])
     previous = None
     for cue in cues:
         if previous is not None:

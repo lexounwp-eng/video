@@ -29,6 +29,11 @@ class SubtitleValidationTests(unittest.TestCase):
     def test_accepts_valid_non_overlapping_cues(self):
         self.assertEqual(validate_srt(VALID, media_duration=3.0), [])
 
+    def test_rejects_duplicate_cue_indices(self):
+        text = VALID.replace("\\n2\\n", "\\n1\\n")
+        errors = validate_srt(text)
+        self.assertTrue(any("Duplicate subtitle cue index 1" in error for error in errors))
+
     def test_rejects_overlapping_cues(self):
         text = VALID.replace("00:00:01,300", "00:00:01,000")
         self.assertTrue(any("overlaps" in error for error in validate_srt(text)))
