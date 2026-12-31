@@ -24,7 +24,7 @@ def main() -> int:
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
-    parser.add_argument("--skip-scenes", action="store_true", help="Skip scene boundary analysis")
+    parser.add_argument("--skip-scenes", action="store_true", help="Skip scene boundary analysis and edit plan")
     parser.add_argument("--skip-render", action="store_true", help="Only create transcript files")
     args = parser.parse_args()
 
@@ -40,34 +40,50 @@ def main() -> int:
     if source is not None and not source.is_file():
         print(f"Input video not found: {source}", file=sys.stderr)
         return 2
+    if source is None:
+        source_folder = workspace / "خام"
+        extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
+        candidates = sorted(
+            path for path in source_folder.iterdir()
+            if path.is_file() and path.suffix.lower() in extensions
+        ) if source_folder.exists() else []
+        if not candidates:
+            print(f"No source video found in: {source_folder}", file=sys.stderr)
+            return 2
+        source = candidates[0]
 
     if not args.skip_analysis:
-        analyze = [python, str(workspace / "scripts" / "analyze_media.py")]
-        if source:
-            analyze.extend(["--input", str(source)])
+        analyze = [python, str(workspace / "scripts" / "analyze_media.py"), "--input", str(source)]
         code = run_step("Media inventory", analyze)
         if code:
             return code
 
     if not args.skip_scenes:
-        scene_analysis = [python, str(workspace / "scripts" / "analyze_scenes.py")]
-        if source:
-            scene_analysis.extend(["--input", str(source)])
+        scene_analysis = [python, str(workspace / "scripts" / "analyze_scenes.py"), "--input", str(source)]
         code = run_step("Scene boundary analysis", scene_analysis)
         if code:
             return code
 
     transcribe = [python, str(workspace / "scripts" / "transcribe_media.py"), "--model", args.model]
-    if source:
-        transcribe.extend(["--input", str(source)])
+    transcribe.extend(["--input", str(source)])
     code = run_step("Persian speech transcription", transcribe)
     if code:
         return code
 
+    if not args.skip_scenes:
+        stem = source.stem
+        edit_plan = [
+            python, str(workspace / "scripts" / "build_edit_plan.py"),
+            "--scenes", str(workspace / "Out" / "Analysis" / "scenes" / f"{stem}_scenes.json"),
+            "--transcript", str(workspace / "Out" / "Analysis" / "transcript" / f"{stem}.json"),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+        ]
+        code = run_step("Reviewable edit plan", edit_plan)
+        if code:
+            return code
+
     if not args.skip_render:
-        render = [python, str(workspace / "scripts" / "render_draft.py")]
-        if source:
-            render.extend(["--input", str(source)])
+        render = [python, str(workspace / "scripts" / "render_draft.py"), "--input", str(source)]
         code = run_step("Vertical draft render", render)
         if code:
             return code
