@@ -34,8 +34,8 @@ class PremiereMarkerValidationTests(unittest.TestCase):
     def write(self):
         self.report.write_text(json.dumps(self.data), encoding="utf-8")
         self.tsv.write_text(
-            "".join("\\t".join((f'{m["time"]:.3f}', f'{m["duration"]:.3f}',
-                                   m["name"], m["comments"])) + "\\n"
+            "".join("\t".join((f'{m["time"]:.3f}', f'{m["duration"]:.3f}',
+                                   m["name"], m["comments"])) + "\n"
                     for m in self.data["markers"]),
             encoding="utf-8",
         )
@@ -74,15 +74,15 @@ class PremiereMarkerValidationTests(unittest.TestCase):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
 
     def test_rejects_tsv_json_mismatch(self):
-        self.tsv.write_text("0.000\\t0.000\\tWrong\\tReview manually\\n"
-                            "1.000\\t0.500\\tSilence trim review\\tNOT approved; review first\\n",
+        self.tsv.write_text("0.000\t0.000\tWrong\tReview manually\n"
+                            "1.000\t0.500\tSilence trim review\tNOT approved; review first\n",
                             encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "does not match"):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
 
     def test_rejects_malformed_tsv_row(self):
-        self.tsv.write_text("0.000\\t0.000\\tOnly three fields\\n"
-                            "1.000\\t0.500\\tSilence trim review\\tComments\\n",
+        self.tsv.write_text("0.000\t0.000\tOnly three fields\n"
+                            "1.000\t0.500\tSilence trim review\tComments\n",
                             encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "exactly four fields"):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
