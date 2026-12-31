@@ -174,18 +174,19 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         ET.SubElement(clip, "in").text = str(item["start"])
         ET.SubElement(clip, "out").text = str(item["end"])
         file_node = ET.SubElement(clip, "file", {"id": "file-source"})
-        ET.SubElement(file_node, "name").text = source_name
-        ET.SubElement(file_node, "pathurl").text = source_uri
-        ET.SubElement(file_node, "duration").text = str(expected_frames)
-        add_rate(file_node, rate)
-        file_media = ET.SubElement(file_node, "media")
-        file_video = ET.SubElement(file_media, "video")
-        add_sample_characteristics(file_video, media)
-        if media.get("has_audio"):
-            file_audio = ET.SubElement(file_media, "audio")
-            audio_sample = ET.SubElement(file_audio, "samplecharacteristics")
-            ET.SubElement(audio_sample, "depth").text = "16"
-            ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
+        if item["number"] == 1:
+            ET.SubElement(file_node, "name").text = source_name
+            ET.SubElement(file_node, "pathurl").text = source_uri
+            ET.SubElement(file_node, "duration").text = str(expected_frames)
+            add_rate(file_node, rate)
+            file_media = ET.SubElement(file_node, "media")
+            file_video = ET.SubElement(file_media, "video")
+            add_sample_characteristics(file_video, media)
+            if media.get("has_audio"):
+                file_audio = ET.SubElement(file_media, "audio")
+                audio_sample = ET.SubElement(file_audio, "samplecharacteristics")
+                ET.SubElement(audio_sample, "depth").text = "16"
+                ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
         sourcetrack = ET.SubElement(clip, "sourcetrack")
         ET.SubElement(sourcetrack, "mediatype").text = "video"
         ET.SubElement(sourcetrack, "trackindex").text = "1"
