@@ -46,6 +46,7 @@ export type RemotionTimelineClip = {
       widthRatio: number;
       heightRatio: number;
       motion: "moves_up" | "moves_down" | "mostly_static";
+      textColor?: string;
       requiresHumanReview: boolean;
     };
   }[];
@@ -115,7 +116,7 @@ const ReferenceCaption: FC<ReferenceCaptionProps> = ({
         maxHeight: `${Math.max(0.04, Math.min(style.heightRatio * 2.8, 0.32)) * 100}%`,
         transform: `translate(-50%, calc(-50% + ${offset}px))`,
         opacity,
-        color: "#ffffff",
+        color: style.textColor ?? "#ffffff",
         fontFamily: '"DanaFaNum Bold", "Tahoma", sans-serif',
         fontWeight: 700,
         fontSize,
