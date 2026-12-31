@@ -26,7 +26,7 @@ The helper is experimental and is not a headless build: Premiere must be install
 
 ### Premiere XML preflight
 
-The pipeline runs `scripts/validate_premiere_xml.py` after export. It checks XMEML version, sequence and clip structure, contiguous frame ranges, full-source coverage, local media existence, optional expected-source matching, source audio-stream presence, channel count, and sample rate (using FFprobe when `--input` is supplied), and exact audio/video clip-count and frame-timing alignment.
+The pipeline runs `scripts/validate_premiere_xml.py` after export. It checks XMEML version, sequence and clip structure, contiguous frame ranges, full-source coverage, local media existence, optional expected-source matching, source audio-stream presence, channel count, and sample rate (using FFprobe when `--input` is supplied). Audio is represented as one sequence track per source channel, with each clip's `sourcetrack/trackindex` mapped to its matching source channel; the preflight checks every channel mapping, output-channel index, clip count, and exact audio/video frame-timing alignment. For stereo sources this produces separate left/right source-channel tracks instead of referring to source channel 1 twice or silently omitting channel 2.
 
 ```cmd
 python scripts\validate_premiere_xml.py --xml "Out\Analysis\edit_plan\<source>_premiere.xml" --input "خام\<source>.mp4"
