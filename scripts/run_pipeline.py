@@ -472,11 +472,25 @@ def main() -> int:
         if code:
             return code
         mixed_audio = workspace / "Out" / "Audio" / f"{source.stem}_mix.wav"
+        denoised_voice = workspace / "Out" / "Audio" / f"{source.stem}_denoised.wav"
+        denoise_command = [
+            python, str(workspace / "scripts" / "enhance_audio.py"),
+            "--input", str(source), "--output", str(denoised_voice),
+        ]
+        denoise_code = run_step("DeepFilterNet3 speech denoising", denoise_command)
+        use_denoised_voice = denoise_code == 0 and denoised_voice.is_file()
+        if denoise_code == 3:
+            print("DeepFilterNet3 runtime is not installed; preserving the original voice audio.", file=sys.stderr)
+        elif denoise_code != 0:
+            return denoise_code
+
         mix_command = [
             python, str(workspace / "scripts" / "mix_audio.py"),
             "--input", str(source), "--output", str(mixed_audio),
             "--music-gain", str(args.music_gain),
         ]
+        if use_denoised_voice:
+            mix_command.extend(["--voice-override", str(denoised_voice)])
         if args.music:
             mix_command.extend(["--music", str(args.music.resolve())])
         if args.sfx_config:
