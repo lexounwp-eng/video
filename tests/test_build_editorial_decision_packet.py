@@ -97,6 +97,20 @@ class EditorialDecisionPacketTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alternate shots"):
             build_packet(report)
 
+    def test_rejects_invalid_pause_and_silence_intervals(self):
+        row = dict(self.report["scenes"][1])
+        row["speech_pause_candidates"] = [{"start": 4.0, "end": 3.5}]
+        with self.assertRaisesRegex(ValueError, "speech pause"):
+            build_packet({**self.report, "scenes": [row]})
+        row = dict(self.report["scenes"][1])
+        row["audio_silence_intervals"] = [{"duration": -0.5}]
+        with self.assertRaisesRegex(ValueError, "negative duration"):
+            build_packet({**self.report, "scenes": [row]})
+        row = dict(self.report["scenes"][1])
+        row["audio_silence_intervals"] = [{"start": 3.0, "end": 4.0, "duration": 0.5}]
+        with self.assertRaisesRegex(ValueError, "inconsistent duration"):
+            build_packet({**self.report, "scenes": [row]})
+
 
 if __name__ == "__main__":
     unittest.main()
