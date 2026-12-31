@@ -5,9 +5,25 @@
 The pipeline exports an editable, full-source review sequence as FCPXML:
 `Out/Analysis/edit_plan/<source>_premiere.fcpxml`.
 
-Import it in Premiere Pro using **File → Import**, select the FCPXML file, and confirm that the source media is online. The FCPXML contains one external media asset and frame-accurate review clips; it does not embed footage or create a native `.prproj` file by itself. After import, use **File → Save As** in Premiere to create the native project.
+### Create a native PRPROJ automatically
 
-The pipeline runs `scripts/validate_premiere_fcpxml.py` immediately after export. This checks XML parsing/version, resource references, contiguous clip offsets and source ranges, exact sequence coverage, and existence of the referenced local media. It is a structural preflight only; it cannot prove that a particular Premiere build will accept the file. The first import must still be tested in the installed Premiere version.
+A Premiere-side helper is available at `adobe/import_fcpxml_to_prproj.jsx`.
+
+1. Run the pipeline and confirm that the generated FCPXML passed the local preflight.
+2. Open Premiere Pro.
+3. Execute the JSX inside Premiere using a supported ExtendScript host, such as the VS Code Adobe ExtendScript Debugger or a CEP panel. Premiere Pro does not provide the same built-in **File → Scripts → Run Script File** workflow as After Effects.
+4. Select the generated `.fcpxml` file when prompted.
+5. Choose a new `.prproj` destination. The helper refuses to overwrite an existing project.
+6. Wait for the success message, which is shown only after Premiere reports that it opened the FCPXML and the destination PRPROJ exists with non-zero size.
+7. Open/review the resulting project. Verify that media is online and inspect sequence dimensions, frame rate, audio, clip boundaries, and Persian captions.
+
+The helper calls Premiere's `app.openFCPXML(path, projPath)` API. This asks Premiere itself to open the FCPXML as a project at the requested PRPROJ path; it does not attempt to reverse-engineer or write the proprietary PRPROJ format. The helper does not modify source media or overwrite an existing project.
+
+The helper is an integration step, not a headless build: Premiere must be installed and running, and the first real import must be verified in the installed Premiere version. If the API rejects the file, use **File → Import** as a manual fallback and save the project with **File → Save As**.
+
+### Structural preflight
+
+The pipeline runs `scripts/validate_premiere_fcpxml.py` immediately after export. This checks XML parsing/version, resource references, contiguous clip offsets and source ranges, exact sequence coverage, and existence of the referenced local media. It is a structural preflight only; it cannot prove that a particular Premiere build will accept the file.
 
 Run the validator separately when needed:
 
