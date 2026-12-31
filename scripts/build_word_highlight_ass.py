@@ -12,7 +12,12 @@ from pathlib import Path
 
 
 def ass_time(seconds: float) -> str:
-    centiseconds = max(0, round(seconds * 100))
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
+        raise ValueError("ASS timestamp must be a finite number.")
+    try:
+        centiseconds = max(0, round(seconds * 100))
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("ASS timestamp is outside the supported range.") from exc
     hours, remainder = divmod(centiseconds, 360000)
     minutes, remainder = divmod(remainder, 6000)
     secs, cs = divmod(remainder, 100)

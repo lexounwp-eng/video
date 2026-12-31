@@ -16,6 +16,11 @@ class WordHighlightAssTests(unittest.TestCase):
     def test_ass_time_uses_centiseconds(self):
         self.assertEqual(ass_time(1.239), "0:00:01.24")
 
+    def test_ass_time_rejects_non_finite_and_unrepresentable_values(self):
+        for value in (float("nan"), float("inf"), -float("inf"), 1e308, True, "1.0"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                ass_time(value)
+
     def test_builds_one_dialogue_per_word_with_highlight_color(self):
         output = build_ass(self.payload)
         self.assertEqual(output.count("Dialogue:"), 2)
