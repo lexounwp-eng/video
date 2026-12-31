@@ -460,6 +460,16 @@ class ReferenceEditReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             build_review(self.plan, self.rhythm, visual)
 
+    def test_rejects_oversized_integer_numeric_values_without_overflow(self):
+        with self.assertRaisesRegex(ValueError, "Source duration must be a finite number"):
+            build_review({**self.plan, "source_duration": 10 ** 1000}, self.rhythm, self.visual)
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_in": 10 ** 1000},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "Segment source_in must be a finite number"):
+            build_review(plan, self.rhythm, self.visual)
+
     def test_rejects_string_or_boolean_source_duration(self):
         for value in ("4", True):
             with self.subTest(value=value):
