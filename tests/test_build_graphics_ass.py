@@ -30,13 +30,13 @@ class GraphicsAssTests(unittest.TestCase):
                 "fade_in_ms": 250, "fade_out_ms": 400,
             }]
         }, 4)
-        self.assertEqual(result.count(r"\\fad(250,400)"), 4)
+        self.assertEqual(result.count(r"\fad(250,400)"), 4)
 
     def test_default_callout_has_no_fade_tag(self):
         result = build_graphics_ass({
             "callouts": [{"start": 0, "end": 2, "title": "Title", "body": "Body"}]
         }, 2)
-        self.assertNotIn(r"\\fad(", result)
+        self.assertNotIn(r"\fad(", result)
 
     def test_rejects_invalid_fade_values_and_fades_longer_than_callout(self):
         base = {"start": 0, "end": 1, "title": "Title", "body": "Body"}
