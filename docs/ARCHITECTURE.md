@@ -4,43 +4,44 @@
 
 - Local-first: source media stays on the user's computer.
 - Non-destructive: never overwrite source footage.
-- Reproducible: analysis and edit decisions are saved as JSON.
-- Reference-driven: decisions are based on measured reference properties, not assumptions.
+- Reproducible: analysis, transcripts, and render reports are saved as files.
+- Reference-driven: editorial decisions must be based on measured reference properties, not assumptions.
 - Editable delivery: preserve a path to an Adobe project alongside the rendered video.
 
 ## Components
 
 | Component | Responsibility |
 |---|---|
-| Python | Orchestration, metadata, transcription, edit-plan generation |
+| Python | Orchestration, metadata, transcription, and render pipeline |
 | FFmpeg / ffprobe | Media inspection, frame sampling, audio/video processing |
 | Whisper | Local speech-to-text and timestamped segments |
 | Premiere Pro / After Effects | Final editorial refinement; project automation is not implemented |
 | GitHub | Version control for scripts, documentation, and selected analysis images |
-
-## Workspace
-
-The repository root is `E:\\AI Video Editing`. The `خام` and `رفرنس` folders contain local source videos and are never uploaded. Video/audio extensions are ignored by Git. `Out/Analysis` contains JSON and contact-sheet images; those images may be committed for remote review. Transcription outputs remain local unless explicitly selected for sharing.
 
 ## Data flow
 
 ```text
 Source video ─┐
               ├─> Metadata + contact sheets ─> Reference breakdown
-Reference ────┘                                      │
+Reference ────┘                                      |
                                                     v
-Local Whisper transcript ─────────────────────> Edit decision list
-                                                    │
-                                         ┌──────────┴──────────┐
-                                         v                     v
-                                    FFmpeg draft         Adobe project
-                                         └──────────┬──────────┘
+Local Whisper transcript ─────────────────> Review transcript
+                                                    |
                                                     v
-                                             Review / revision
+                                      Current vertical subtitle draft
+                                                    |
+                                                    v
+                              Future EDL + graphics + Adobe project
 ```
 
 ## Current implementation
 
 - Media metadata and contact-sheet generation: implemented.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
-- Automatic reference matching, EDL generation, rendering templates, and Adobe project generation: not implemented yet.
+- One-command runner for inventory, transcription, and draft render: implemented.
+- Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
+- Automatic reference matching, intelligent cut selection, animated graphics, music design, and Adobe project generation: not implemented yet.
+
+## Local data and privacy
+
+The `خام` and `رفرنس` folders contain local source media. Video/audio extensions are ignored by Git. Transcripts and render outputs are local by default; only commit files that are intentionally shared for review.
