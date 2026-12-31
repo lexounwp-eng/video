@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+from render_draft import build_audio_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -86,6 +86,11 @@ Dialogue: 2,0:00:00.00,0:00:01.00,Default,,0,0,0,,Callout
 
 
 class AudioNormalizationTests(unittest.TestCase):
+    MEASUREMENTS = {
+        "input_i": -20.0, "input_tp": -2.0, "input_lra": 4.0,
+        "input_thresh": -30.0, "target_offset": 0.2,
+    }
+
     def test_builds_default_loudnorm_filter(self):
         self.assertEqual(build_audio_filter(), "loudnorm=I=-16:TP=-1.5:LRA=11")
 
@@ -94,6 +99,26 @@ class AudioNormalizationTests(unittest.TestCase):
 
     def test_supports_custom_loudness_targets(self):
         self.assertEqual(build_audio_filter("loudnorm", -18, -2), "loudnorm=I=-18:TP=-2:LRA=11")
+
+    def test_builds_two_pass_filter_from_measured_values(self):
+        result = build_two_pass_audio_filter(-16, -1.5, self.MEASUREMENTS)
+        self.assertIn("measured_I=-20", result)
+        self.assertIn("measured_TP=-2", result)
+        self.assertIn("linear=true", result)
+        self.assertIn("print_format=summary", result)
+
+    def test_parses_loudnorm_json_from_ffmpeg_log(self):
+        log = "noise before\\n{\\n" + ",\\n".join(
+            f'  "{key}": "{value}"' for key, value in self.MEASUREMENTS.items()
+        ) + "\\n}\\nnoise after"
+        self.assertEqual(parse_loudnorm_measurements(log), self.MEASUREMENTS)
+
+    def test_rejects_missing_or_non_finite_measurements(self):
+        with self.assertRaises(ValueError):
+            parse_loudnorm_measurements('{"input_i":"-20"}')
+        invalid = dict(self.MEASUREMENTS, input_tp="inf")
+        with self.assertRaises(ValueError):
+            build_two_pass_audio_filter(-16, -1.5, invalid)
 
     def test_rejects_invalid_targets_and_modes(self):
         for args in (("other", -16, -1.5), ("loudnorm", -40, -1.5),
