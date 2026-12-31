@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_fcpxml import build_fcpxml, frame_time, parse_rate, probe_media
+from validate_premiere_fcpxml import validate_fcpxml
 
 
 class PremiereFcpXmlTests(unittest.TestCase):
@@ -43,6 +44,18 @@ class PremiereFcpXmlTests(unittest.TestCase):
         self.assertEqual(clips[1].attrib["start"], "2/1s")
         self.assertEqual(clips[1].attrib["offset"], "2/1s")
         self.assertEqual(root.find(".//sequence").attrib["duration"], "4/1s")
+
+    def test_exported_fcpxml_passes_independent_preflight(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            source.write_bytes(b"test media placeholder")
+            output = Path(directory) / "timeline.fcpxml"
+            output.write_text(build_fcpxml(self.plan, source, self.media), encoding="utf-8")
+            report = validate_fcpxml(output, source)
+            self.assertTrue(report["valid"])
+            self.assertEqual(report["clip_count"], 2)
+            self.assertEqual(report["source_duration_seconds"], 4.0)
 
     def test_supports_fractional_frame_rate(self):
         media = {**self.media, "rate": Fraction(30000, 1001), "duration": 4.004}
