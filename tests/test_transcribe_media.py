@@ -13,8 +13,10 @@ class TranscriptionTests(unittest.TestCase):
     def test_srt_time_rounds_milliseconds(self):
         self.assertEqual(srt_time(1.9996), "00:00:02,000")
 
-    def test_srt_time_clamps_negative_values(self):
-        self.assertEqual(srt_time(-2), "00:00:00,000")
+    def test_srt_time_rejects_negative_and_non_finite_values(self):
+        for value in (-2, float("nan"), float("inf"), -float("inf"), True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                srt_time(value)
 
 
 if __name__ == "__main__":

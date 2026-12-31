@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import shutil
 import sys
 from pathlib import Path
@@ -17,7 +18,14 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".m
 
 
 def srt_time(seconds: float) -> str:
-    milliseconds = max(0, round(seconds * 1000))
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise ValueError("SRT timestamp must be a finite non-negative number.")
+    try:
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("SRT timestamp must be a finite non-negative number.")
+        milliseconds = round(seconds * 1000)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("SRT timestamp must be a finite non-negative number.") from exc
     hours, remainder = divmod(milliseconds, 3_600_000)
     minutes, remainder = divmod(remainder, 60_000)
     secs, millis = divmod(remainder, 1000)
