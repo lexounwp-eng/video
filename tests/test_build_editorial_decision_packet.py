@@ -29,8 +29,14 @@ class EditorialDecisionPacketTests(unittest.TestCase):
                     "transcript_text": "Main explanation",
                     "speech_pause_candidates": [{"start": 3, "end": 3.5}],
                     "audio_silence_intervals": [{"duration": 1.0}],
-                    "edit_proposals": [{"proposal_type": "pause_trim_review", "applied": False}],
-                    "alternate_shot_proposals": [{"source_scene": 3, "applied": False}],
+                    "edit_proposals": [{
+                        "proposal_type": "pause_trim_review", "source_in": 3.0, "source_out": 3.5,
+                        "confidence": 0.7, "requires_human_approval": True, "applied": False,
+                    }],
+                    "alternate_shot_proposals": [{
+                        "source_scene": 3, "visual_similarity": 0.9, "review_rank_score": 85,
+                        "continuity_risk": "low", "requires_human_approval": True, "applied": False,
+                    }],
                     "closest_reference_scenes": [{
                         "reference_scene": 4, "visual_similarity": 0.91,
                         "reference_timestamp": 12.5,
@@ -96,6 +102,22 @@ class EditorialDecisionPacketTests(unittest.TestCase):
         report = {**self.report, "scenes": [row]}
         with self.assertRaisesRegex(ValueError, "alternate shots"):
             build_packet(report)
+
+    def test_rejects_invalid_edit_and_alternate_proposals(self):
+        row = dict(self.report["scenes"][1])
+        row["edit_proposals"] = [{
+            "proposal_type": "pause_trim_review", "source_in": 3.0, "source_out": 3.5,
+            "confidence": 1.5, "requires_human_approval": True, "applied": False,
+        }]
+        with self.assertRaisesRegex(ValueError, "edit proposal"):
+            build_packet({**self.report, "scenes": [row]})
+        row = dict(self.report["scenes"][1])
+        row["alternate_shot_proposals"] = [{
+            "source_scene": 2, "visual_similarity": 0.9, "review_rank_score": 85,
+            "continuity_risk": [], "requires_human_approval": True, "applied": False,
+        }]
+        with self.assertRaisesRegex(ValueError, "alternate"):
+            build_packet({**self.report, "scenes": [row]})
 
     def test_rejects_invalid_pause_and_silence_intervals(self):
         row = dict(self.report["scenes"][1])
