@@ -344,6 +344,15 @@ def main() -> int:
             if code:
                 return code
 
+            decision_packet = [
+                python, str(workspace / "scripts" / "build_editorial_decision_packet.py"),
+                "--review", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json"),
+                "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_editorial_decision_packet.json"),
+            ]
+            code = run_step("Editorial decision packet", decision_packet)
+            if code:
+                return code
+
         remotion_props = [
             python, str(workspace / "scripts" / "build_remotion_timeline.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
