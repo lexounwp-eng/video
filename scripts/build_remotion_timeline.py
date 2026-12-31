@@ -352,8 +352,12 @@ def main() -> int:
                   if args.reference_review else None)
         visual_style = (json.loads(args.visual_style.read_text(encoding="utf-8-sig"))
                         if args.visual_style else None)
+        reference_motion = (json.loads(args.reference_motion.read_text(encoding="utf-8-sig"))
+                            if args.reference_motion else None)
+        subtitle_cues = (parse_srt(args.subtitles.read_text(encoding="utf-8-sig"))
+                         if args.subtitles else None)
         props = build_props(plan, args.input.resolve(), args.fps, args.width,
-                            args.height, review, visual_style)
+                            args.height, review, visual_style, reference_motion, subtitle_cues)
         output = args.output.resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
