@@ -30,7 +30,7 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read Premiere marker sidecars: {exc}") from exc
     if (not isinstance(report, dict)
-            or isinstance(report.get("schema_version"), bool)
+            or type(report.get("schema_version")) is not int
             or report.get("schema_version") != 1):
         raise ValueError("Premiere marker report has an unsupported schema.")
     duration = _finite_number(report.get("source_duration"))

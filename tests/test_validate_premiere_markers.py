@@ -62,6 +62,12 @@ class PremiereMarkerValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported schema"):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
 
+    def test_rejects_float_schema_version(self):
+        self.data["schema_version"] = 1.0
+        self.write()
+        with self.assertRaisesRegex(ValueError, "unsupported schema"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
     def test_rejects_non_integer_automatic_edit_count(self):
         self.data["automatic_edits_applied"] = 0.0
         self.write()
