@@ -102,9 +102,12 @@ def build_manifest(
 
     add("Reviewable edit plan", edit / f"{stem}_edit_plan.json", "edit",
         requested=not skip_scenes)
-    add("Premiere FCPXML timeline", edit / f"{stem}_premiere.fcpxml", "adobe",
+    add("FCPXML interchange timeline", edit / f"{stem}_fcpxml.fcpxml", "interchange",
         requested=not skip_scenes,
-        note="Import into Premiere Pro and save as a native PRPROJ after visual review.")
+        note="Modern Final Cut Pro XML interchange; not directly importable by Premiere Pro.")
+    add("Premiere FCP7 XML timeline", edit / f"{stem}_premiere.xml", "adobe",
+        requested=not skip_scenes,
+        note="Legacy Final Cut Pro 7 XML (XMEML v5) for Premiere Pro import; review after import.")
     add("OpenTimelineIO review timeline", edit / f"{stem}_review.otio", "adobe",
         requested=not skip_scenes)
     add("CMX 3600 review EDL", edit / f"{stem}_review.edl", "adobe",
@@ -172,9 +175,9 @@ def build_manifest(
         "artifacts": artifacts,
         "limitations": [
             "All edit decisions remain subject to human review; no automatic cuts are applied.",
-            "FCPXML structure and media paths are preflighted, but Premiere import must be verified in the installed Premiere version.",
+            "FCP7 XML structure and media paths are preflighted, but Premiere import must be verified in the installed Premiere version.",
             "The source and reference media remain in their original local folders and are not copied into this inventory.",
-            "The FCPXML export is not a native Premiere .prproj project.",
+            "The FCP7 XML export is an interchange file, not a native Premiere .prproj project.",
         ],
     }
 
