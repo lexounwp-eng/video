@@ -37,3 +37,9 @@ The executable contains the desktop interface, not the multi-gigabyte AI runtime
 - Reference OCR and motion measurements are analytical evidence and may need visual confirmation.
 - Adobe applications are launched through their configured executable paths; direct timeline/project automation is a separate integration milestone.
 - The tool center only launches Remotion when project-local Node/npm and its dependencies are present.
+
+
+## Production profiles and render progress
+- The production screen offers horizontal 16:9, vertical 9:16, and square 1:1 output presets.
+- Industrial documentary, clinic, and advertising profiles select different restrained subtitle typography settings for the rendered draft and After Effects subtitle composition.
+- The desktop progress bar consumes FFmpeg's actual `out_time_us` progress during rendering. Earlier analysis steps remain stage-based because their tools do not yet expose reliable fractional progress.
