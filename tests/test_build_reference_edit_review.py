@@ -257,7 +257,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
 
 
     def test_rejects_malformed_transcript_segment_ids(self):
-        for value in (None, "1", [True], ["  "]):
+        for value in (None, "1", [True], ["  "], [-1], [1, 1]):
             with self.subTest(value=value):
                 plan = {**self.plan, "segments": [
                     {**self.plan["segments"][0], "transcript_segment_ids": value},

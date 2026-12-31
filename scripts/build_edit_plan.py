@@ -131,9 +131,20 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             previous_pause_end = pause_end
 
     normalized_cues = []
-    for cue in cues:
+    seen_transcript_ids = set()
+    for cue_index, cue in enumerate(cues, start=1):
         if not isinstance(cue, dict):
             raise ValueError("Transcript contains an invalid segment.")
+        cue_id = cue.get("id", cue_index)
+        if (isinstance(cue_id, bool)
+                or not isinstance(cue_id, (int, str))
+                or (isinstance(cue_id, int) and cue_id < 0)
+                or (isinstance(cue_id, str) and not cue_id.strip())):
+            raise ValueError("Transcript segment ID must be a non-negative integer or non-empty string.")
+        id_key = (type(cue_id).__name__, cue_id)
+        if id_key in seen_transcript_ids:
+            raise ValueError("Transcript segment IDs must be unique.")
+        seen_transcript_ids.add(id_key)
         start = _finite_number(cue.get("start"))
         end = _finite_number(cue.get("end"))
         if start is None or end is None:

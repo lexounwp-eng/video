@@ -51,6 +51,30 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_edit_plan(self.scenes, self.transcript)
 
+    def test_rejects_invalid_or_duplicate_transcript_segment_ids(self):
+        for invalid_id in (-1, True, [], "  "):
+            with self.subTest(invalid_id=invalid_id):
+                transcript = {**self.transcript, "segments": [
+                    {**self.transcript["segments"][0], "id": invalid_id}
+                ]}
+                with self.assertRaisesRegex(ValueError, "Transcript segment ID"):
+                    build_edit_plan(self.scenes, transcript)
+        transcript = {**self.transcript, "segments": [
+            self.transcript["segments"][0],
+            {**self.transcript["segments"][1], "id": 1},
+        ]}
+        with self.assertRaisesRegex(ValueError, "must be unique"):
+            build_edit_plan(self.scenes, transcript)
+
+    def test_accepts_zero_based_and_string_transcript_segment_ids(self):
+        transcript = {**self.transcript, "segments": [
+            {**self.transcript["segments"][0], "id": 0},
+            {**self.transcript["segments"][1], "id": "custom-cue"},
+        ]}
+        plan = build_edit_plan(self.scenes, transcript)
+        self.assertEqual(plan["segments"][0]["transcript_segment_ids"], [0])
+        self.assertEqual(plan["segments"][1]["transcript_segment_ids"], ["custom-cue"])
+
     def test_handles_scenes_without_transcript(self):
         self.transcript["segments"] = []
         plan = build_edit_plan(self.scenes, self.transcript)

@@ -181,8 +181,11 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         transcript_ids = segment.get("transcript_segment_ids", [])
         if (not isinstance(transcript_ids, list)
                 or any(isinstance(item, bool) or not isinstance(item, (int, str))
+                       or (isinstance(item, int) and item < 0)
                        or (isinstance(item, str) and not item.strip())
-                       for item in transcript_ids)):
+                       for item in transcript_ids)
+                or len({(type(item).__name__, item) for item in transcript_ids
+                        if isinstance(item, (int, str)) and not isinstance(item, bool)}) != len(transcript_ids)):
             raise ValueError(f"Transcript segment IDs for scene {scene} are malformed.")
         raw_silences = segment.get("audio_silence_intervals", [])
         if not isinstance(raw_silences, list):
