@@ -1,0 +1,71 @@
+import type { FC } from "react";
+import {
+  AbsoluteFill,
+  OffthreadVideo,
+  Sequence,
+} from "remotion";
+
+export type RemotionTimelineClip = {
+  id: number;
+  sequenceInFrame: number;
+  durationInFrames: number;
+  sourceInFrame: number;
+  sourceOutFrame: number;
+  sourceInSeconds: number;
+  sourceOutSeconds: number;
+  transcriptText: string;
+};
+
+export type ReferenceTimelineProps = {
+  sourcePath: string;
+  fps: number;
+  width: number;
+  height: number;
+  durationInFrames: number;
+  clips: RemotionTimelineClip[];
+  schemaVersion?: number;
+  sourceDurationSeconds?: number;
+  preservesAllSourceFootage?: boolean;
+  automaticCutsApplied?: number;
+};
+
+export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
+  sourcePath,
+  clips,
+}) => (
+  <AbsoluteFill style={{ backgroundColor: "#111820" }}>
+    {clips.map((clip) => (
+      <Sequence
+        key={clip.id}
+        from={clip.sequenceInFrame}
+        durationInFrames={clip.durationInFrames}
+        name={`Scene ${String(clip.id).padStart(2, "0")}`}
+      >
+        <AbsoluteFill>
+          <OffthreadVideo
+            src={sourcePath}
+            startFrom={clip.sourceInFrame}
+            endAt={clip.sourceOutFrame}
+            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: 34,
+              left: 40,
+              padding: "8px 14px",
+              borderLeft: "3px solid #c6d0d8",
+              background: "rgba(12,18,24,0.52)",
+              color: "#f4f6f7",
+              fontFamily: "Arial, sans-serif",
+              fontSize: 20,
+              letterSpacing: 2,
+            }}
+          >
+            SCENE {String(clip.id).padStart(2, "0")}
+          </div>
+        </AbsoluteFill>
+      </Sequence>
+    ))}
+  </AbsoluteFill>
+);

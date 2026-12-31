@@ -4,6 +4,7 @@ param(
     [ValidateSet("Remotion", "HyperFrames")]
     [string]$Engine,
     [string]$Composition,
+    [string]$Props,
     [string]$Output
 )
 $ErrorActionPreference = "Stop"
@@ -37,11 +38,17 @@ if ($Engine -eq "Remotion") {
     }
     $entryPoint = Join-Path $project "src\index.ts"
     if (-not (Test-Path $entryPoint -PathType Leaf)) { throw "Remotion entry point is missing: $entryPoint" }
+    if ($Props) {
+        $propsPath = [System.IO.Path]::GetFullPath($Props)
+        if (-not (Test-Path $propsPath -PathType Leaf)) { throw "Remotion props file not found: $propsPath" }
+    }
     Push-Location $project
     try {
         $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
         if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run scripts\install_video_toolchain.ps1." }
-        & $cli render $entryPoint $Composition $outputPath --browser-executable $browserExe
+        $renderArgs = @("render", $entryPoint, $Composition, $outputPath, "--browser-executable", $browserExe)
+        if ($Props) { $renderArgs += @("--props", $propsPath) }
+        & $cli @renderArgs
         if ($LASTEXITCODE -ne 0) { throw "Remotion render failed with exit code $LASTEXITCODE." }
     } finally { Pop-Location }
 } else {

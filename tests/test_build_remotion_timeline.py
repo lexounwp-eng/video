@@ -1,0 +1,69 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_remotion_timeline import build_props
+
+
+class BuildRemotionTimelineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.source = Path(self.temp.name) / "source.mp4"
+        self.source.write_bytes(b"placeholder")
+        self.plan = {
+            "source_duration": 4.0,
+            "segments": [
+                {"source_in": 0, "source_out": 2, "sequence_in": 0,
+                 "sequence_out": 2, "transcript_text": "شروع"},
+                {"source_in": 2, "source_out": 4, "sequence_in": 2,
+                 "sequence_out": 4, "transcript_text": "پایان"},
+            ],
+        }
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_builds_source_preserving_remotion_props(self):
+        result = build_props(self.plan, self.source)
+        self.assertEqual(result["fps"], 50)
+        self.assertEqual(result["durationInFrames"], 200)
+        self.assertTrue(result["preservesAllSourceFootage"])
+        self.assertEqual(result["automaticCutsApplied"], 0)
+        self.assertEqual(result["clips"][1]["sequenceInFrame"], 100)
+        self.assertEqual(result["clips"][1]["sourceInFrame"], 100)
+
+    def test_rejects_source_gaps_that_would_drop_footage(self):
+        plan = dict(self.plan)
+        plan["segments"] = [dict(self.plan["segments"][0]),
+                            dict(self.plan["segments"][1], source_in=2.2)]
+        with self.assertRaisesRegex(ValueError, "breaks source coverage"):
+            build_props(plan, self.source)
+
+    def test_rejects_sequence_gaps(self):
+        plan = dict(self.plan)
+        plan["segments"] = [dict(self.plan["segments"][0]),
+                            dict(self.plan["segments"][1], sequence_in=2.2, sequence_out=4.2)]
+        with self.assertRaisesRegex(ValueError, "gap or overlap"):
+            build_props(plan, self.source)
+
+    def test_rejects_duration_changes(self):
+        plan = dict(self.plan)
+        plan["segments"] = [dict(self.plan["segments"][0], sequence_out=1.5),
+                            dict(self.plan["segments"][1], sequence_in=1.5, sequence_out=3.5)]
+        with self.assertRaisesRegex(ValueError, "changes playback duration"):
+            build_props(plan, self.source)
+
+    def test_rejects_missing_source(self):
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            build_props(self.plan, self.source.with_name("missing.mp4"))
+
+    def test_rejects_invalid_dimensions_and_fps(self):
+        for kwargs in ({"fps": 0}, {"width": 1919}, {"height": -2}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                build_props(self.plan, self.source, **kwargs)
+
+
+if __name__ == "__main__":
+    unittest.main()
