@@ -32,7 +32,7 @@ The pipeline runs `scripts/validate_premiere_xml.py` after export. It checks XME
 python scripts\validate_premiere_xml.py --xml "Out\Analysis\edit_plan\<source>_premiere.xml" --input "خام\<source>.mp4"
 ```
 
-This is a structural preflight, not a substitute for importing the file in the installed Premiere Pro version. The pipeline also writes `<source>_premiere_markers.tsv` and a JSON report beside the XML. These are optional sequence-navigation markers; they do not change clip timing or approve suggested trims.
+This is a structural preflight, not a substitute for importing the file in the installed Premiere Pro version. The pipeline also writes `<source>_premiere_markers.tsv` and a JSON report beside the XML. The pipeline validates the JSON/TSV pair for row-for-row consistency, ordering, marker limits, and source-duration bounds before delivery. These are optional sequence-navigation markers; they do not change clip timing or approve suggested trims.
 
 ## UXP direction
 
