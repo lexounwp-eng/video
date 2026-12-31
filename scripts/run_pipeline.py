@@ -13,7 +13,12 @@ from pathlib import Path
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
 
 
-def find_reference(folder: Path) -> Path | None:
+def find_reference(folder: Path, explicit_reference: Path | None = None) -> Path | None:
+    if explicit_reference is not None:
+        reference = explicit_reference.resolve()
+        if not reference.is_file() or reference.suffix.lower() not in VIDEO_EXTENSIONS:
+            raise ValueError(f"Invalid reference video: {reference}")
+        return reference
     if not folder.exists():
         return None
     candidates = sorted(
@@ -53,6 +58,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
+    parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in رفرنس")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
@@ -95,7 +101,11 @@ def main() -> int:
         if code:
             return code
 
-        reference = find_reference(workspace / "رفرنس")
+        try:
+            reference = find_reference(workspace / "رفرنس", args.reference)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
         if reference is not None:
             reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
             reference_scene_analysis = [
