@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "source_duration": 37.431,
+  "marker_count": 1,
+  "automatic_edits_applied": 0,
+  "markers": [
+    {
+      "time": 0.0,
+      "duration": 0.0,
+      "name": "Scene 1: چند جا در افتنم برین که این پیلنم نجام برین بس آوردنشه گفتنم نیمیشه. ت",
+      "comments": "Scene boundary. Source 0.000-37.431s. Review framing, continuity and edit decision manually.",
+      "kind": "scene"
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "scene_count": 1,
+    "scenes_with_visual_matches": 1,
+    "visual_candidate_count": 3,
+    "average_best_visual_similarity": 0.8575,
+    "mean_sequence_alignment_distance": 0.2137,
+    "sequence_alignment": {
+      "duration_aware": true,
+      "path_length": 5,
+      "source_scene_coverage": 1.0,
+      "reference_scene_coverage": 1.0
+    },
+    "speech_pause_candidate_count": 10,
+    "human_review_required": true,
+    "rhythm_difference": {
+      "cuts_per_minute_delta": -7.207,
+      "average_shot_seconds_delta": 30.771,
+      "median_shot_seconds_delta": 28.831
+    },
+    "reference_shot_duration_benchmark": {
+      "q1_seconds": 3.966,
+      "median_seconds": 8.6,
+      "q3_seconds": 9.367
+    }
+  },
+  "source_file": "20260623_133727.mp4",
+  "source_duration": 37.431,
+  "method": "Consolidated visual-neighbor, monotonic sequence-alignment, reference shot-duration, transcript, and pause review.",
+  "scene_count": 1,
+  "scenes": [
+    {
+      "source_scene": 1,
+      "source_in": 0.0,
+      "source_out": 37.431,
+      "duration_seconds": 37.431,
+      "transcript_text": "چند جا در افتنم برین که این پیلنم نجام برین بس آوردنشه گفتنم نیمیشه. تا اخر با این مجمونا رشتون شادم خیلی تشکون کنه خمین را از سومیم که خیلی زنانکشی دن. های دوکترگ و الچین های دوکترگ و دنزه خیلی محابت کنه خیلی راز رمزشون بس ایشون در دکنه. هم به موقعه بود خارشون هم زود و خوبه خیلی عالی بود. چکر یه جام دادیشون. افتنم چی نا جام داده. یه لفکن میزنین. اشون افتنم چی فکر بارارا جام داده. یه لفکن داده بیشتن. نیرسیم و بارا کتون باشه. خیلی شکنه.",
+      "transcript_segment_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "speech_pause_candidates": [
+        {
+          "start": 0.0,
+          "end": 1.72,
+          "duration": 1.72,
+          "kind": "leading",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 12.28,
+          "end": 12.78,
+          "duration": 0.5,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 17.86,
+          "end": 18.24,
+          "duration": 0.38,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 21.2,
+          "end": 22.2,
+          "duration": 1.0,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 24.26,
+          "end": 24.66,
+          "duration": 0.4,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 26.1,
+          "end": 26.72,
+          "duration": 0.62,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 30.06,
+          "end": 30.54,
+          "duration": 0.48,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 32.5,
+          "end": 33.68,
+          "duration": 1.18,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 35.44,
+          "end": 36.0,
+          "duration": 0.56,
+          "kind": "between_cues",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        },
+        {
+          "start": 36.78,
+          "end": 37.431,
+          "duration": 0.651,
+          "kind": "trailing",
+          "silence_overlap_seconds": 0.0,
+          "review_hint": "Check whether this pause is intentional; do not auto-cut.",
+          "silence_overlap_ratio": 0.0,
+          "suggested_action": "KEEP_OR_REVIEW",
+          "requires_human_review": true
+        }
+      ],
+      "audio_silence_intervals": [],
+      "pacing_category": "longer_than_reference_typical",
+      "pacing_review_hint": "Review whether this long shot needs a deliberate hold, a cutaway, or a tighter edit.",
+      "sequence_alignment": [
+        {
+          "source_scene": 1,
+          "reference_scene": 1,
+          "alignment_distance": 0.3637,
+          "visual_distance": 0.2514,
+          "relative_duration_distance": 1.0
+        },
+        {
+          "source_scene": 1,
+          "reference_scene": 2,
+          "alignment_distance": 0.2059,
+          "visual_distance": 0.1766,
+          "relative_duration_distance": 0.3722
+        },
+        {
+          "source_scene": 1,
+          "reference_scene": 3,
+          "alignment_distance": 0.1211,
+          "visual_distance": 0.1425,
+          "relative_duration_distance": 0.0
+        },
+        {
+          "source_scene": 1,
+          "reference_scene": 4,
+          "alignment_distance": 0.1871,
+          "visual_distance": 0.1969,
+          "relative_duration_distance": 0.1313
+        },
+        {
+          "source_scene": 1,
+          "reference_scene": 5,
+          "alignment_distance": 0.1908,
+          "visual_distance": 0.2173,
+          "relative_duration_distance": 0.0411
+        }
+      ],
+      "closest_reference_scenes": [
+        {
+          "reference_scene": 3,
+          "reference_timestamp": 8.333,
+          "distance": 0.1425,
+          "visual_similarity": 0.8575,
+          "distance_breakdown": {
+            "histogram": 0.2191,
+            "brightness": 0.1058,
+            "saturation": 0.0373,
+            "warmth": 0.0163,
+            "edge": 0.008
+          },
+          "reference_file": "scene_003_00008.333s.jpg"
+        },
+        {
+          "reference_scene": 2,
+          "reference_timestamp": 2.05,
+          "distance": 0.1766,
+          "visual_similarity": 0.8234,
+          "distance_breakdown": {
+            "histogram": 0.276,
+            "brightness": 0.1161,
+            "saturation": 0.0492,
+            "warmth": 0.0206,
+            "edge": 0.0035
+          },
+          "reference_file": "scene_002_00002.050s.jpg"
+        },
+        {
+          "reference_scene": 4,
+          "reference_timestamp": 18.283,
+          "distance": 0.1969,
+          "visual_similarity": 0.8031,
+          "distance_breakdown": {
+            "histogram": 0.319,
+            "brightness": 0.1087,
+            "saturation": 0.0352,
+            "warmth": 0.0146,
+            "edge": 0.0015
+          },
+          "reference_file": "scene_004_00018.283s.jpg"
+        }
+      ],
+      "decision": "REVIEW",
+      "requires_human_review": true
+    }
+  ],
+  "automatic_edits_applied": 0,
+  "requires_human_review": true,
+  "limitations": [
+    "Visual descriptors do not identify subjects, actions, or semantic meaning.",
+    "Transcript text is speech-recognition output and must be checked against the original audio.",
+    "Reference similarity and pacing are review evidence, not automatic cut or replacement instructions.",
+    "Every source interval is retained; no footage is removed or rearranged."
+  ]
+}

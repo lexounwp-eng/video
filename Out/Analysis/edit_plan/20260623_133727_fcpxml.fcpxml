@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fcpxml version="1.10">
+  <resources>
+    <format id="r1" name="Custom 3840x2160 2246000/74861" frameDuration="74861/2246000s" width="3840" height="2160" />
+    <asset id="r2" name="20260623_133727.mp4" src="file:///E:/AI%20Video%20Editing/%D8%AE%D8%A7%D9%85/20260623_133727.mp4" start="0s" duration="74861/2000s" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2" audioRate="48kHz" />
+  </resources>
+  <library>
+    <event name="AI Video Editing - Review">
+      <project name="20260623_133727 - Review">
+        <sequence format="r1" duration="74861/2000s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48kHz">
+          <spine>
+            <asset-clip name="REVIEW 001 - 20260623_133727.mp4" ref="r2" offset="0/1s" start="0/1s" duration="74861/2000s" tcFormat="NDF" />
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
