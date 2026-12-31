@@ -151,16 +151,16 @@ The project supports two isolated motion engines without replacing the existing 
 
 Install all three into the project workspace (including a project-local Node.js LTS runtime and npm cache):
 
-\`\`\`powershell
+```powershell
 powershell -ExecutionPolicy Bypass -File .\\scripts\\install_video_toolchain.ps1
-\`\`\`
+```
 
-Download a permitted reference video into \`reference/\`:
+Download a permitted reference video into `رفرنس/`:
 
-\`\`\`powershell
+```powershell
 .\\scripts\\download_reference.ps1 "https://example.com/video"
-\`\`\`
+```
 
-Implementation and usage notes are in [motion/README.md](motion/README.md). Remotion and HyperFrames dependencies are isolated in separate project folders. Their \`node_modules\`, Node runtime, npm cache, yt-dlp binary, and media files are local-only and ignored by Git.
+Implementation and usage notes are in [motion/README.md](motion/README.md). Remotion and HyperFrames dependencies are isolated in separate project folders. Their `node_modules`, Node runtime, npm cache, yt-dlp binary, and media files are local-only and ignored by Git.
 
 The two engines are optional composition/rendering backends. They do not replace the conservative analysis/edit-plan workflow or authorize destructive automatic cuts. Original source footage is preserved.

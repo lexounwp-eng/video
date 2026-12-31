@@ -2,8 +2,8 @@
 
 The two motion engines are isolated so their JavaScript dependencies cannot conflict:
 
-- \`remotion/\`: React-based programmatic video and motion graphics.
-- \`hyperframes/\`: HTML/CSS/GSAP compositions rendered to video.
+- `remotion/`: React-based programmatic video and motion graphics.
+- `hyperframes/`: HTML/CSS/GSAP compositions rendered to video.
 
 The setup script installs project-local Node.js LTS (>=22.19), yt-dlp's official Windows standalone executable, and each engine's own npm dependencies. Node, npm cache, and dependencies stay inside this repository; system Python and system Node are not modified.
 
@@ -11,32 +11,32 @@ The setup script installs project-local Node.js LTS (>=22.19), yt-dlp's official
 
 Run in Windows PowerShell 5.1 from the repository root:
 
-\`\`\`powershell
+```powershell
 powershell -ExecutionPolicy Bypass -File .\\scripts\\install_video_toolchain.ps1
-\`\`\`
+```
 
 Optional selective setup:
 
-\`\`\`powershell
+```powershell
 .\\scripts\\install_video_toolchain.ps1 -SkipRemotion
 .\\scripts\\install_video_toolchain.ps1 -SkipHyperFrames
 .\\scripts\\install_video_toolchain.ps1 -SkipYtDlp
-\`\`\`
+```
 
 ## Download a reference
 
-\`\`\`powershell
+```powershell
 .\\scripts\\download_reference.ps1 "https://example.com/video"
-\`\`\`
+```
 
-The video is saved into \`reference/\`. The downloader uses project-local yt-dlp and FFmpeg. Download only sources and media you have permission to use.
+The video is saved into `رفرنس/`. The downloader uses project-local yt-dlp and FFmpeg. Download only sources and media you have permission to use.
 
 ## Render engines
 
-- Remotion: run the scaffold's npm scripts or \`npx remotion studio\`; render with \`npx remotion render\`.
-- HyperFrames: run \`npx hyperframes preview\`, then \`npx hyperframes check\` and \`npx hyperframes render --output ..\\..\\Out\\Drafts\\hyperframes-draft.mp4\`.
+- Remotion: run the scaffold's npm scripts or `npx remotion studio`; render with `npx remotion render`.
+- HyperFrames: run `npx hyperframes preview`, then `npx hyperframes check` and `npx hyperframes render --output ..\\..\\Out\\Drafts\\hyperframes-draft.mp4`.
 
-Keep the two engines' dependencies isolated. Generated \`node_modules\`, browser caches, downloaded videos, and rendered media are local-only and must never be committed.
+Keep the two engines' dependencies isolated. Generated `node_modules`, browser caches, downloaded videos, and rendered media are local-only and must never be committed.
 
 ## Editorial safety
 
