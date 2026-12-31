@@ -374,6 +374,8 @@ def main() -> int:
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
             "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere_markers.tsv"),
         ]
+        if reference is not None:
+            premiere_markers.extend(["--reference-review", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json")])
         code = run_step("Premiere sequence review marker export", premiere_markers)
         if code:
             return code
