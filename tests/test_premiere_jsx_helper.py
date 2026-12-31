@@ -28,9 +28,9 @@ class PremiereProjectHelperTests(unittest.TestCase):
     def test_verifies_created_project_is_nonempty(self):
         self.assertIn("!projectFile.exists || projectFile.length <= 0", self.source)
 
-    def test_uses_premiere_project_validator_when_available(self):
-        self.assertIn('typeof app.isDocument === "function"', self.source)
-        self.assertIn("!app.isDocument(projectFile.fsName)", self.source)
+    def test_verifies_active_project_path_matches_destination(self):
+        self.assertIn("app.project.path", self.source)
+        self.assertIn("normalizePath(app.project.path) !== normalizePath(projectFile.fsName)", self.source)
 
     def test_requires_at_least_one_imported_sequence(self):
         self.assertIn("app.project.sequences.numSequences", self.source)
