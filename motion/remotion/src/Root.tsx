@@ -16,7 +16,7 @@ export const RemotionRoot: FC = () => (
       width={1920}
       height={1080}
     />
-    <Composition<ReferenceTimelineProps>
+    <Composition
       id="ReferenceTimeline"
       component={ReferenceTimeline}
       defaultProps={{
