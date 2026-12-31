@@ -36,6 +36,30 @@ class AfterEffectsSubtitleTests(unittest.TestCase):
         self.assertIn("Vazirmatn", script)
         self.assertIn("refusing to overwrite", script)
 
+    def test_includes_original_footage_beneath_editable_text_layers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            source.write_bytes(b"source video")
+            output = Path(directory) / "subtitles.aep"
+            script = build_after_effects_script(
+                [{"start": 1, "end": 2, "text": "متن"}],
+                output,
+                source_media=source,
+                duration=5,
+            )
+        self.assertIn("app.project.importFile(new ImportOptions(sourceFile))", script)
+        self.assertIn('footageLayer.name = "SOURCE FOOTAGE - " + footage.name', script)
+        self.assertIn('comp.layers.addText(cue.text)', script)
+        self.assertIn("var compDuration = 5.000", script)
+
+    def test_rejects_subtitle_cue_beyond_composition_duration(self):
+        with self.assertRaisesRegex(ValueError, "exceeds the source composition duration"):
+            build_after_effects_script(
+                [{"start": 1, "end": 3, "text": "متن"}],
+                Path("out.aep"),
+                duration=2,
+            )
+
     def test_rejects_invalid_cue_order_and_empty_text(self):
         with self.assertRaisesRegex(ValueError, "unordered timing"):
             build_after_effects_script([
