@@ -64,6 +64,12 @@ class GraphicsAssTests(unittest.TestCase):
                     "callouts": [{"start": 0, "end": 1, "title": title, "body": "Body"}]
                 }, 1)
 
+    def test_rejects_duration_below_ass_centisecond_precision(self):
+        with self.assertRaisesRegex(ValueError, "centisecond precision"):
+            build_graphics_ass({
+                "callouts": [{"start": 0.001, "end": 0.004, "title": "Title", "body": "Body"}]
+            }, 1)
+
     def test_rejects_invalid_config_and_too_many_callouts(self):
         with self.assertRaises(ValueError):
             build_graphics_ass([], 2)
