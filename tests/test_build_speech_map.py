@@ -93,6 +93,14 @@ class SpeechMapTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid timing"):
             build_speech_map(self.transcript, audio, 7.0)
 
+
+    def test_rejects_boolean_and_oversized_thresholds(self):
+        for field in ("merge_gap", "pause_min"):
+            for value in (True, False, 10 ** 1000):
+                kwargs = {field: value}
+                with self.subTest(field=field, value_type=type(value).__name__), self.assertRaisesRegex(ValueError, field):
+                    build_speech_map(self.transcript, self.audio, 7.0, **kwargs)
+
     def test_rejects_non_finite_duration(self):
         with self.assertRaises(ValueError):
             build_speech_map(self.transcript, self.audio, float("nan"))
