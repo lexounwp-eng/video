@@ -54,10 +54,16 @@ After installation, render from the repository root:
 
 ```powershell
 .\scripts\render_motion.ps1 -Engine HyperFrames
-.\scripts\render_motion.ps1 -Engine Remotion -Composition MyComposition
+.\scripts\render_motion.ps1 -Engine Remotion -Composition Starter
 ```
 
-The HyperFrames route runs its project check before rendering. Remotion requires the composition ID shown by its compositions command. Both routes write to `Out/Drafts` by default and refuse to claim success unless an output file exists.
+After the Python pipeline has created an edit plan, it also exports a Remotion props file. Render the source-preserving scene timeline with:
+
+```powershell
+.\scripts\render_motion.ps1 -Engine Remotion -Composition ReferenceTimeline -Props "Out\Analysis\edit_plan\<source>_remotion_props.json"
+```
+
+Replace `<source>` with the source video's filename without its extension. This Remotion timeline uses the detected scene boundaries and keeps every source interval in its original order and duration; it does not apply suggested pause trims or remove footage automatically. It is an editable review assembly, not yet a fully reference-directed creative edit. Both engines write to `Out/Drafts` by default and refuse to claim success unless an output file exists.
 
 ## Codex skills
 
