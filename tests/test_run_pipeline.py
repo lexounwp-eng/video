@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_pipeline
-from run_pipeline import find_media_folder, find_reference, list_video_files, get_media_duration, validate_graphics_config, validate_source_video
+from run_pipeline import find_media_folder, find_reference, find_source, list_video_files, get_media_duration, validate_graphics_config, validate_source_video
 
 
 class PipelineGraphicsPreflightTests(unittest.TestCase):
@@ -251,3 +251,28 @@ class PipelineVideoDiscoveryTests(unittest.TestCase):
     def test_missing_folder_returns_no_candidates(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(list_video_files(Path(directory) / "missing"), [])
+
+class PipelineSourceDiscoveryTests(unittest.TestCase):
+    def test_selects_the_only_source_video_automatically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "only.mp4"
+            source.write_bytes(b"video")
+            self.assertEqual(find_source(folder), source)
+
+    def test_multiple_source_videos_require_an_explicit_choice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "a.mp4").write_bytes(b"")
+            (folder / "b.mov").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "Multiple source videos"):
+                find_source(folder)
+
+    def test_explicit_source_overrides_folder_candidates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "a.mp4").write_bytes(b"")
+            (folder / "b.mov").write_bytes(b"")
+            selected = folder / "chosen.mkv"
+            selected.write_bytes(b"")
+            self.assertEqual(find_source(folder, selected), selected)

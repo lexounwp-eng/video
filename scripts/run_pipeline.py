@@ -60,6 +60,19 @@ def find_reference(folder: Path, explicit_reference: Path | None = None) -> Path
     return candidates[0] if candidates else None
 
 
+def find_source(folder: Path, explicit_source: Path | None = None) -> Path | None:
+    if explicit_source is not None:
+        return validate_source_video(explicit_source)
+    candidates = list_video_files(folder)
+    if len(candidates) > 1:
+        names = "\\n".join(f"  - {path.name}" for path in candidates)
+        raise ValueError(
+            "Multiple source videos were found. To prevent editing the wrong footage, "
+            "choose one explicitly with --input <path>:\\n" + names
+        )
+    return candidates[0] if candidates else None
+
+
 def get_media_duration(source: Path, ffprobe: str) -> float:
     result = subprocess.run(
         [ffprobe, "-v", "error", "-show_entries", "format=duration",
@@ -135,34 +148,20 @@ def main() -> int:
         print("FFmpeg and ffprobe must both be available on PATH.", file=sys.stderr)
         return 2
 
-    source = None
-    if args.input is not None:
-        try:
-            source = validate_source_video(args.input)
-        except ValueError as exc:
-            print(str(exc), file=sys.stderr)
-            return 2
+    source_folder = find_media_folder(workspace, ("خام", "raw"))
+    try:
+        source = find_source(source_folder, args.input)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     graphics_config = args.graphics_config.resolve() if args.graphics_config is not None else None
     if graphics_config is not None and not graphics_config.is_file():
         print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
         return 2
 
     if source is None:
-        source_folder = find_media_folder(workspace, ("خام", "raw"))
-        extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
-        candidates = list_video_files(source_folder)
-        if not candidates:
-            print(f"No source video found in: {source_folder}", file=sys.stderr)
-            return 2
-        if len(candidates) > 1:
-            names = "\\n".join(f"  - {path.name}" for path in candidates)
-            print(
-                "Multiple source videos were found. To prevent editing the wrong footage, "
-                "choose one explicitly with --input <path>:\\n" + names,
-                file=sys.stderr,
-            )
-            return 2
-        source = candidates[0]
+        print(f"No source video found in: {source_folder}", file=sys.stderr)
+        return 2
 
     if graphics_config is not None:
         try:
