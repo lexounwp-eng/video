@@ -1,0 +1,46 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from extract_scene_keyframes import scene_midpoints
+
+
+class SceneKeyframeTests(unittest.TestCase):
+    def test_samples_midpoint_of_each_scene(self):
+        report = {
+            "duration_seconds": 10,
+            "scenes": [
+                {"start": 0, "end": 4},
+                {"start": 4, "end": 10},
+            ],
+        }
+        samples = scene_midpoints(report)
+        self.assertEqual([item["timestamp"] for item in samples], [2.0, 7.0])
+
+    def test_preserves_scene_bounds(self):
+        report = {"duration_seconds": 5, "scenes": [{"start": 1, "end": 3}]}
+        sample = scene_midpoints(report)[0]
+        self.assertEqual((sample["start"], sample["end"]), (1.0, 3.0))
+
+    def test_rejects_empty_scenes(self):
+        with self.assertRaises(ValueError):
+            scene_midpoints({"duration_seconds": 5, "scenes": []})
+
+    def test_rejects_invalid_scene_timing(self):
+        with self.assertRaises(ValueError):
+            scene_midpoints({
+                "duration_seconds": 5,
+                "scenes": [{"start": 3, "end": 2}],
+            })
+
+    def test_rejects_scene_beyond_media_duration(self):
+        with self.assertRaises(ValueError):
+            scene_midpoints({
+                "duration_seconds": 5,
+                "scenes": [{"start": 1, "end": 6}],
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
