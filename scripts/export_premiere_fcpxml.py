@@ -100,7 +100,7 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     source_file = str(plan.get("source_file") or source_path.name)
     asset_name = Path(source_file).name
     source_uri = source_path.resolve().as_uri()
-    spine = ET.Element("spine", {"点": "0"})
+    spine = ET.Element("spine")
     timeline_cursor = 0
     previous_source_end = 0
 
@@ -152,7 +152,7 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     if media.get("has_audio"):
         asset_attrs["audioSources"] = "1"
         asset_attrs["audioChannels"] = str(media.get("audio_channels", 2))
-        asset_attrs["audioRate"] = f"{media.get('audio_rate', 48000)}"
+        asset_attrs["audioRate"] = f"{int(media.get('audio_rate', 48000)) // 1000}kHz"
     ET.SubElement(resources, "asset", asset_attrs)
 
     library = ET.SubElement(root, "library")
@@ -162,7 +162,7 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
         "format": "r1", "duration": frame_time(expected_frames, rate),
         "tcStart": "0s", "tcFormat": "NDF",
         "audioLayout": "stereo" if media.get("has_audio") else "silent",
-        "audioRate": f"{media.get('audio_rate', 48000)}Hz",
+        "audioRate": f"{int(media.get('audio_rate', 48000)) // 1000}kHz",
     })
     sequence.append(ET.Element("spine", spine.attrib))
     sequence[-1].extend(list(spine))
