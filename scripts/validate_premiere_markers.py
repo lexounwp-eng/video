@@ -33,7 +33,8 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
             raise ValueError("Expected source duration must be finite and positive.")
         if abs(duration - expected_duration) > 0.05:
             raise ValueError("Marker duration does not match the source media duration.")
-    if report.get("automatic_edits_applied") != 0:
+    automatic_edits = report.get("automatic_edits_applied")
+    if isinstance(automatic_edits, bool) or automatic_edits != 0:
         raise ValueError("Premiere markers must remain review-only; automatic edits are forbidden.")
     markers = report.get("markers")
     count = report.get("marker_count")
