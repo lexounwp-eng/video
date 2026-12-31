@@ -20,7 +20,7 @@ def ass_time(seconds: float) -> str:
 
 
 def ass_escape(value: str) -> str:
-    return value.replace("\\\\", r"\\\\").replace("{", r"\\{").replace("}", r"\\}").replace("\\n", r"\\N")
+    return value.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
 
 
 def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
