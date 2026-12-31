@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_graphics_ass_file, validate_render
+from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -128,6 +128,16 @@ class SubtitleStyleTests(unittest.TestCase):
     def test_rejects_font_injection_characters(self):
         with self.assertRaises(ValueError):
             build_subtitle_style(font="Arial,PrimaryColour=&H00FFFFFF")
+
+
+class OutputPathSafetyTests(unittest.TestCase):
+    def test_rejects_output_equal_to_source(self):
+        source = Path("original.mp4")
+        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+            validate_output_path(source, source)
+
+    def test_accepts_separate_output_path(self):
+        validate_output_path(Path("original.mp4"), Path("draft.mp4"))
 
 
 class RenderValidationTests(unittest.TestCase):
