@@ -122,6 +122,8 @@ def run_step(label: str, command: list[str]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
+    parser.add_argument("--profile", choices=("industrial_documentary", "clinic", "advertising"),
+                        default="industrial_documentary", help="Editorial subtitle styling profile")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
     parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in reference/رفرنس")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
@@ -314,6 +316,7 @@ def main() -> int:
         "--output-jsx", str(after_effects_delivery / f"{source.stem}_after_effects_subtitles.jsx"),
         "--output-aep", str(after_effects_delivery / f"{source.stem}_AfterEffects_Subtitles.aep"),
         "--width", str(args.width), "--height", str(args.height), "--fps", "50",
+        "--font-size", str({"industrial_documentary": 58, "clinic": 54, "advertising": 62}[args.profile]),
     ]
     code = run_step("Editable After Effects Persian subtitle composition script", after_effects_subtitles)
     if code:
@@ -520,6 +523,10 @@ def main() -> int:
             "--input", str(source), "--subtitle", str(prepared_subtitle),
             "--width", str(args.width), "--height", str(args.height),
             "--fit-mode", args.fit_mode, "--camera-motion", args.camera_motion,
+            "--font-size", str({"industrial_documentary": 52, "clinic": 50, "advertising": 58}[args.profile]),
+            "--outline", str({"industrial_documentary": 2.5, "clinic": 2.0, "advertising": 3.0}[args.profile]),
+            "--shadow", str({"industrial_documentary": 1.0, "clinic": 0.5, "advertising": 1.2}[args.profile]),
+            "--margin-v", str({"industrial_documentary": 120, "clinic": 140, "advertising": 115}[args.profile]),
         ]
         if mixed_audio.is_file():
             render.extend(["--audio-override", str(mixed_audio)])
