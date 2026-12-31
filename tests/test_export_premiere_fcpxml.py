@@ -8,7 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from export_premiere_fcpxml import build_fcpxml, frame_time, parse_rate, probe_media
+from export_premiere_fcpxml import build_fcpxml, frame_time, parse_rate, probe_media, seconds_to_frames
 from validate_premiere_fcpxml import validate_fcpxml
 
 

@@ -149,7 +149,7 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         for index, item in enumerate(items, 1):
             start_value, end_value = item.get("start"), item.get("end")
             start = _finite_number(start_value, f"Shot {index} duration metadata must be numeric and finite.")
-            end = _finite_number(end_value, f"Shot {index} has invalid finite duration metadata.")
+            end = _finite_number(end_value, f"Shot {index} duration metadata must be numeric and finite.")
             timestamp = _finite_number(
                 item["timestamp"], f"Shot {index} timestamp must be finite."
             )
@@ -288,7 +288,7 @@ def read_manifest(path: Path) -> list[dict]:
                 raise ValueError
             timestamp = float(raw_timestamp)
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f"Manifest entry {index} has invalid scene metadata; scene and timestamp must be numeric.") from exc
+            raise ValueError(f"Manifest entry {index} scene and timestamp must be numeric and finite.") from exc
         if (scene <= previous_scene or not math.isfinite(timestamp)
                 or timestamp < 0 or timestamp <= previous_timestamp):
             raise ValueError(f"Manifest entry {index} has invalid or out-of-order scene metadata.")
@@ -300,7 +300,7 @@ def read_manifest(path: Path) -> list[dict]:
                 start_value, f"Manifest entry {index} scene interval values must be numeric and finite."
             )
             end = _finite_number(
-                end_value, f"Manifest entry {index} has invalid scene interval."
+                end_value, f"Manifest entry {index} scene interval values must be numeric and finite."
             )
             if (start < 0 or end <= start
                     or abs((start + end) / 2 - timestamp) > 0.06):
@@ -315,7 +315,7 @@ def read_manifest(path: Path) -> list[dict]:
     manifest_duration = manifest.get("duration_seconds")
     if interval_mode and manifest_duration is not None:
         manifest_duration = _finite_number(
-            manifest_duration, "Keyframe manifest duration must be numeric, finite, and positive."
+            manifest_duration, "Keyframe manifest duration must be numeric and finite, and positive."
         )
         if (manifest_duration <= 0
                 or abs(result[-1]["end"] - manifest_duration) > 0.06):
