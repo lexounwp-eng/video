@@ -18,7 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+    QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QAbstractItemView,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
     QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem,
 )
@@ -273,8 +273,8 @@ class StudioWindow(QMainWindow):
         self.timeline_table.setHorizontalHeaderLabels(
             ["لایه", "نوع", "شروع (ثانیه)", "پایان (ثانیه)", "مدت", "محتوا / وضعیت"]
         )
-        self.timeline_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.timeline_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.timeline_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.timeline_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.timeline_table.setAlternatingRowColors(True)
         self.timeline_table.horizontalHeader().setStretchLastSection(True)
         self.timeline_table.setMinimumHeight(320)
@@ -865,6 +865,7 @@ class StudioWindow(QMainWindow):
             except (OSError, json.JSONDecodeError):
                 pass
         self._refresh_reports()
+        self._refresh_timeline()
 
     def _stop_process(self) -> None:
         if self.process and self.process.state() != QProcess.NotRunning:
