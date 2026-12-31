@@ -243,6 +243,19 @@ def main() -> int:
         if code:
             return code
 
+        if reference is not None:
+            reference_review = [
+                python, str(workspace / "scripts" / "build_reference_edit_review.py"),
+                "--edit-plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+                "--rhythm", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_rhythm_comparison.json"),
+                "--visual", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_visual_style_comparison.json"),
+                "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json"),
+                "--html-output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.html"),
+            ]
+            code = run_step("Consolidated reference-driven edit review", reference_review)
+            if code:
+                return code
+
         premiere_timeline = [
             python, str(workspace / "scripts" / "export_premiere_fcpxml.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
