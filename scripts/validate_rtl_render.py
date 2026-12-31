@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 from build_word_highlight_ass import build_ass
+from build_graphics_ass import build_graphics_ass
 
 
 SAMPLE_TEXT = "آزمایش نمایش زیرنویس فارسی"
@@ -94,13 +95,40 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         if rendered_hash == blank_hash:
             raise RuntimeError("Subtitle render produced no visible pixels over the black test frame.")
 
+        graphics_path = folder / "graphics_fade_test.ass"
+        graphics_png = folder / "graphics_fade_test.png"
+        graphics_path.write_text(
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 1, "title": "Fade test",
+                "body": "Graphics overlay smoke test",
+                "fade_in_ms": 200, "fade_out_ms": 200,
+            }]}, 1),
+            encoding="utf-8",
+        )
+        graphics_filter = f"subtitles='{filter_path(graphics_path)}'"
+        graphics_render = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", "color=c=black:s=640x360:d=1:r=10",
+             "-ss", "0.5", "-vf", graphics_filter, "-frames:v", "1",
+             str(graphics_png)],
+            capture_output=True,
+        )
+        if (graphics_render.returncode or not graphics_png.is_file()
+                or graphics_png.stat().st_size == 0):
+            detail = graphics_render.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(detail or "FFmpeg failed to render the faded graphics overlay.")
+        graphics_hash = raw_frame_md5(ffmpeg, ["-i", str(graphics_png)])
+        if graphics_hash == blank_hash:
+            raise RuntimeError("Faded graphics overlay produced no visible pixels.")
+
     return {
         "status": "passed",
         "filter": "subtitles/libass",
         "sample_text": SAMPLE_TEXT,
         "visible_glyph_pixels": True,
+        "graphics_fade_rendered": True,
         "bidi_and_shaping_visually_verified": False,
-        "note": "Inspect the normal draft render to confirm Persian word order and glyph shaping.",
+        "note": "Inspect the normal draft render to confirm Persian word order, glyph shaping, and graphics appearance.",
     }
 
 
