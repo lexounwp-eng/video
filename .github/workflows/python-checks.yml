@@ -53,3 +53,20 @@ jobs:
         run: python -m compileall -q scripts tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  remotion-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: motion/remotion
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: motion/remotion/package.json
+      - name: Install Remotion dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Type-check Remotion compositions
+        run: npm run typecheck
