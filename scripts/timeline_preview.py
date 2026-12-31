@@ -43,6 +43,7 @@ def resolve_preview_frame(project: dict, clip_id: str, offset_frames: int) -> di
     length = source_end - source_start
     if (source_start < 0 or source_end > duration or length <= 0
             or timeline_start < 0 or timeline_end <= timeline_start
+            or timeline_end > duration
             or timeline_end - timeline_start != length
             or clip.get("duration_frames") != length):
         raise ValueError("Selected clip frame ranges are inconsistent.")

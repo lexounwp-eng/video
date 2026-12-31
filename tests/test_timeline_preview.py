@@ -63,6 +63,13 @@ class TimelinePreviewTests(unittest.TestCase):
         self.assertEqual(result["source_start_seconds"], Fraction(1001, 240))
         self.assertEqual(result["duration_seconds"], Fraction(1001 * 50, 24000))
 
+    def test_rejects_timeline_clip_past_project_end(self):
+        invalid = __import__("copy").deepcopy(self.project)
+        invalid["tracks"][0]["clips"][0]["timeline_in_frame"] = 220
+        invalid["tracks"][0]["clips"][0]["timeline_out_frame"] = 270
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            resolve_preview_frame(invalid, "scene-1", 0)
+
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)
         invalid["tracks"][0]["clips"][0]["duration_frames"] = 49
