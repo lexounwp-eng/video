@@ -389,7 +389,9 @@ def build_html_report(report: dict, source_manifest: Path, reference_manifest: P
                 f'<br><small>{candidate["reference_timestamp"]:.2f}s</small>'
                 f'<br><small>Color {candidate["distance_breakdown"]["histogram"]:.2f} · '
                 f'Light {candidate["distance_breakdown"]["brightness"]:.2f} · '
-                f'Saturation {candidate["distance_breakdown"]["saturation"]:.2f}</small></div></div>'
+                f'Saturation {candidate["distance_breakdown"]["saturation"]:.2f} · '
+                f'Warmth {candidate["distance_breakdown"]["warmth"]:.2f} · '
+                f'Edges {candidate["distance_breakdown"]["edge"]:.2f}</small></div></div>'
             )
         rows.append(
             '<section class="match">'

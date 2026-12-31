@@ -283,6 +283,8 @@ class VisualStyleTests(unittest.TestCase):
             self.assertIn("Source scene coverage: 100.0%", page)
             self.assertIn("Reference scene coverage: 100.0%", page)
             self.assertIn("Duration-aware: no", page)
+            self.assertIn("Warmth ", page)
+            self.assertIn("Edges ", page)
 
 
 if __name__ == "__main__":
