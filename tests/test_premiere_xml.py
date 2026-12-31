@@ -72,7 +72,7 @@ class PremiereXmemlTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "dimensions"):
                     probe_media(self.source)
 
-    def test_probe_media_rejects_overflowing_duration_and_uses_format_fallback(self):
+    def test_probe_media_falls_back_to_format_duration_when_stream_duration_overflows(self):
         payload = (
             '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
             '"duration":' + str(10 ** 1000) +
@@ -81,8 +81,8 @@ class PremiereXmemlTests(unittest.TestCase):
         )
         result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
         with patch("export_premiere_xml.subprocess.run", return_value=result):
-            with self.assertRaisesRegex(ValueError, "Source media duration"):
-                probe_media(self.source)
+            media = probe_media(self.source)
+        self.assertEqual(media["duration"], 4.0)
 
     def test_probe_media_preserves_pixel_aspect_and_field_order(self):
         payload = (
