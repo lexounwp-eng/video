@@ -133,7 +133,8 @@ def build_timeline_project(plan: dict, source: Path, media: dict,
             "source_in_frame": start, "source_out_frame": end,
             "timeline_in_frame": timeline_cursor, "timeline_out_frame": timeline_cursor + length,
             "duration_frames": length, "decision": "REVIEW",
-            "requires_human_review": True, "applied": False,
+            "requires_human_review": True, "review_status": "pending",
+            "reviewed_at": None, "review_note": "", "applied": False,
         }
         video_clips.append({**base, "track": "V1", "role": "picture"})
         if media.get("has_audio"):
