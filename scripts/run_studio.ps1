@@ -2,21 +2,30 @@ $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $Python = Join-Path $ProjectRoot "tools\python310\python.exe"
-$Requirements = Join-Path $ProjectRoot "desktop\requirements-desktop.txt"
+$InternalDir = Join-Path $ProjectRoot "Video-Studio\_internal"
 $EntryPoint = Join-Path $ProjectRoot "desktop\app\main.py"
 
 if (!(Test-Path -LiteralPath $Python)) {
     throw "Python runtime not found: $Python"
 }
-if (!(Test-Path -LiteralPath $Requirements)) {
-    throw "Desktop requirements file not found: $Requirements"
-}
 if (!(Test-Path -LiteralPath $EntryPoint)) {
     throw "Desktop application source not found: $EntryPoint"
+}
+if (!(Test-Path -LiteralPath (Join-Path $InternalDir "PySide6"))) {
+    throw "Existing PySide6 folder not found: $(Join-Path $InternalDir 'PySide6')"
 }
 
 Set-Location -LiteralPath $ProjectRoot
 $env:PYTHONUTF8 = "1"
+
+# Reuse the locally stored PySide6 distribution. This folder is intentionally
+# excluded from Git, so Git pulls will not replace or download these files.
+if ([string]::IsNullOrWhiteSpace($env:PYTHONPATH)) {
+    $env:PYTHONPATH = $InternalDir
+}
+else {
+    $env:PYTHONPATH = $InternalDir + [IO.Path]::PathSeparator + $env:PYTHONPATH
+}
 
 function Invoke-Python {
     param(
@@ -24,8 +33,7 @@ function Invoke-Python {
         [switch]$SuppressStderr
     )
 
-    # Windows PowerShell 5.1 may treat native stderr as a terminating error.
-    # Temporarily use Continue and rely on Python's exit code instead.
+    # Windows PowerShell 5.1 can treat native stderr as a terminating error.
     $PreviousPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
 
@@ -41,36 +49,15 @@ function Invoke-Python {
     return $ExitCode
 }
 
-Write-Host "Checking desktop dependencies..." -ForegroundColor Cyan
+Write-Host "Checking local desktop dependencies..." -ForegroundColor Cyan
 
 $DependenciesReady = (Invoke-Python -Arguments @(
     "-c",
-    "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets"
-) -SuppressStderr) -eq 0
+    "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets; print(PySide6.__file__)"
+)) -eq 0
 
 if (!$DependenciesReady) {
-    Write-Host "Installing desktop dependencies..." -ForegroundColor Yellow
-
-    $InstallExitCode = Invoke-Python -Arguments @(
-        "-m",
-        "pip",
-        "install",
-        "-r",
-        $Requirements
-    )
-
-    if ($InstallExitCode -ne 0) {
-        throw "Installing desktop dependencies failed. Check the pip output above."
-    }
-
-    $DependenciesReady = (Invoke-Python -Arguments @(
-        "-c",
-        "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets"
-    ) -SuppressStderr) -eq 0
-
-    if (!$DependenciesReady) {
-        throw "PySide6 is still unavailable after installation. Check the Python environment."
-    }
+    throw "The local PySide6 files exist but cannot be loaded by the project Python. No download was started. Check the PySide6 folder contents and Python compatibility."
 }
 
 Write-Host "Starting Kaveh Video Studio..." -ForegroundColor Green
