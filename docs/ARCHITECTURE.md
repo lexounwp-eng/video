@@ -59,7 +59,7 @@ Local Whisper transcript ─────────────────> Re
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass and applies configurable single-pass loudness normalization by default (off switch available). Optional digital pan/zoom camera movement uses FFmpeg `zoompan` with subtle, documentary, and dynamic profiles; it is a controlled reframe, not optical-flow stabilization.
 - Optional soundtrack mix: Openverse search/download supports CC0 and CC BY audio with a manual license-confirmation gate and creator/source attribution metadata. The pipeline discovers selected music, applies voice-driven sidechain ducking, mixes timed sound effects, and preserves source audio. Media assets remain local and are not committed.
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
-- Automatic semantic reference matching, intelligent cut selection, complex reference-matched animated graphics, music design, and native After Effects project generation: not implemented yet. Native Premiere PRPROJ creation is available through the user-run JSX helper, but is not a headless pipeline stage.
+- Automatic semantic reference matching, intelligent cut selection, and complex reference-matched animated graphics: not implemented yet. Music discovery/mixing is implemented with license checks. After Effects subtitle-composition generation is available through a generated JSX script: it imports the source footage/audio and creates separately editable RTL text layers, but requires the installed After Effects application and user confirmation. Native Premiere PRPROJ creation remains an experimental Premiere-side JSX helper, not a headless pipeline stage.
 
 ## Local data and privacy
 
@@ -68,3 +68,6 @@ The `خام` and `رفرنس` folders contain local source media. Video/audio ex
 
 ## Desktop production controls
 The desktop controller exposes horizontal 16:9, vertical 9:16, and square 1:1 output presets. Editorial profiles apply restrained profile-specific subtitle sizing/outline settings to the draft and After Effects subtitle composition. During FFmpeg rendering, the controller reads the encoder's `out_time_us` progress stream; earlier analysis phases are reported as stage progress rather than fabricated frame percentages.
+
+
+- Portable Node.js 22.24.0 installation: implemented through a checksum-verified Windows x64 archive extracted under `tools/node/22.24.0`; npm cache and Remotion dependencies are project-local. The desktop tool center can install Node, install Remotion dependencies, and launch Remotion without modifying a system-wide Node installation.
