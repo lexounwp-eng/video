@@ -39,6 +39,56 @@ def probe_media(path: Path) -> dict:
     return json.loads(result.stdout)
 
 
+def parse_ass_time(value: str) -> float:
+    match = re.fullmatch(r"(\d+):(\d{2}):(\d{2})\.(\d{2})", value)
+    if not match:
+        raise ValueError(f"Invalid ASS timestamp: {value}")
+    hours, minutes, seconds, centiseconds = map(int, match.groups())
+    if minutes >= 60 or seconds >= 60:
+        raise ValueError(f"Invalid ASS timestamp: {value}")
+    return hours * 3600 + minutes * 60 + seconds + centiseconds / 100
+
+
+def validate_ass_file(path: Path, duration: float) -> list[str]:
+    errors = []
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        return [f"Could not read ASS subtitles: {exc}"]
+    events = []
+    in_events = False
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_events = stripped.lower() == "[events]"
+            continue
+        if not in_events or not stripped.startswith("Dialogue:"):
+            continue
+        fields = stripped.split(",", 9)
+        if len(fields) != 10:
+            errors.append(f"ASS line {line_number} has an invalid Dialogue record.")
+            continue
+        try:
+            start, end = parse_ass_time(fields[1]), parse_ass_time(fields[2])
+        except ValueError as exc:
+            errors.append(f"ASS line {line_number}: {exc}")
+            continue
+        if start < 0 or end <= start:
+            errors.append(f"ASS line {line_number} has invalid cue timing.")
+        elif end > duration + 0.05:
+            errors.append(f"ASS line {line_number} ends after the source duration.")
+        if not fields[9].strip():
+            errors.append(f"ASS line {line_number} has empty subtitle text.")
+        events.append((start, end, line_number))
+    if not events:
+        errors.append("ASS file contains no Dialogue events.")
+    events.sort()
+    for previous, current in zip(events, events[1:]):
+        if current[0] < previous[1] - 0.01:
+            errors.append(f"ASS events overlap at lines {previous[2]} and {current[2]}.")
+    return errors
+
+
 def validate_render(source: dict, rendered: dict, width: int, height: int) -> list[str]:
     errors = []
     source_duration = float(source.get("format", {}).get("duration", 0))
@@ -141,7 +191,7 @@ def main() -> int:
         return 2
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
-    subtitle_errors = validate_srt_file(subtitle, source_duration) if ass_subtitle is None else []
+    subtitle_errors = validate_ass_file(ass_subtitle, source_duration) if ass_subtitle else validate_srt_file(subtitle, source_duration)
     if subtitle_errors:
         print("Subtitle validation failed; render was not started:", file=sys.stderr)
         for error in subtitle_errors:
