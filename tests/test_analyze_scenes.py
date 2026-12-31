@@ -40,6 +40,10 @@ class SceneAnalysisTests(unittest.TestCase):
             with self.subTest(boundary=boundary), self.assertRaises(ValueError):
                 build_scenes(5, [boundary])
 
+    def test_ignores_timestamp_values_that_overflow_float_conversion(self):
+        log = "pts_time:" + ("9" * 1000) + "\npts_time:1.25"
+        self.assertEqual(parse_scene_timestamps(log, 5, 0), [1.25])
+
     def test_rejects_boolean_and_oversized_integer_timing(self):
         for duration in (True, 10 ** 1000):
             with self.subTest(duration_type=type(duration).__name__), self.assertRaises(ValueError):

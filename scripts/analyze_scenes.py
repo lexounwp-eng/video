@@ -43,11 +43,12 @@ def parse_scene_timestamps(log: str, duration: float, min_gap: float = 0.8) -> l
         raise ValueError("Media duration must be finite and positive.")
     if min_gap is None or min_gap < 0:
         raise ValueError("Minimum boundary gap must be finite and non-negative.")
-    candidates = sorted({
-        float(match.group(1))
-        for match in PTS_PATTERN.finditer(log)
-        if 0 < float(match.group(1)) < duration
-    })
+    candidates_set: set[float] = set()
+    for match in PTS_PATTERN.finditer(log):
+        timestamp = _finite_number(match.group(1))
+        if timestamp is not None and 0 < timestamp < duration:
+            candidates_set.add(timestamp)
+    candidates = sorted(candidates_set)
     selected: list[float] = []
     for timestamp in candidates:
         if not selected or timestamp - selected[-1] >= min_gap:

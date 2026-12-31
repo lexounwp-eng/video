@@ -30,17 +30,24 @@ def scene_midpoints(report: dict) -> list[dict]:
     if duration is None or duration <= 0:
         raise ValueError("Scene report duration must be finite and positive.")
     samples = []
+    previous_end = 0.0
     for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"Scene {index} must be an object.")
         start = _finite_number(scene.get("start"))
         end = _finite_number(scene.get("end"))
-        if start is None or end is None or start < 0 or end <= start or end > duration + 0.05:
-            raise ValueError(f"Scene {index} has invalid finite timing.")
+        if (start is None or end is None or start < 0 or end <= start
+                or end > duration + 0.05 or abs(start - previous_end) > 0.05):
+            raise ValueError(f"Scene {index} has invalid or discontinuous timing.")
         samples.append({
             "scene": index,
             "start": round(start, 3),
             "end": round(end, 3),
             "timestamp": round((start + end) / 2, 3),
         })
+        previous_end = end
+    if abs(samples[0]["start"]) > 0.05 or abs(previous_end - duration) > 0.05:
+        raise ValueError("Scene report does not cover the complete source duration.")
     return samples
 
 
