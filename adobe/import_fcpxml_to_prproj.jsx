@@ -86,6 +86,7 @@
             }
         );
         if (markerFile) {
+            markerFile.encoding = "UTF-8";
             if (!markerFile.exists || !markerFile.open("r")) {
                 fail("The project was created, but the marker sidecar could not be opened.");
                 return;
@@ -101,9 +102,14 @@
             }
 
             var markerLines = markerText.split(/\r\n|\n|\r/);
+            var parsedMarkers = [];
             for (var markerIndex = 0; markerIndex < markerLines.length; markerIndex++) {
                 if (!markerLines[markerIndex]) {
                     continue;
+                }
+                if (parsedMarkers.length >= 500) {
+                    fail("The project was created, but the marker sidecar exceeds the 500-marker safety limit.");
+                    return;
                 }
                 var fields = markerLines[markerIndex].split("\t");
                 if (fields.length !== 4) {
@@ -114,19 +120,30 @@
                 var markerDuration = Number(fields[1]);
                 if (isNaN(markerTime) || !isFinite(markerTime)
                         || isNaN(markerDuration) || !isFinite(markerDuration)
-                        || markerTime < 0 || markerDuration < 0) {
-                    fail("The project was created, but marker row " + (markerIndex + 1) + " has invalid timing.");
+                        || markerTime < 0 || markerDuration < 0
+                        || !fields[2] || !fields[3]) {
+                    fail("The project was created, but marker row " + (markerIndex + 1) + " has invalid fields.");
                     return;
                 }
-                var marker = sequence.markers.createMarker(markerTime);
+                parsedMarkers.push({
+                    time: markerTime,
+                    duration: markerDuration,
+                    name: fields[2],
+                    comments: fields[3]
+                });
+            }
+
+            for (var createIndex = 0; createIndex < parsedMarkers.length; createIndex++) {
+                var markerData = parsedMarkers[createIndex];
+                var marker = sequence.markers.createMarker(markerData.time);
                 if (!marker) {
-                    fail("The project was created, but Premiere could not create marker row " + (markerIndex + 1) + ".");
+                    fail("The project was created, but Premiere could not create marker row " + (createIndex + 1) + ".");
                     return;
                 }
-                marker.name = fields[2];
-                marker.comments = fields[3];
-                if (markerDuration > 0) {
-                    marker.end = markerTime + markerDuration;
+                marker.name = markerData.name;
+                marker.comments = markerData.comments;
+                if (markerData.duration > 0) {
+                    marker.end = markerData.time + markerData.duration;
                 }
                 markerCount++;
             }
