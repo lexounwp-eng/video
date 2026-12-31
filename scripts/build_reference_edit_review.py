@@ -108,6 +108,27 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         pauses = segment.get("speech_pause_candidates", [])
         if not isinstance(pauses, list):
             raise ValueError(f"Speech pause candidates for scene {scene} are malformed.")
+        normalized_pauses = []
+        previous_pause_end = start
+        for pause_index, pause in enumerate(pauses, 1):
+            if not isinstance(pause, dict):
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} must be an object.")
+            try:
+                pause_start, pause_end = float(pause["start"]), float(pause["end"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid timing.") from exc
+            if (not math.isfinite(pause_start) or not math.isfinite(pause_end)
+                    or pause_start < start - 0.05 or pause_end > end + 0.05
+                    or pause_start < previous_pause_end - 0.001 or pause_end <= pause_start):
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid or overlapping timing.")
+            normalized_pauses.append({
+                **pause, "start": round(pause_start, 3), "end": round(pause_end, 3),
+                "duration": round(pause_end - pause_start, 3),
+                "requires_human_review": True,
+            })
+            previous_pause_end = pause_end
+        if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
+            raise ValueError(f"Edit-plan segment {scene} must remain marked for human review.")
         rows.append({
             "source_scene": scene,
             "source_in": round(start, 3),
@@ -115,7 +136,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "duration_seconds": round(end - start, 3),
             "transcript_text": str(segment.get("transcript_text", "")),
             "transcript_segment_ids": segment.get("transcript_segment_ids", []),
-            "speech_pause_candidates": pauses,
+            "speech_pause_candidates": normalized_pauses,
             "audio_silence_intervals": segment.get("audio_silence_intervals", []),
             "pacing_category": pacing_row.get("reference_duration_category"),
             "pacing_review_hint": pacing_row.get("review_hint", ""),
@@ -175,12 +196,12 @@ def build_html(report: dict, output_path: Path) -> str:
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
     return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reference Edit Review</title><style>
 body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:1100px;background:#f3f5f7;color:#202833}}
 .notice,.scene{{background:#fff;border:1px solid #dce2e8;border-radius:10px;padding:16px;margin:14px 0}}
 .notice{{background:#fff4d6}}h1{{font-size:25px}}h2{{font-size:18px;margin:0 0 10px}}
-.speech{{white-space:pre-wrap;background:#f5f7f9;padding:10px;border-radius:6px}}
+ .speech{{white-space:pre-wrap;background:#f5f7f9;padding:10px;border-radius:6px;direction:rtl;text-align:right}}
 .columns{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}small{{color:#647184}}
 @media(max-width:650px){{.columns{{grid-template-columns:1fr}}}}
 </style></head><body><h1>Reference Edit Review</h1>
