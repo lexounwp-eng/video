@@ -1,0 +1,66 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_delivery_manifest import build_manifest, render_html
+
+
+class DeliveryManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source.mp4"
+        self.source.write_bytes(b"source")
+        self.workspace = self.root / "workspace"
+        self.workspace.mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def touch(self, relative):
+        path = self.workspace / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"artifact")
+        return path
+
+    def test_manifest_reports_missing_required_and_optional_artifacts(self):
+        manifest = build_manifest(self.workspace, self.source, skip_scenes=True,
+                                  skip_analysis=True, skip_render=True)
+        self.assertFalse(manifest["ready"])
+        self.assertIn("Whisper transcript (JSON)", manifest["required_missing"])
+        statuses = {item["name"]: item["status"] for item in manifest["artifacts"]}
+        self.assertEqual(statuses["Source scene boundaries"], "not_requested")
+        self.assertEqual(statuses["CMX 3600 review EDL"], "not_requested")
+        self.assertEqual(statuses["Rendered draft MP4"], "not_requested")
+        self.assertEqual(statuses["Word-highlight subtitles"], "missing")
+
+    def test_manifest_marks_present_artifacts_and_source_is_not_copied(self):
+        self.touch("Out/Analysis/transcript/source.json")
+        self.touch("Out/Analysis/transcript/source.srt")
+        self.touch("Out/Analysis/transcript/source.txt")
+        self.touch("Out/Analysis/transcript/source_clean.srt")
+        self.touch("Out/Analysis/transcript/source_clean.json")
+        manifest = build_manifest(self.workspace, self.source, skip_scenes=True,
+                                  skip_analysis=True, skip_render=True)
+        self.assertEqual(manifest["source"]["copied_into_delivery"], False)
+        self.assertEqual(manifest["summary"]["available"], 5)
+        self.assertTrue(all(item["size_bytes"] == 8 for item in manifest["artifacts"]
+                            if item["status"] == "available"))
+
+    def test_html_escapes_artifact_names_and_paths(self):
+        manifest = build_manifest(self.workspace, self.source, skip_scenes=True,
+                                  skip_analysis=True, skip_render=True)
+        manifest["artifacts"][0]["name"] = "<script>alert(1)</script>"
+        page = render_html(manifest)
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_rejects_missing_source(self):
+        with self.assertRaisesRegex(ValueError, "Source media does not exist"):
+            build_manifest(self.workspace, self.root / "missing.mp4")
+
+
+if __name__ == "__main__":
+    unittest.main()
