@@ -187,11 +187,15 @@ def build_video_filter(width: int, height: int, subtitle_filter: str,
 
 def build_subtitle_filter_chain(subtitle_path: Path, fonts_option: str, style: str,
                                 ass_overlay: Path | None = None,
-                                graphics_ass: Path | None = None) -> tuple[str, str | None]:
-    """Keep the complete timed SRT captions and add optional ASS overlays above them."""
-    base = (
-        f"subtitles='{ffmpeg_filter_path(subtitle_path)}'{fonts_option}:force_style='{style}'"
-    )
+                                graphics_ass: Path | None = None,
+                                caption_ass: Path | None = None) -> tuple[str, str | None]:
+    """Use a complete styled ASS caption track when supplied; otherwise render SRT."""
+    if caption_ass is not None:
+        base = f"subtitles='{ffmpeg_filter_path(caption_ass)}'{fonts_option}"
+    else:
+        base = (
+            f"subtitles='{ffmpeg_filter_path(subtitle_path)}'{fonts_option}:force_style='{style}'"
+        )
     overlays = []
     if ass_overlay is not None:
         overlays.append(f"subtitles='{ffmpeg_filter_path(ass_overlay)}'{fonts_option}")
