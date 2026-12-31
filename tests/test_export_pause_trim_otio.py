@@ -46,6 +46,53 @@ class PauseTrimProposalTests(unittest.TestCase):
         self.assertTrue(metadata["approval_required_before_use"])
         self.assertEqual(metadata["proposed_removed_frame_count"], 50)
 
+    def test_rejects_invalid_source_duration_types_and_overflow(self):
+        for value in (True, "10", 10**400, float("inf")):
+            bad = dict(self.plan)
+            bad["source_duration"] = value
+            with self.subTest(value=type(value).__name__), self.assertRaisesRegex(ValueError, "source_duration"):
+                collect_trim_ranges(bad)
+
+    def test_rejects_segment_and_candidate_timing_overflow(self):
+        bad_segment = {
+            "source_duration": 10,
+            "segments": [{"requires_human_review": True, "source_in": 0,
+                          "source_out": 10**400, "pause_review_candidates": []}],
+        }
+        with self.assertRaisesRegex(ValueError, "source coverage"):
+            collect_trim_ranges(bad_segment)
+        bad_candidate = {
+            "source_duration": 10,
+            "segments": [{"requires_human_review": True, "source_in": 0, "source_out": 10,
+                          "pause_review_candidates": [{
+                              "start": 10**400, "end": 10**400 + 1,
+                              "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                              "requires_human_review": True,
+                          }]}],
+        }
+        with self.assertRaisesRegex(ValueError, "Trim candidate"):
+            collect_trim_ranges(bad_candidate)
+
+    def test_rejects_boolean_segment_and_candidate_times(self):
+        bad_segment = {
+            "source_duration": 10,
+            "segments": [{"requires_human_review": True, "source_in": False,
+                          "source_out": 10, "pause_review_candidates": []}],
+        }
+        with self.assertRaisesRegex(ValueError, "source coverage"):
+            collect_trim_ranges(bad_segment)
+        bad_candidate = {
+            "source_duration": 10,
+            "segments": [{"requires_human_review": True, "source_in": 0, "source_out": 10,
+                          "pause_review_candidates": [{
+                              "start": True, "end": 2,
+                              "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                              "requires_human_review": True,
+                          }]}],
+        }
+        with self.assertRaisesRegex(ValueError, "Trim candidate"):
+            collect_trim_ranges(bad_candidate)
+
     def test_rejects_edit_plan_with_incomplete_source_coverage(self):
         bad = {
             "source_duration": 10,

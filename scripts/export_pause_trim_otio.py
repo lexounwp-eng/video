@@ -15,11 +15,23 @@ from pathlib import Path
 from export_review_otio import probe_frame_rate, rational_time, seconds_to_frames
 
 
+def _finite_number(value, error_message: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(error_message)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(error_message) from exc
+    if not math.isfinite(number):
+        raise ValueError(error_message)
+    return number
+
+
 def collect_trim_ranges(plan: dict) -> list[dict]:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
-    duration = float(plan.get("source_duration", 0))
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(plan.get("source_duration", 0), "Edit plan source_duration must be finite and positive.")
+    if duration <= 0:
         raise ValueError("Edit plan source_duration must be finite and positive.")
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
@@ -32,9 +44,9 @@ def collect_trim_ranges(plan: dict) -> list[dict]:
         if segment.get("requires_human_review") is not True:
             raise ValueError(f"Segment {index} is not marked for human review.")
         try:
-            source_in = float(segment["source_in"])
-            source_out = float(segment["source_out"])
-        except (KeyError, TypeError, ValueError) as exc:
+            source_in = _finite_number(segment["source_in"], f"Segment {index} has invalid source coverage.")
+            source_out = _finite_number(segment["source_out"], f"Segment {index} has invalid source coverage.")
+        except KeyError as exc:
             raise ValueError(f"Segment {index} has invalid source coverage.") from exc
         if (not math.isfinite(source_in) or not math.isfinite(source_out)
                 or abs(source_in - expected_source_cursor) > 0.05
@@ -51,11 +63,11 @@ def collect_trim_ranges(plan: dict) -> list[dict]:
                 if candidate.get("suggested_action") != "REVIEW_POSSIBLE_TRIM":
                     continue
                 try:
-                    start, end = float(candidate["start"]), float(candidate["end"])
-                except (KeyError, TypeError, ValueError) as exc:
+                    start = _finite_number(candidate["start"], "Trim candidate has invalid timing.")
+                    end = _finite_number(candidate["end"], "Trim candidate has invalid timing.")
+                except KeyError as exc:
                     raise ValueError("Trim candidate has invalid timing.") from exc
-                if (not math.isfinite(start) or not math.isfinite(end)
-                        or start < 0 or end <= start or end > duration + 0.001
+                if (start < 0 or end <= start or end > duration + 0.001
                         or candidate.get("requires_human_review") is not True):
                     raise ValueError("Trim candidate timing or review flag is invalid.")
                 ranges.append({
@@ -82,11 +94,11 @@ def collect_trim_ranges(plan: dict) -> list[dict]:
 def build_proposal_timeline(plan: dict, rate: Fraction, source_path: Path) -> dict:
     if not isinstance(rate, Fraction) or rate <= 0 or rate > 120:
         raise ValueError("A valid frame rate is required.")
-    duration = float(plan["source_duration"])
+    trims = collect_trim_ranges(plan)
+    duration = _finite_number(plan["source_duration"], "Edit plan source_duration must be finite and positive.")
     total_frames = seconds_to_frames(duration, rate)
     if total_frames <= 0:
         raise ValueError("Source duration is shorter than one frame.")
-    trims = collect_trim_ranges(plan)
     source_file = str(plan.get("source_file") or source_path.name)
     source_uri = source_path.resolve().as_uri()
     trim_frames = []

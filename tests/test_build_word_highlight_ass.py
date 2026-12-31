@@ -113,6 +113,13 @@ class WordHighlightAssTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No word-level"):
             build_ass({"segments": [{"text": "hello"}]})
 
+    def test_rejects_word_timestamps_that_overflow_float_conversion(self):
+        for field in ("start", "end"):
+            word = {"start": 0.0, "end": 0.5, "word": " سلام"}
+            word[field] = 10**400
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "Invalid word timing"):
+                build_ass({"segments": [{"words": [word]}]})
+
     def test_rejects_invalid_word_timing(self):
         payload = {"segments": [{"words": [{"start": 1, "end": 0, "word": "x"}]}]}
         with self.assertRaises(ValueError):

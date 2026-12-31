@@ -75,7 +75,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     or isinstance(end_value, bool) or not isinstance(end_value, (int, float))
                     or not isinstance(text, str)):
                 raise ValueError(f"Invalid word data in segment {segment_index}.")
-            start, end = float(start_value), float(end_value)
+            try:
+                start, end = float(start_value), float(end_value)
+            except (OverflowError, TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid word timing in segment {segment_index}.") from exc
             if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or not text.strip():
                 raise ValueError(f"Invalid word timing in segment {segment_index}.")
             clean_words.append({"start": start, "end": end, "text": text})
