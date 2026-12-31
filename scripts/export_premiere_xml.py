@@ -37,10 +37,26 @@ def xmeml_rate(rate: Fraction) -> tuple[int, bool]:
     return rate.numerator, False
 
 
+def _finite_float(value: object, message: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
 def seconds_to_frames(seconds: float, rate: Fraction) -> int:
-    if not math.isfinite(seconds) or seconds < 0:
+    seconds = _finite_float(seconds, "Timeline times must be finite and non-negative.")
+    if seconds < 0:
         raise ValueError("Timeline times must be finite and non-negative.")
-    return int(round(seconds * float(rate)))
+    try:
+        return int(round(seconds * float(rate)))
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("Timeline time exceeds the supported frame range.") from exc
 
 
 def add_rate(parent: ET.Element, rate: Fraction) -> None:
@@ -160,7 +176,7 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
     if not isinstance(rate, Fraction):
         raise ValueError("A rational source frame rate is required.")
     timebase, ntsc = xmeml_rate(rate)
-    duration = float(media.get("duration", 0))
+    duration = _finite_float(media.get("duration", 0), "Source media metadata is invalid.")
     width, height = int(media.get("width", 0)), int(media.get("height", 0))
     if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
         raise ValueError("Source media metadata is invalid.")
@@ -185,7 +201,7 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
             raise ValueError("Source audio channel count and sample rate must be positive integers.")
     expected_frames = seconds_to_frames(duration, rate)
     try:
-        plan_duration = float(plan["source_duration"])
+        plan_duration = _finite_float(plan["source_duration"], "Edit plan must include source_duration.")
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("Edit plan must include source_duration.") from exc
     if not math.isfinite(plan_duration) or seconds_to_frames(plan_duration, rate) != expected_frames:
@@ -203,8 +219,8 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
             raise ValueError(f"Segment {number} is not marked for mandatory human review.")
         try:
-            start = seconds_to_frames(float(segment["source_in"]), rate)
-            end = seconds_to_frames(float(segment["source_out"]), rate)
+            start = seconds_to_frames(segment["source_in"], rate)
+            end = seconds_to_frames(segment["source_out"], rate)
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Segment {number} has invalid source timing.") from exc
         if start != source_cursor or end <= start or end > expected_frames:

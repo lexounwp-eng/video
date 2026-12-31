@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_xml import (build_xmeml, parse_field_dominance, parse_pixel_aspect_ratio,
-                                    probe_media, xmeml_rate)
+                                    probe_media, seconds_to_frames, xmeml_rate)
 from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
                                    probe_source_rotation, validate_audio_format,
                                    validate_audio_presence, validate_xmeml)
@@ -35,6 +35,20 @@ class PremiereXmemlTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_seconds_to_frames_rejects_boolean_and_overflow_values(self):
+        for value in (True, False, 10 ** 1000, float("inf"), float("nan")):
+            with self.subTest(value_type=type(value).__name__), self.assertRaises(ValueError):
+                seconds_to_frames(value, Fraction(25, 1))
+
+    def test_build_xmeml_rejects_boolean_and_oversized_segment_times(self):
+        for field, value in (("source_in", True), ("source_out", 10 ** 1000)):
+            plan = {**self.plan, "segments": [
+                {**self.plan["segments"][0], field: value},
+                self.plan["segments"][1],
+            ]}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "invalid source timing"):
+                build_xmeml(plan, self.source, self.media)
 
     def test_probe_media_preserves_pixel_aspect_and_field_order(self):
         payload = (
