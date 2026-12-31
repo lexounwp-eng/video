@@ -62,6 +62,31 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
         self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
 
+    def test_preflight_rejects_audio_video_timing_mismatch(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/audio/track/clipitem[2]/start").text = "51"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "does not match its corresponding video clip timing"):
+            validate_xmeml(self.output)
+
+    def test_preflight_rejects_missing_audio_clip(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        track = tree.find("./sequence/media/audio/track")
+        track.remove(track.findall("clipitem")[-1])
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "same number of clips"):
+            validate_xmeml(self.output)
+
+    def test_preflight_rejects_invalid_audio_output_channels(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/audio/numOutputChannels").text = "0"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "channel count must be positive"):
+            validate_xmeml(self.output)
+
     def test_export_without_audio_has_no_audio_track(self):
         media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
         root = ET.fromstring(build_xmeml(self.plan, self.source, media))
