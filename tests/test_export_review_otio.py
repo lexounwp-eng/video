@@ -12,6 +12,7 @@ class ReviewOtioTests(unittest.TestCase):
         self.plan = {
             "source_file": "source.mp4",
             "source_duration": 4.0,
+            "sequence_duration": 4.0,
             "segments": [
                 {"source_in": 0, "source_out": 2, "decision": "REVIEW",
                  "requires_human_review": True, "transcript_text": "سلام"},
@@ -56,15 +57,44 @@ class ReviewOtioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_timeline(plan, Fraction(25, 1), self.source)
 
+    def test_rejects_frame_gap_even_when_under_previous_time_tolerance(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.001},
+        ]}
+        with self.assertRaises(ValueError):
+            build_timeline(plan, Fraction(25, 1), self.source)
+
+    def test_rejects_nonzero_first_frame(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_in": 0.04},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaises(ValueError):
+            build_timeline(plan, Fraction(25, 1), self.source)
+
     def test_rejects_unreviewed_segment(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "requires_human_review": False},
+            self.plan["segments"][1],
         ]}
         with self.assertRaises(ValueError):
             build_timeline(plan, Fraction(25, 1), self.source)
 
     def test_rejects_incomplete_source_coverage(self):
         plan = {**self.plan, "segments": [self.plan["segments"][0]]}
+        with self.assertRaises(ValueError):
+            build_timeline(plan, Fraction(25, 1), self.source)
+
+    def test_rejects_invalid_source_duration(self):
+        for duration in (0, -1, float("nan")):
+            with self.subTest(duration=duration):
+                plan = {**self.plan, "source_duration": duration}
+                with self.assertRaises(ValueError):
+                    build_timeline(plan, Fraction(25, 1), self.source)
+
+    def test_rejects_sequence_duration_mismatch(self):
+        plan = {**self.plan, "sequence_duration": 3.9}
         with self.assertRaises(ValueError):
             build_timeline(plan, Fraction(25, 1), self.source)
 
