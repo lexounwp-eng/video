@@ -72,6 +72,8 @@ def add_clip(args, project: dict, project_path: Path, ffprobe: Path) -> None:
         raise ValueError("Selected audio range exceeds the source file.")
     if length <= 0 or args.timeline_in + length > total:
         raise ValueError("Audio clip duration exceeds the available timeline range.")
+    if not (-60.0 <= args.gain_db <= 12.0) or min(args.fade_in, args.fade_out) < 0 or max(args.fade_in, args.fade_out) > length:
+        raise ValueError("Gain or fade values are outside supported limits.")
     sources = project.setdefault("sources", [])
     source = next((item for item in sources if isinstance(item, dict) and item.get("kind") == "audio"
                    and Path(str(item.get("path", ""))).resolve() == audio), None)
