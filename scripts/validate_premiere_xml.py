@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Preflight a Premiere-compatible Final Cut Pro 7 XML (XMEML v5) timeline."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import url2pathname
+
+
+def parse_rate(node: ET.Element) -> Fraction:
+    try:
+        base = int(node.findtext("rate/timebase", "0"))
+        ntsc = node.findtext("rate/ntsc", "FALSE").upper() == "TRUE"
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid XMEML frame rate.") from exc
+    if base <= 0:
+        raise ValueError("XMEML timebase must be positive.")
+    return Fraction(base * 1000, 1001) if ntsc else Fraction(base, 1)
+
+
+def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise ValueError(f"Could not parse XMEML: {exc}") from exc
+    if root.tag != "xmeml" or root.get("version") != "5":
+        raise ValueError("Expected Final Cut Pro 7 XMEML version 5.")
+    sequences = root.findall("sequence")
+    if len(sequences) != 1:
+        raise ValueError("Expected exactly one XMEML sequence.")
+    sequence = sequences[0]
+    rate = parse_rate(sequence)
+    try:
+        sequence_duration = int(sequence.findtext("duration", "-1"))
+    except ValueError as exc:
+        raise ValueError("Invalid sequence duration.") from exc
+    if sequence_duration <= 0:
+        raise ValueError("Sequence duration must be positive.")
+    media = sequence.find("media")
+    video_track = media.find("video/track") if media is not None else None
+    if video_track is None:
+        raise ValueError("Sequence video track is missing.")
+    clips = video_track.findall("clipitem")
+    if not clips:
+        raise ValueError("Sequence contains no video clips.")
+    source_cursor = timeline_cursor = 0
+    file_nodes = {}
+    for index, clip in enumerate(clips, 1):
+        try:
+            start, end = int(clip.findtext("in", "-1")), int(clip.findtext("out", "-1"))
+            offset, finish = int(clip.findtext("start", "-1")), int(clip.findtext("end", "-1"))
+            duration = int(clip.findtext("duration", "-1"))
+        except ValueError as exc:
+            raise ValueError(f"Clip {index} has invalid frame timing.") from exc
+        if start != source_cursor or offset != timeline_cursor or end <= start or duration != end - start or finish != offset + duration:
+            raise ValueError(f"Clip {index} has a gap, overlap, or inconsistent frame range.")
+        file_node = clip.find("file")
+        if file_node is None or not file_node.get("id"):
+            raise ValueError(f"Clip {index} has no linked media file.")
+        file_nodes[file_node.get("id")] = file_node
+        source_cursor = end
+        timeline_cursor = finish
+    if timeline_cursor != sequence_duration:
+        raise ValueError("Video clips do not exactly cover sequence duration.")
+    if len(file_nodes) != 1:
+        raise ValueError("Review timeline must reference exactly one source media file.")
+    file_node = next(iter(file_nodes.values()))
+    uri = file_node.findtext("pathurl", "")
+    parsed = urlparse(uri)
+    if parsed.scheme != "file":
+        raise ValueError("Source media must use a local file URL.")
+    media_path = Path(url2pathname(parsed.path))
+    if parsed.netloc and parsed.netloc not in ("", "localhost"):
+        media_path = Path(f"//{parsed.netloc}{url2pathname(parsed.path)}")
+    if not media_path.is_file():
+        raise ValueError(f"Referenced source media does not exist: {media_path}")
+    if expected_media is not None and media_path.resolve() != expected_media.resolve():
+        raise ValueError("XMEML references a different source media file.")
+    file_duration = int(file_node.findtext("duration", "-1"))
+    if file_duration != sequence_duration or source_cursor != file_duration:
+        raise ValueError("Source clip ranges do not exactly cover the source media duration.")
+    if rate <= 0:
+        raise ValueError("Invalid sequence frame rate.")
+    return {"valid": True, "version": root.get("version"), "clip_count": len(clips),
+            "sequence_duration_frames": sequence_duration,
+            "sequence_duration_seconds": float(Fraction(sequence_duration, 1) / rate),
+            "frame_rate": str(rate), "media_path": str(media_path.resolve())}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--xml", type=Path, required=True)
+    parser.add_argument("--input", type=Path)
+    args = parser.parse_args()
+    try:
+        report = validate_xmeml(args.xml, args.input)
+    except (OSError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Premiere XMEML validation passed: {report['clip_count']} clips, "
+          f"{report['sequence_duration_seconds']:.3f}s at {report['frame_rate']} fps")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
