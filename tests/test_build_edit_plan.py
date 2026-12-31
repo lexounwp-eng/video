@@ -86,6 +86,21 @@ class EditPlanTests(unittest.TestCase):
         self.assertEqual(len(second), 1)
         self.assertEqual((second[0]["start"], second[0]["end"]), (8.0, 9.0))
 
+    def test_summarizes_possible_trim_candidates_without_applying_cuts(self):
+        audio = {"has_audio": True, "silence_intervals": [
+            {"start": 2.0, "end": 3.0},
+            {"start": 8.0, "end": 9.5},
+        ]}
+        plan = build_edit_plan(self.scenes, self.transcript, audio)
+        summary = plan["review_summary"]
+        self.assertEqual(summary["scene_count"], 2)
+        self.assertEqual(summary["segments_requiring_human_review"], 2)
+        self.assertEqual(summary["possible_trim_candidate_count"], 2)
+        self.assertEqual(summary["possible_trim_candidate_duration_seconds"], 2.5)
+        self.assertEqual(summary["automatic_cuts_applied"], 0)
+        self.assertTrue(summary["source_coverage_preserved"])
+        self.assertEqual(plan["sequence_duration"], plan["source_duration"])
+
     def test_does_not_flag_short_silence_or_silence_overlapping_speech(self):
         audio = {"has_audio": True, "silence_intervals": [
             {"start": 0.2, "end": 0.7},
