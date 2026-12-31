@@ -287,9 +287,11 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         self.assertEqual(first[0]["text"], "متن زمان‌بندی‌شده")
         self.assertEqual(first[0]["style"]["y"], 0.78)
         self.assertEqual(first[0]["style"]["motion"], "moves_up")
-        self.assertEqual(second[0]["startFrame"], 75)
-        self.assertEqual(second[0]["durationInFrames"], 25)
-        self.assertEqual(second[0]["text"], "پایان")
+        self.assertEqual(second[0]["startFrame"], 0)
+        self.assertEqual(second[0]["durationInFrames"], 50)
+        self.assertEqual(second[1]["startFrame"], 75)
+        self.assertEqual(second[1]["durationInFrames"], 25)
+        self.assertEqual(second[1]["text"], "پایان")
 
     def test_rejects_invalid_subtitle_cue_timing(self):
         with self.assertRaisesRegex(ValueError, "invalid timing or text"):
