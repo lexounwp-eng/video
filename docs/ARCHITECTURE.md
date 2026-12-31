@@ -38,7 +38,7 @@ Local Whisper transcript ─────────────────> Re
 
 - Media metadata and contact-sheet generation: implemented.
 - FFmpeg scene-boundary detection with configurable threshold and minimum gap for source and first reference video: implemented; results are candidate boundaries, not edit decisions.\n- Source/reference shot-rhythm comparison (cuts per minute, average/median shot length, and duration buckets): implemented as descriptive review data only. 
-- One representative midpoint thumbnail per detected scene with a local JSON manifest: implemented. 
+- One representative midpoint thumbnail per detected scene for both source and reference, each with a local JSON manifest and HTML contact sheet: implemented. 
 - FFmpeg silence interval and audio volume analysis with local JSON report: implemented; intervals are review cues, not automatic edit decisions.
 - Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
