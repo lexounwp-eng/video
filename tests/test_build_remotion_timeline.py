@@ -81,6 +81,17 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         self.assertEqual(clip["reviewCues"][0]["type"], "speech_pause")
         self.assertTrue(clip["reviewCues"][0]["requiresHumanReview"])
 
+    def test_rejects_review_cues_outside_their_source_scene(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {}},
+            "scenes": [{
+                "source_scene": 1,
+                "speech_pause_candidates": [{"start": 2.5, "end": 2.8}],
+            }],
+        }
+        with self.assertRaisesRegex(ValueError, "falls outside its source interval"):
+            build_props(self.plan, self.source, reference_review=review)
+
     def test_rejects_unordered_reference_pacing_benchmarks(self):
         review = {
             "summary": {"reference_shot_duration_benchmark": {

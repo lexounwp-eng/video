@@ -155,6 +155,10 @@ def build_props(plan: dict, source: Path, fps: int = 50,
         if not isinstance(transcript, str):
             raise ValueError(f"Segment {index} transcript_text must be a string.")
         reference_data = reference_by_scene.get(index, {})
+        for cue in reference_data.get("reviewCues", []):
+            if (cue["startSeconds"] < source_in - 0.05
+                    or cue["endSeconds"] > source_out + 0.05):
+                raise ValueError(f"Review cue in segment {index} falls outside its source interval.")
         clips.append({
             "id": index,
             "sequenceInFrame": sequence_frame,
