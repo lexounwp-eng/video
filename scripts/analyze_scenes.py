@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -26,6 +27,10 @@ def find_source(folder: Path) -> Path:
 
 
 def parse_scene_timestamps(log: str, duration: float, min_gap: float = 0.8) -> list[float]:
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Media duration must be finite and positive.")
+    if not math.isfinite(min_gap) or min_gap < 0:
+        raise ValueError("Minimum boundary gap must be finite and non-negative.")
     candidates = sorted({
         float(match.group(1))
         for match in PTS_PATTERN.finditer(log)
@@ -39,6 +44,10 @@ def parse_scene_timestamps(log: str, duration: float, min_gap: float = 0.8) -> l
 
 
 def build_scenes(duration: float, boundaries: list[float]) -> list[dict]:
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Media duration must be finite and positive.")
+    if any(not math.isfinite(value) or value <= 0 or value >= duration for value in boundaries):
+        raise ValueError("Scene boundaries must be finite and strictly inside the media duration.")
     points = [0.0, *sorted(set(boundaries)), duration]
     return [
         {
@@ -64,8 +73,8 @@ def probe_duration(source: Path) -> float:
         duration = float(result.stdout.strip())
     except ValueError as exc:
         raise RuntimeError("ffprobe returned an invalid duration") from exc
-    if duration <= 0:
-        raise RuntimeError("Source duration must be positive")
+    if not math.isfinite(duration) or duration <= 0:
+        raise RuntimeError("Source duration must be finite and positive")
     return duration
 
 
@@ -101,8 +110,9 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
-    if not 0 < args.threshold <= 1 or args.min_gap < 0:
-        print("Threshold must be in (0, 1] and min-gap cannot be negative.", file=sys.stderr)
+    if (not math.isfinite(args.threshold) or not 0 < args.threshold <= 1
+            or not math.isfinite(args.min_gap) or args.min_gap < 0):
+        print("Threshold must be finite and in (0, 1]; min-gap must be finite and non-negative.", file=sys.stderr)
         return 2
     missing = [tool for tool in ("ffmpeg", "ffprobe") if not shutil.which(tool)]
     if missing:
