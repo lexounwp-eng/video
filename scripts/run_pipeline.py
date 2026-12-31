@@ -96,6 +96,23 @@ def main() -> int:
             code = run_step("Source/reference shot rhythm comparison", rhythm_comparison)
             if code:
                 return code
+
+            reference_keyframes = [
+                python, str(workspace / "scripts" / "extract_scene_keyframes.py"),
+                "--input", str(reference),
+                "--scenes", str(reference_scene_report),
+                "--output-dir", str(workspace / "Out" / "Analysis" / "keyframes" / f"{reference.stem}_reference"),
+            ]
+            code = run_step("Reference scene keyframe extraction", reference_keyframes)
+            if code:
+                return code
+            reference_contact_sheet = [
+                python, str(workspace / "scripts" / "build_keyframe_contact_sheet.py"),
+                "--manifest", str(workspace / "Out" / "Analysis" / "keyframes" / f"{reference.stem}_reference" / "keyframes.json"),
+            ]
+            code = run_step("Reference keyframe contact sheet", reference_contact_sheet)
+            if code:
+                return code
         else:
             print("\nNo reference video found in the رفرنس folder; cadence comparison skipped.")
 
