@@ -49,7 +49,8 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     if not clips:
         raise ValueError("Sequence contains no video clips.")
     source_cursor = timeline_cursor = 0
-    file_nodes = {}
+    file_ids = set()
+    file_definitions = []
     for index, clip in enumerate(clips, 1):
         try:
             start, end = int(clip.findtext("in", "-1")), int(clip.findtext("out", "-1"))
@@ -62,14 +63,16 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
         file_node = clip.find("file")
         if file_node is None or not file_node.get("id"):
             raise ValueError(f"Clip {index} has no linked media file.")
-        file_nodes[file_node.get("id")] = file_node
+        file_ids.add(file_node.get("id"))
+        if file_node.findtext("pathurl"):
+            file_definitions.append(file_node)
         source_cursor = end
         timeline_cursor = finish
     if timeline_cursor != sequence_duration:
         raise ValueError("Video clips do not exactly cover sequence duration.")
-    if len(file_nodes) != 1:
-        raise ValueError("Review timeline must reference exactly one source media file.")
-    file_node = next(iter(file_nodes.values()))
+    if len(file_ids) != 1 or len(file_definitions) != 1:
+        raise ValueError("Review timeline must use one shared media ID with exactly one full file declaration.")
+    file_node = file_definitions[0]
     uri = file_node.findtext("pathurl", "")
     parsed = urlparse(uri)
     if parsed.scheme != "file":
