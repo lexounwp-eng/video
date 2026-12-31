@@ -20,6 +20,9 @@ if (!(Test-Path -LiteralPath (Join-Path $InternalDir "shiboken6"))) {
 
 Set-Location -LiteralPath $ProjectRoot
 $env:PYTHONUTF8 = "1"
+# Force Shiboken to use its embedded signature helpers; SBK_EMBED=0
+# makes it probe a developer-only files.dir path that is absent here.
+$env:SBK_EMBED = "1"
 
 # PySide6 in _internal was collected by PyInstaller. Recreate the two
 # PyInstaller runtime markers before importing it from the regular Python.
