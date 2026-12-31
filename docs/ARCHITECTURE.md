@@ -42,12 +42,12 @@ Local Whisper transcript ─────────────────> Re
 - FFmpeg scene-boundary detection for source and first reference video: implemented; results are candidate boundaries, not edit decisions.
 - Source/reference shot-rhythm comparison: implemented as descriptive review data only.
 - One representative midpoint thumbnail per detected scene for source and reference, with JSON manifests and HTML contact sheets: implemented.
-- FFmpeg silence interval and audio volume analysis: implemented; intervals are review cues, not automatic edit decisions.
+- FFmpeg silence interval and audio volume analysis: implemented; intervals are review cues, not automatic edit decisions.\n- Transcript-aligned speech interval and pause-candidate map: implemented; merges nearby Whisper cues and annotates pauses with overlapping FFmpeg silence. This is not neural VAD and never triggers automatic cuts.
 - Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.
 - CMX 3600 review EDL export with full-timeline and review-flag validation: implemented; supports integer rates, 23.976 non-drop, and 29.97/59.94 drop-frame timecode.
 - OpenTimelineIO JSON review timeline export: implemented; stores rational frame-rate numerator/denominator, source media URI, clip source ranges, transcript text, and mandatory human-review metadata.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
-- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, edit planning, and draft rendering: implemented.
+- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, and draft rendering: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
 - Automatic reference matching, intelligent cut selection, animated graphics, music design, and editable Premiere/After Effects project generation: not implemented yet.
