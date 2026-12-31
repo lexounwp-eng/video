@@ -16,11 +16,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
-from PySide6.QtGui import QAction, QFont
+from PySide6.QtGui import QAction, QFont, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QAbstractItemView,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem, QSlider,
 )
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -49,6 +49,9 @@ class StudioWindow(QMainWindow):
         self.current_mode = ""
         self.current_stage = 0
         self.session_dir: Path | None = None
+        self.timeline_preview_process: QProcess | None = None
+        self.timeline_preview_output: Path | None = None
+        self.timeline_preview_pixmap: QPixmap | None = None
         self.setWindowTitle("Kaveh Video Studio | AI Video Editing")
         self.resize(1240, 820)
         self.setMinimumSize(980, 680)
@@ -295,10 +298,43 @@ class StudioWindow(QMainWindow):
         self.timeline_project_path = None
         self.timeline_project = None
         self.timeline_row_refs = []
+        self.timeline_clip_refs = []
         self.timeline_summary = QLabel("هنوز تایم‌لاین ساخته نشده است.")
         self.timeline_summary.setObjectName("muted")
         self.timeline_summary.setWordWrap(True)
         box.addWidget(self.timeline_summary)
+
+        preview_row = QHBoxLayout()
+        self.timeline_preview_image = QLabel("برای مشاهده فریم، یک کلیپ از لایه تصویر را انتخاب کنید.")
+        self.timeline_preview_image.setAlignment(Qt.AlignCenter)
+        self.timeline_preview_image.setMinimumSize(480, 270)
+        self.timeline_preview_image.setMaximumHeight(340)
+        self.timeline_preview_image.setStyleSheet(
+            "background:#0b1220;border:1px solid #29364b;border-radius:10px;color:#94a3b8;padding:8px"
+        )
+        preview_row.addWidget(self.timeline_preview_image, 2)
+        preview_controls = QVBoxLayout()
+        self.timeline_preview_info = QLabel("پیش‌نمایش فریم انتخاب‌شده")
+        self.timeline_preview_info.setObjectName("muted")
+        self.timeline_preview_info.setWordWrap(True)
+        preview_controls.addWidget(self.timeline_preview_info)
+        preview_controls.addWidget(QLabel("موقعیت فریم در نمای انتخاب‌شده"))
+        self.timeline_preview_slider = QSlider(Qt.Horizontal)
+        self.timeline_preview_slider.setRange(0, 0)
+        self.timeline_preview_slider.setEnabled(False)
+        self.timeline_preview_slider.valueChanged.connect(self._update_timeline_preview_frame_label)
+        self.timeline_preview_slider.sliderReleased.connect(self._render_timeline_preview)
+        preview_controls.addWidget(self.timeline_preview_slider)
+        self.timeline_preview_frame_label = QLabel("—")
+        self.timeline_preview_frame_label.setObjectName("muted")
+        preview_controls.addWidget(self.timeline_preview_frame_label)
+        preview_button = QPushButton("نمایش فریم")
+        preview_button.clicked.connect(self._render_timeline_preview)
+        preview_controls.addWidget(preview_button)
+        preview_controls.addStretch()
+        preview_row.addLayout(preview_controls, 1)
+        box.addLayout(preview_row)
+
         self.timeline_table = QTableWidget(0, 6)
         self.timeline_table.setHorizontalHeaderLabels(
             ["لایه", "نوع", "شروع (ثانیه)", "پایان (ثانیه)", "مدت", "محتوا / وضعیت"]
@@ -307,7 +343,8 @@ class StudioWindow(QMainWindow):
         self.timeline_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.timeline_table.setAlternatingRowColors(True)
         self.timeline_table.horizontalHeader().setStretchLastSection(True)
-        self.timeline_table.setMinimumHeight(320)
+        self.timeline_table.setMinimumHeight(260)
+        self.timeline_table.itemSelectionChanged.connect(self._on_timeline_selection_changed)
         box.addWidget(self.timeline_table, 1)
         layout.addWidget(panel, 1)
         return page
@@ -322,8 +359,10 @@ class StudioWindow(QMainWindow):
         if not candidates:
             self.timeline_table.setRowCount(0)
             self.timeline_row_refs = []
+            self.timeline_clip_refs = []
             self.timeline_project_path = None
             self.timeline_project = None
+            self._clear_timeline_preview()
             self.timeline_summary.setText("تایم‌لاینی پیدا نشد؛ ابتدا تحلیل و تولید پروژه را اجرا کنید.")
             return
         path = candidates[0]
@@ -345,6 +384,7 @@ class StudioWindow(QMainWindow):
                 raise ValueError("فریم‌ریت تایم‌لاین نامعتبر است.")
             rows = []
             row_refs = []
+            clip_refs = []
             review_labels = {"pending": "در انتظار بررسی", "approved": "تأیید بررسی", "rejected": "رد شده"}
             for track in project.get("tracks", []):
                 track_name = str(track.get("name", track.get("id", "—")))
@@ -366,8 +406,10 @@ class StudioWindow(QMainWindow):
                     detail = f"{detail} | {status}"
                     rows.append((track_name, track_type, start / fps, end / fps, (end-start) / fps, detail))
                     row_refs.append((track.get("id"), clip.get("id")) if clip.get("requires_human_review") else None)
+                    clip_refs.append((track.get("id"), clip.get("id")))
             self.timeline_table.setRowCount(len(rows))
             self.timeline_row_refs = row_refs
+            self.timeline_clip_refs = clip_refs
             self.timeline_project_path = path
             self.timeline_project = project
             for row_index, values in enumerate(rows):
@@ -381,13 +423,195 @@ class StudioWindow(QMainWindow):
                 f"{len(project.get('tracks', []))} لایه | {len(rows)} آیتم"
             )
             self.timeline_table.resizeColumnsToContents()
+            self._clear_timeline_preview()
         except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
             self.timeline_table.setRowCount(0)
             self.timeline_row_refs = []
+            self.timeline_clip_refs = []
             self.timeline_project_path = None
             self.timeline_project = None
+            self._clear_timeline_preview()
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
 
+
+    def _clear_timeline_preview(self) -> None:
+        process = self.timeline_preview_process
+        if process and process.state() != QProcess.NotRunning:
+            process.kill()
+            process.waitForFinished(1000)
+        self.timeline_preview_process = None
+        self.timeline_preview_output = None
+        self.timeline_preview_pixmap = None
+        if hasattr(self, "timeline_preview_image"):
+            self.timeline_preview_image.setPixmap(QPixmap())
+            self.timeline_preview_image.setText("برای مشاهده فریم، یک کلیپ از لایه تصویر را انتخاب کنید.")
+            self.timeline_preview_info.setText("پیش‌نمایش فریم انتخاب‌شده")
+            self.timeline_preview_slider.setRange(0, 0)
+            self.timeline_preview_slider.setEnabled(False)
+            self.timeline_preview_frame_label.setText("—")
+
+    def _selected_timeline_video_clip(self):
+        row = self.timeline_table.currentRow()
+        if row < 0 or row >= len(self.timeline_clip_refs) or not self.timeline_project:
+            return None
+        reference = self.timeline_clip_refs[row]
+        if not reference or reference[0] != "V1":
+            return None
+        tracks = {track.get("id"): track for track in self.timeline_project.get("tracks", [])
+                  if isinstance(track, dict)}
+        video_track = tracks.get("V1", {})
+        clip = next((item for item in video_track.get("clips", [])
+                     if isinstance(item, dict) and item.get("id") == reference[1]), None)
+        if not clip:
+            return None
+        return clip
+
+    def _on_timeline_selection_changed(self) -> None:
+        clip = self._selected_timeline_video_clip()
+        if not clip:
+            self._clear_timeline_preview()
+            if self.timeline_table.currentRow() >= 0:
+                self.timeline_preview_image.setText("پیش‌نمایش فقط برای کلیپ‌های تصویری لایه V1 فعال است.")
+            return
+        start = clip.get("source_in_frame")
+        end = clip.get("source_out_frame")
+        if (isinstance(start, bool) or not isinstance(start, int)
+                or isinstance(end, bool) or not isinstance(end, int) or end <= start):
+            self._clear_timeline_preview()
+            self.timeline_preview_image.setText("بازه فریم این کلیپ معتبر نیست.")
+            return
+        length = end - start
+        self.timeline_preview_slider.setRange(0, length - 1)
+        self.timeline_preview_slider.setValue((length - 1) // 2)
+        self.timeline_preview_slider.setEnabled(True)
+        self._update_timeline_preview_frame_label()
+        self._render_timeline_preview()
+
+    def _update_timeline_preview_frame_label(self) -> None:
+        clip = self._selected_timeline_video_clip()
+        if not clip:
+            self.timeline_preview_frame_label.setText("—")
+            return
+        offset = self.timeline_preview_slider.value()
+        source_frame = int(clip["source_in_frame"]) + offset
+        self.timeline_preview_frame_label.setText(
+            f"فریم منبع: {source_frame} | موقعیت در نما: {offset + 1} از "
+            f"{int(clip['source_out_frame']) - int(clip['source_in_frame'])}"
+        )
+
+    def _render_timeline_preview(self) -> None:
+        clip = self._selected_timeline_video_clip()
+        project = self.timeline_project
+        if not clip or not project or not self.timeline_project_path:
+            return
+        try:
+            settings = project["project"]
+            rate = settings["frame_rate"]
+            numerator, denominator = int(rate["numerator"]), int(rate["denominator"])
+            if numerator <= 0 or denominator <= 0:
+                raise ValueError("فریم‌ریت پروژه نامعتبر است.")
+            source_frame = int(clip["source_in_frame"]) + self.timeline_preview_slider.value()
+            timestamp = source_frame * denominator / numerator
+            source_entry = next((item for item in project.get("sources", [])
+                                 if isinstance(item, dict) and item.get("kind") == "video"), None)
+            source_path = Path(source_entry.get("path", "")) if source_entry else None
+            if not source_path or not source_path.is_file():
+                raise ValueError("فایل ویدئوی خام این تایم‌لاین پیدا نشد.")
+            ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
+            if not ffmpeg.is_file():
+                raise ValueError("FFmpeg پروژه‌ای در tools/ffmpeg/bin پیدا نشد.")
+            cache_dir = self.root / "Out" / "PreviewCache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            clip_token = "".join(char for char in str(clip.get("id", "clip"))
+                                 if char.isalnum() or char in "-_")[:48] or "clip"
+            cache_name = (
+                f"{self.timeline_project_path.stem}_{clip_token}_"
+                f"{source_frame}_{source_path.stat().st_mtime_ns}.jpg"
+            )
+            output = cache_dir / cache_name
+            self.timeline_preview_info.setText(
+                f"در حال استخراج فریم {source_frame} از ویدئوی اصلی…"
+            )
+            self.timeline_preview_frame_label.setText(
+                f"فریم منبع: {source_frame} | زمان منبع: {timestamp:.3f} ثانیه"
+            )
+            if output.is_file() and output.stat().st_size > 0:
+                self._show_timeline_preview(output)
+                return
+            process = self.timeline_preview_process
+            if process and process.state() != QProcess.NotRunning:
+                process.kill()
+                process.waitForFinished(1000)
+            process = QProcess(self)
+            self.timeline_preview_process = process
+            self.timeline_preview_output = output
+            process.setProgram(str(ffmpeg))
+            process.setArguments([
+                "-hide_banner", "-loglevel", "error", "-ss", f"{timestamp:.9f}",
+                "-i", str(source_path), "-an", "-frames:v", "1",
+                "-vf", "scale=960:540:force_original_aspect_ratio=decrease",
+                "-q:v", "3", "-y", str(output),
+            ])
+            process.setProcessChannelMode(QProcess.MergedChannels)
+            process.finished.connect(
+                lambda code, status, current=process, target=output:
+                self._timeline_preview_process_finished(current, target, code, status)
+            )
+            process.errorOccurred.connect(
+                lambda error, current=process:
+                self._timeline_preview_process_error(current, error)
+            )
+            process.start()
+        except (OSError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+            self.timeline_preview_info.setText(f"پیش‌نمایش ناموفق: {exc}")
+            self.timeline_preview_image.setText("استخراج فریم انجام نشد.")
+
+    def _timeline_preview_process_finished(self, process, output: Path, exit_code: int,
+                                           exit_status: QProcess.ExitStatus) -> None:
+        if process is not self.timeline_preview_process:
+            process.deleteLater()
+            return
+        self.timeline_preview_process = None
+        process.deleteLater()
+        if exit_code == 0 and exit_status == QProcess.NormalExit and output.is_file() and output.stat().st_size:
+            self._show_timeline_preview(output)
+        else:
+            self.timeline_preview_info.setText("استخراج فریم ناموفق بود؛ مسیر منبع و FFmpeg را بررسی کنید.")
+            self.timeline_preview_image.setText("فریم قابل نمایش نیست.")
+
+    def _timeline_preview_process_error(self, process, error: QProcess.ProcessError) -> None:
+        if process is not self.timeline_preview_process:
+            return
+        self.timeline_preview_process = None
+        self.timeline_preview_info.setText(f"اجرای FFmpeg ناموفق بود: {error}")
+        self.timeline_preview_image.setText("فریم قابل نمایش نیست.")
+        process.deleteLater()
+
+    def _show_timeline_preview(self, path: Path) -> None:
+        pixmap = QPixmap(str(path))
+        if pixmap.isNull():
+            self.timeline_preview_info.setText("فایل پیش‌نمایش تصویر معتبر نیست.")
+            self.timeline_preview_image.setText("فریم قابل نمایش نیست.")
+            return
+        self.timeline_preview_pixmap = pixmap
+        self._scale_timeline_preview()
+
+    def _scale_timeline_preview(self) -> None:
+        if self.timeline_preview_pixmap and not self.timeline_preview_pixmap.isNull():
+            self.timeline_preview_image.setPixmap(
+                self.timeline_preview_pixmap.scaled(
+                    self.timeline_preview_image.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
+                )
+            )
+            self.timeline_preview_info.setText(
+                f"پیش‌نمایش آماده است | {self.timeline_preview_pixmap.width()}×"
+                f"{self.timeline_preview_pixmap.height()}"
+            )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "timeline_preview_image"):
+            self._scale_timeline_preview()
 
     def _export_edited_timeline_to_premiere(self) -> None:
         if not self.timeline_project_path or not self.timeline_project_path.is_file() or not self.timeline_project:
