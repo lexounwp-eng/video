@@ -97,6 +97,7 @@ def main() -> int:
         if code:
             return code
 
+    reference = None
     if not args.skip_scenes:
         scene_analysis = [python, str(workspace / "scripts" / "analyze_scenes.py"), "--input", str(source)]
         code = run_step("Scene boundary analysis", scene_analysis)
@@ -338,6 +339,25 @@ def main() -> int:
         code = run_step("Vertical draft render", render)
         if code:
             return code
+
+    delivery_manifest = [
+        python, str(workspace / "scripts" / "build_delivery_manifest.py"),
+        "--source", str(source),
+        "--workspace", str(workspace),
+    ]
+    if args.skip_analysis:
+        delivery_manifest.append("--skip-analysis")
+    if args.skip_scenes:
+        delivery_manifest.append("--skip-scenes")
+    if args.skip_render:
+        delivery_manifest.append("--skip-render")
+    if reference is not None:
+        delivery_manifest.extend(["--reference", str(reference)])
+    if args.graphics_config is not None:
+        delivery_manifest.append("--has-graphics")
+    code = run_step("Delivery artifact inventory and HTML report", delivery_manifest)
+    if code:
+        return code
 
     print("\nPIPELINE COMPLETED. Review the transcript and rendered draft before using them.")
     return 0
