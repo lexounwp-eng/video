@@ -101,6 +101,14 @@
                 return;
             }
 
+            var sequenceEndTicks = Number(sequence.end);
+            var ticksPerSecond = 254016000000;
+            if (isNaN(sequenceEndTicks) || !isFinite(sequenceEndTicks)
+                    || sequenceEndTicks <= 0) {
+                fail("The project was created, but Premiere did not expose a valid sequence duration. Markers were not imported.");
+                return;
+            }
+            var sequenceDurationSeconds = sequenceEndTicks / ticksPerSecond;
             var markerCountBefore = sequence.markers.numMarkers;
             var markerLines = markerText.split(/\r\n|\n|\r/);
             var parsedMarkers = [];
@@ -119,11 +127,15 @@
                 }
                 var markerTime = Number(fields[0]);
                 var markerDuration = Number(fields[1]);
+                var markerEnd = markerTime + markerDuration;
                 if (isNaN(markerTime) || !isFinite(markerTime)
                         || isNaN(markerDuration) || !isFinite(markerDuration)
-                        || markerTime < 0 || markerDuration < 0
+                        || !isFinite(markerEnd) || markerTime < 0 || markerDuration < 0
+                        || markerTime > sequenceDurationSeconds + 0.001
+                        || markerEnd > sequenceDurationSeconds + 0.001
                         || !fields[2] || !fields[3]) {
-                    fail("The project was created, but marker row " + (markerIndex + 1) + " has invalid fields.");
+                    fail("The project was created, but marker row " + (markerIndex + 1) +
+                        " has invalid fields or falls outside the sequence duration. No markers were imported.");
                     return;
                 }
                 parsedMarkers.push({
