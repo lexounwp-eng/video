@@ -62,6 +62,40 @@ class ValidatePremiereFCPXMLTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown asset"):
             validate_fcpxml(self.xml)
 
+
+    def test_non_frame_aligned_clip_timing_is_rejected(self):
+        tree = ET.parse(self.xml)
+        root = tree.getroot()
+        root.find(".//asset").set("duration", "2001/1000s")
+        root.find(".//sequence").set("duration", "2001/1000s")
+        clips = root.findall(".//asset-clip")
+        clips[0].set("duration", "1001/1000s")
+        clips[1].set("offset", "1001/1000s")
+        clips[1].set("start", "1001/1000s")
+        clips[1].set("duration", "1s")
+        tree.write(self.xml, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "not aligned"):
+            validate_fcpxml(self.xml)
+
+    def test_duplicate_resource_ids_across_types_are_rejected(self):
+        tree = ET.parse(self.xml)
+        tree.find("./resources/asset").set("id", "r1")
+        tree.write(self.xml, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "globally unique"):
+            validate_fcpxml(self.xml)
+
+    def test_asset_and_sequence_format_must_match(self):
+        tree = ET.parse(self.xml)
+        resources = tree.find("./resources")
+        ET.SubElement(resources, "format", {
+            "id": "r3", "name": "Other", "frameDuration": "1/25s",
+            "width": "1280", "height": "720",
+        })
+        tree.find(".//sequence").set("format", "r3")
+        tree.write(self.xml, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "same video format"):
+            validate_fcpxml(self.xml)
+
     def test_sequence_duration_must_match_clip_coverage(self):
         tree = ET.parse(self.xml)
         tree.find(".//sequence").set("duration", "3s")
