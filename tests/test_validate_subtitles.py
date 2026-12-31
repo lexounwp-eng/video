@@ -64,11 +64,11 @@ class SubtitleValidationTests(unittest.TestCase):
     def test_rejects_non_positive_or_non_ascii_cue_indices(self):
         for index in ("0", "٠١", "-1"):
             with self.subTest(index=index):
-                text = VALID.replace("\n1\n", "\n" + index + "\n", 1)
+                text = VALID.replace("1\n", index + "\n", 1)
                 self.assertTrue(any("cue index must be a positive ASCII integer" in error for error in validate_srt(text)))
 
     def test_rejects_oversized_cue_index(self):
-        text = VALID.replace("\n1\n", "\n" + "9" * 400 + "\n", 1)
+        text = VALID.replace("1\n", "9" * 400 + "\n", 1)
         self.assertTrue(any("cue index must be a positive ASCII integer" in error for error in validate_srt(text)))
 
     def test_rejects_timestamp_too_large_for_finite_seconds(self):
