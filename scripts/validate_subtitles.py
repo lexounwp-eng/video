@@ -78,20 +78,19 @@ def validate_srt(content: str, media_duration: float | None = None) -> list[str]
     seen_indices = set()
     for cue in cues:
         if cue["index"] in seen_indices:
-            errors.append(f"Duplicate subtitle cue index {cue['index']}.")
+            errors.append("Duplicate subtitle cue index {}.".format(cue["index"]))
         seen_indices.add(cue["index"])
     previous = None
     for cue in cues:
         if previous is not None:
             if cue["start"] < previous["start"]:
-                errors.append(f"Cue {cue['index']} is out of chronological order.")
+                errors.append("Cue {} is out of chronological order.".format(cue["index"]))
             if cue["start"] < previous["end"]:
-                errors.append(f"Cue {cue['index']} overlaps the previous cue.")
+                errors.append("Cue {} overlaps the previous cue.".format(cue["index"]))
         if normalized_duration is not None and cue["end"] > normalized_duration + 0.05:
-            errors.append(
-                f"Cue {cue['index']} ends at {cue['end']:.3f}s, "
-                f"after media duration {normalized_duration:.3f}s."
-            )
+            errors.append("Cue {} ends at {:.3f}s, after media duration {:.3f}s.".format(
+                cue["index"], cue["end"], normalized_duration
+            ))
         previous = cue
     return errors
 
