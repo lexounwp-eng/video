@@ -137,6 +137,26 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "safety limit of 500"):
             build_markers(plan)
 
+    def test_includes_reference_priority_in_scene_markers(self):
+        review = {"scenes": [
+            {"source_scene": 1, "review_priority_score": 72, "review_priority_level": "high", "review_priority_reasons": ["long_shot"], "alternate_shot_proposals": [{"source_scene": 2}]},
+            {"source_scene": 2, "review_priority_score": 10, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []},
+        ]}
+        result = build_markers(self.plan, reference_review=review)
+        scene = next(item for item in result["markers"] if item["kind"] == "scene")
+        self.assertIn("HIGH (72.0/100)", scene["comments"])
+        self.assertIn("Alternate-shot options: 1", scene["comments"])
+
+    def test_rejects_incomplete_reference_review_coverage(self):
+        review = {"scenes": [{"source_scene": 1, "review_priority_score": 20, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []}]}
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            build_markers(self.plan, reference_review=review)
+
+    def test_rejects_invalid_reference_priority(self):
+        review = {"scenes": [{"source_scene": 1, "review_priority_score": 120, "review_priority_level": "high", "review_priority_reasons": [], "alternate_shot_proposals": []}]}
+        with self.assertRaisesRegex(ValueError, "priority"):
+            build_markers(self.plan, reference_review=review)
+
 
 if __name__ == "__main__":
     unittest.main()
