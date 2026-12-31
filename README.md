@@ -56,6 +56,22 @@ python scripts\\render_draft.py
 
 Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`; the first reference video is analyzed separately under `Out\\Analysis\\reference`. A shot-rhythm comparison report records cut rate, average/median shot duration, and shot-length buckets for source and reference under `Out\\Analysis\\edit_plan`. Midpoint keyframes, a `keyframes.json` manifest, and a browser-viewable `contact_sheet.html` are generated for both source and reference under `Out\\Analysis\\keyframes`. The reference assets are stored separately with a `_reference` suffix. Open both HTML files to compare scene framing and visual continuity. These images and the shot-rhythm metrics are descriptive review aids, not automatic cut instructions. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. A reviewable edit plan combining scene intervals, transcript cues, and detected silence overlaps is saved under `Out\\Analysis\\edit_plan`; it preserves all source footage and marks every segment for human review. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. A normalized, wrapped `_clean.srt` plus a preparation report is generated separately; the original Whisper transcript remains unchanged and the cleaned SRT is used for draft rendering. Draft MP4 and its verification report are saved under `Out\\Drafts`.
 
+## Review timeline exports
+
+Export a CMX 3600 EDL:
+
+```cmd
+python scripts\\export_review_edl.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "خام\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.edl"
+```
+
+Export an OpenTimelineIO JSON timeline (no Python package dependency required by the exporter):
+
+```cmd
+python scripts\\export_review_otio.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "خام\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.otio"
+```
+
+Both exports preserve the full source and require human review for every clip. The EDL uses SMPTE drop-frame timecode for 29.97/59.94 and non-drop for 23.976; unsupported fractional rates are rejected by CMX export. The OTIO exporter stores the exact rational frame-rate numerator/denominator and supports fractional rates without converting them to integer frame rates. Import the resulting `.otio` file into an OpenTimelineIO-compatible editor or convert it with the OpenTimelineIO tools. The OTIO export is an interchange/review timeline, not a finished edit.
+
 ## Current limits
 
-Before rendering, the pipeline validates SRT syntax, cue ordering, overlaps, empty cues, and subtitle end times against source duration. Invalid subtitles stop the render. The renderer then verifies the output with ffprobe: expected dimensions, duration within one second of the source, audio preservation when the source has audio, and non-empty output. A JSON report is written beside the draft. The first draft applies a vertical crop and readable subtitles. It does not yet reproduce the reference's animated graphics, dynamic word highlighting, music design, or exact cut pattern. A conservative CMX 3600 review EDL can be exported from the edit plan for integer-frame-rate sources with `python scripts\\export_review_edl.py --plan Out\\Analysis\\edit_plan\\<source>_edit_plan.json --input خام\\<source>.mp4 --output Out\\Analysis\\edit_plan\\<source>_review.edl`. The EDL preserves all source intervals and labels every event for human review; 29.97 and 59.94 fps use SMPTE drop-frame timecode; other fractional rates are not supported yet. Editable Premiere/After Effects project generation remains a future stage. Review the Persian transcript before judging the render.
+Before rendering, the pipeline validates SRT syntax, cue ordering, overlaps, empty cues, and subtitle end times against source duration. Invalid subtitles stop the render. The renderer then verifies the output with ffprobe: expected dimensions, duration within one second of the source, audio preservation when the source has audio, and non-empty output. A JSON report is written beside the draft. The first draft applies a vertical crop and readable subtitles. It does not yet reproduce the reference's animated graphics, dynamic word highlighting, music design, or exact cut pattern. Editable Premiere/After Effects project generation remains a future stage. Review the Persian transcript before judging the render.
