@@ -42,7 +42,8 @@ def build_contact_sheet(manifest_path: Path, output_path: Path, columns: int = 3
         if not isinstance(item, dict):
             raise ValueError(f"Keyframe entry {index} must be an object.")
         filename = item.get("file")
-        if not isinstance(filename, str) or Path(filename).name != filename:
+        if (not isinstance(filename, str) or not filename or filename in {".", ".."}
+                or "/" in filename or "\\" in filename or Path(filename).name != filename):
             raise ValueError(f"Keyframe entry {index} has an unsafe filename.")
         image_path = (base_dir / filename).resolve()
         if image_path.parent != base_dir or image_path.suffix.lower() not in {".jpg", ".jpeg"}:

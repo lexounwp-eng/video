@@ -44,8 +44,12 @@ class KeyframeContactSheetTests(unittest.TestCase):
             manifest.write_text(json.dumps({
                 "keyframes": [{"scene": 1, "timestamp": 1, "file": "../outside.jpg"}],
             }), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                build_contact_sheet(manifest, folder / "out.html")
+            for unsafe_name in ("../outside.jpg", r"..\\outside.jpg", r"C:\\outside.jpg"):
+                manifest.write_text(json.dumps({
+                    "keyframes": [{"scene": 1, "timestamp": 1, "file": unsafe_name}],
+                }), encoding="utf-8")
+                with self.subTest(filename=unsafe_name), self.assertRaises(ValueError):
+                    build_contact_sheet(manifest, folder / "out.html")
 
     def test_rejects_non_finite_timestamp(self):
         with tempfile.TemporaryDirectory() as temp:
