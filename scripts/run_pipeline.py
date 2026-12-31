@@ -242,14 +242,29 @@ def main() -> int:
                 workspace / "Out" / "Analysis" / "reference_motion" /
                 f"{reference.stem}_motion_analysis.json"
             )
+            reference_motion_dir = workspace / "Out" / "Analysis" / "reference_motion"
             reference_motion = [
                 python, str(workspace / "scripts" / "analyze_reference_motion.py"),
-                "--video", str(reference),
-                "--output-dir", str(workspace / "Out" / "Analysis" / "reference_motion"),
+                "--folder", str(reference_folder),
+                "--output-dir", str(reference_motion_dir),
             ]
-            code = run_step("Reference typography and motion analysis", reference_motion)
+            code = run_step("Analyze every reference video for typography and motion", reference_motion)
             if code:
-                print("Reference motion analysis is optional; continuing without OCR-derived layout.")
+                print("WARNING: one or more reference analyses failed; inspect references_summary.json.")
+
+            reference_brief_json = workspace / "Out" / "Analysis" / "reference_brief.json"
+            reference_brief_markdown = workspace / "Out" / "Analysis" / "reference_brief.md"
+            reference_brief_command = [
+                python, str(workspace / "scripts" / "build_reference_brief.py"),
+                "--report-dir", str(reference_motion_dir),
+                "--json-output", str(reference_brief_json),
+                "--markdown-output", str(reference_brief_markdown),
+            ]
+            code = run_step("Build human and AI-readable reference editorial brief", reference_brief_command)
+            if code:
+                return code
+
+            reference_motion_report = reference_motion_dir / f"{reference.stem}_motion_analysis.json"
             reference_motion_available = False
             if reference_motion_report.is_file():
                 try:
