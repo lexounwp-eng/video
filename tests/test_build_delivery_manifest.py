@@ -188,6 +188,8 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertIn("rotation", page)
         self.assertIn("Unknown or missing source field-order", page)
         self.assertIn("not a native Premiere .prproj", page)
+        self.assertIn("bidirectional ordering and glyph shaping", page)
+        self.assertIn("does not identify semantic subjects", page)
 
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
