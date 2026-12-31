@@ -133,7 +133,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             start = strict_number(segment["source_in"], "Segment source_in")
             end = strict_number(segment["source_out"], "Segment source_out")
         except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Edit-plan segment {index} has invalid timing.") from exc
+            raise ValueError(f"Edit-plan segment {index} has invalid timing: {exc}") from exc
         if (not math.isfinite(start) or not math.isfinite(end) or
                 abs(start - previous_end) > 0.05 or end <= start or end > source_duration + 0.05):
             raise ValueError(f"Edit-plan segment {index} has invalid, gapped, or overlapping timing.")
