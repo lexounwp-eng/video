@@ -49,6 +49,11 @@ def get_media_duration(source: Path, ffprobe: str) -> float:
     return duration
 
 
+def validate_distinct_media(source: Path, reference: Path | None) -> None:
+    if reference is not None and source.resolve() == reference.resolve():
+        raise ValueError("Source and reference videos must be different files.")
+
+
 def validate_graphics_config(config_path: Path, duration: float) -> None:
     try:
         data = json.loads(config_path.read_text(encoding="utf-8-sig"))
@@ -120,6 +125,7 @@ def main() -> int:
     if not args.skip_scenes:
         try:
             reference = find_reference(workspace / "رفرنس", args.reference)
+            validate_distinct_media(source, reference)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2

@@ -62,6 +62,35 @@ class PipelineReferenceTests(unittest.TestCase):
             self.assertEqual(find_reference(folder), folder / "a.mp4")
 
 
+class PipelineReferenceValidationTests(unittest.TestCase):
+    def test_rejects_source_as_its_own_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "same.mp4"
+            source.write_bytes(b"video")
+            with self.assertRaisesRegex(ValueError, "must be different files"):
+                run_pipeline.validate_distinct_media(source, source)
+
+    def test_rejects_reference_symlink_to_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            source.write_bytes(b"video")
+            alias = Path(directory) / "alias.mp4"
+            try:
+                alias.symlink_to(source)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable in this environment.")
+            with self.assertRaisesRegex(ValueError, "must be different files"):
+                run_pipeline.validate_distinct_media(source, alias)
+
+    def test_accepts_distinct_source_and_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            reference = Path(directory) / "reference.mp4"
+            source.write_bytes(b"source")
+            reference.write_bytes(b"reference")
+            run_pipeline.validate_distinct_media(source, reference)
+
+
 class PipelinePreflightOrderTests(unittest.TestCase):
     def test_graphics_config_path_is_validated_before_analysis(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
