@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Render a conservative first-pass vertical draft with burned-in Persian subtitles."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def find_source(folder: Path) -> Path:
+    extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
+    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in extensions)
+    if not files:
+        raise FileNotFoundError(f"No source video found in {folder}")
+    return files[0]
+
+
+def ffmpeg_filter_path(path: Path) -> str:
+    # FFmpeg filter syntax needs forward slashes and escaped drive-letter colons.
+    return path.resolve().as_posix().replace(":", r"\:")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--subtitle", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--width", type=int, default=1080)
+    parser.add_argument("--height", type=int, default=1920)
+    parser.add_argument("--font", default="Arial")
+    parser.add_argument("--font-size", type=int, default=54)
+    args = parser.parse_args()
+
+    workspace = Path(__file__).resolve().parents[1]
+    analysis = workspace / "Out" / "Analysis"
+    transcript_dir = analysis / "transcript"
+    source = args.input.resolve() if args.input else find_source(workspace / "خام")
+    subtitle = args.subtitle.resolve() if args.subtitle else transcript_dir / f"{source.stem}.srt"
+    output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
+
+    if not source.is_file():
+        print(f"Input video not found: {source}", file=sys.stderr)
+        return 2
+    if not subtitle.is_file():
+        print(f"Subtitle file not found: {subtitle}", file=sys.stderr)
+        print("Run scripts/transcribe_media.py first, then review the SRT.", file=sys.stderr)
+        return 2
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        print("FFmpeg and ffprobe must both be available on PATH.", file=sys.stderr)
+        return 2
+    if args.width <= 0 or args.height <= 0 or args.font_size <= 0:
+        print("Width, height, and font size must be positive.", file=sys.stderr)
+        return 2
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subtitle_path = ffmpeg_filter_path(subtitle)
+    style = (
+        f"FontName={args.font},FontSize={args.font_size},"
+        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
+        "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=115,"
+        "Bold=1,WrapStyle=2"
+    )
+    video_filter = (
+        f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
+        f"crop={args.width}:{args.height},"
+        f"subtitles='{subtitle_path}':force_style='{style}'"
+    )
+    command = [
+        "ffmpeg", "-hide_banner", "-y", "-i", str(source),
+        "-map", "0:v:0", "-map", "0:a?",
+        "-vf", video_filter,
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+        "-movflags", "+faststart", str(output),
+    ]
+    print("Rendering a full-length vertical draft. Source media will not be changed.")
+    result = subprocess.run(command)
+    if result.returncode:
+        print("FFmpeg render failed. Check that this FFmpeg build includes libass.", file=sys.stderr)
+        return result.returncode
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration,size:stream=codec_type,width,height,codec_name",
+         "-of", "json", str(output)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if probe.returncode:
+        print("Draft rendered, but output verification failed.", file=sys.stderr)
+        return probe.returncode
+
+    metadata = json.loads(probe.stdout)
+    report = output.with_suffix(".json")
+    report.write_text(json.dumps({
+        "source": str(source),
+        "subtitle": str(subtitle),
+        "output": str(output),
+        "render": metadata,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Draft: {output}")
+    print(f"Report: {report}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
