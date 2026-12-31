@@ -10,6 +10,21 @@ import run_pipeline
 from run_pipeline import find_media_folder, find_reference, find_source, list_video_files, get_media_duration, validate_graphics_config, validate_source_video
 
 
+class PipelineProgressClassificationTests(unittest.TestCase):
+    def test_reference_analysis_steps_map_to_reference_stage(self):
+        self.assertEqual(run_pipeline._stage_index_for_label("Source/reference visual style comparison"), 3)
+        self.assertEqual(run_pipeline._stage_index_for_label("Reference scene boundary analysis"), 1)
+
+    def test_transcription_and_subtitle_steps_use_separate_stages(self):
+        self.assertEqual(run_pipeline._stage_index_for_label("Persian speech transcription"), 4)
+        self.assertEqual(run_pipeline._stage_index_for_label("Persian subtitle cleanup and formatting"), 5)
+
+    def test_remotion_and_edit_decision_steps_map_to_their_stages(self):
+        self.assertEqual(run_pipeline._stage_index_for_label("Reference-aware Remotion timeline export"), 7)
+        self.assertEqual(run_pipeline._stage_index_for_label("Editorial decision packet"), 6)
+        self.assertEqual(run_pipeline._stage_index_for_label("Draft render"), 8)
+
+
 class PipelineGraphicsPreflightTests(unittest.TestCase):
     def test_validates_graphics_config_before_render(self):
         with tempfile.TemporaryDirectory() as directory:
