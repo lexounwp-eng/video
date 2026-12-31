@@ -89,11 +89,13 @@ class PipelinePreflightOrderTests(unittest.TestCase):
                 '{"callouts":[{"start":8,"end":12,"title":"عنوان","body":"توضیح"}]}',
                 encoding="utf-8",
             )
-            with patch("run_pipeline.__file__", str(scripts / "run_pipeline.py")), \\
-                 patch("run_pipeline.sys.argv", ["run_pipeline.py", "--graphics-config", str(config)]), \\
-                 patch("run_pipeline.shutil.which", side_effect=["ffmpeg", "ffprobe"]), \\
-                 patch("run_pipeline.get_media_duration", return_value=10), \\
-                 patch("run_pipeline.run_step") as run_step:
+            with (
+                patch("run_pipeline.__file__", str(scripts / "run_pipeline.py")),
+                patch("run_pipeline.sys.argv", ["run_pipeline.py", "--graphics-config", str(config)]),
+                patch("run_pipeline.shutil.which", side_effect=["ffmpeg", "ffprobe"]),
+                patch("run_pipeline.get_media_duration", return_value=10),
+                patch("run_pipeline.run_step") as run_step,
+            ):
                 self.assertEqual(run_pipeline.main(), 2)
                 run_step.assert_not_called()
 
