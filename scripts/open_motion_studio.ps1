@@ -13,6 +13,8 @@ $nodeBin = Join-Path (Join-Path $workspace "tools\node") $version
 $npmCmd = Join-Path $nodeBin "npm.cmd"
 if (-not (Test-Path $npmCmd)) { throw "Project-local npm was not found." }
 $env:PATH = "$nodeBin;$env:PATH"
+$projectFfmpegBin = Join-Path $workspace "tools\ffmpeg\bin"
+if (Test-Path $projectFfmpegBin -PathType Container) { $env:PATH = "$projectFfmpegBin;$env:PATH" }
 $env:npm_config_cache = Join-Path $workspace "cache\npm"
 $env:HYPERFRAMES_CACHE_DIR = Join-Path $workspace "cache\hyperframes"
 $env:HYPERFRAMES_FONT_CACHE_DIR = Join-Path $env:HYPERFRAMES_CACHE_DIR "fonts"

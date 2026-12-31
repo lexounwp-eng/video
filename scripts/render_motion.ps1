@@ -15,6 +15,8 @@ $nodeBin = Join-Path (Join-Path $workspace "tools\node") $version
 $nodeExe = Join-Path $nodeBin "node.exe"
 if (-not (Test-Path $nodeExe)) { throw "Project-local Node.js executable was not found: $nodeExe" }
 $env:PATH = "$nodeBin;$env:PATH"
+$projectFfmpegBin = Join-Path $workspace "tools\ffmpeg\bin"
+if (Test-Path $projectFfmpegBin -PathType Container) { $env:PATH = "$projectFfmpegBin;$env:PATH" }
 $env:HYPERFRAMES_CACHE_DIR = Join-Path $workspace "cache\hyperframes"
 $env:HYPERFRAMES_FONT_CACHE_DIR = Join-Path $env:HYPERFRAMES_CACHE_DIR "fonts"
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace "tools\browsers\remotion"
