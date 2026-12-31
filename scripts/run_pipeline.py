@@ -89,6 +89,16 @@ def main() -> int:
     if code:
         return code
 
+    prepared_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_clean.srt"
+    prepare = [
+        python, str(workspace / "scripts" / "prepare_subtitles.py"),
+        "--input", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.srt"),
+        "--output", str(prepared_subtitle),
+    ]
+    code = run_step("Persian subtitle cleanup and formatting", prepare)
+    if code:
+        return code
+
     if not args.skip_scenes:
         stem = source.stem
         edit_plan = [
@@ -103,7 +113,10 @@ def main() -> int:
             return code
 
     if not args.skip_render:
-        render = [python, str(workspace / "scripts" / "render_draft.py"), "--input", str(source)]
+        render = [
+            python, str(workspace / "scripts" / "render_draft.py"),
+            "--input", str(source), "--subtitle", str(prepared_subtitle),
+        ]
         code = run_step("Vertical draft render", render)
         if code:
             return code
