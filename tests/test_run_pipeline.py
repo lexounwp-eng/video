@@ -45,6 +45,9 @@ class PipelinePremiereMarkerTests(unittest.TestCase):
         self.assertIn('"build_premiere_markers.py"', source)
         self.assertIn('f"{stem}_premiere_markers.tsv"', source)
         self.assertIn('Premiere sequence review marker export', source)
+        self.assertIn('"validate_premiere_markers.py"', source)
+        self.assertIn('Premiere review marker sidecar validation', source)
+        self.assertIn('f"{stem}_premiere_markers.json"', source)
 
 
 class PipelineDurationTests(unittest.TestCase):
