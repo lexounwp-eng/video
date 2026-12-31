@@ -23,6 +23,34 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertIn("Vazirmatn", output)
         self.assertIn("WrapStyle: 0", output)
 
+    def test_wraps_long_segments_into_readable_word_groups(self):
+        payload = {"segments": [{"words": [
+            {"start": 0.0, "end": 0.2, "word": " one"},
+            {"start": 0.2, "end": 0.4, "word": " two"},
+            {"start": 0.4, "end": 0.6, "word": " three"},
+            {"start": 0.6, "end": 0.8, "word": " four"},
+        ]}]}
+        output = build_ass(payload, max_chars=8)
+        dialogues = [line for line in output.splitlines() if line.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 4)
+        self.assertIn("one", dialogues[0])
+        self.assertIn("two", dialogues[0])
+        self.assertNotIn("three", dialogues[0])
+        self.assertIn("three", dialogues[2])
+        self.assertIn("four", dialogues[2])
+
+    def test_rejects_out_of_order_or_overlapping_word_timestamps(self):
+        payload = {"segments": [{"words": [
+            {"start": 0.4, "end": 0.8, "word": " first"},
+            {"start": 0.2, "end": 0.5, "word": " second"},
+        ]}]}
+        with self.assertRaisesRegex(ValueError, "overlap or are out of order"):
+            build_ass(payload)
+
+    def test_rejects_too_small_maximum_line_length(self):
+        with self.assertRaisesRegex(ValueError, "at least 8"):
+            build_ass(self.payload, max_chars=4)
+
     def test_rejects_missing_word_timestamps(self):
         with self.assertRaisesRegex(ValueError, "No word-level"):
             build_ass({"segments": [{"text": "hello"}]})
