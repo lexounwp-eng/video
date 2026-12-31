@@ -8,29 +8,29 @@ Openverse does not verify the license information for each work. Always open the
 
 Search for background music:
 
-\`\`\`powershell
+```powershell
 python scripts/fetch_openverse_audio.py search "documentary cinematic ambient music"
-\`\`\`
+```
 
 After reviewing the original source page and license, download one selected music track:
 
-\`\`\`powershell
+```powershell
 python scripts/fetch_openverse_audio.py download <ASSET_ID> --kind music --select --confirm-license
-\`\`\`
+```
 
 The next pipeline run automatically uses the selected track. Only one file may be present in assets/audio/music/selected.
 
 Search for sound effects:
 
-\`\`\`powershell
+```powershell
 python scripts/fetch_openverse_audio.py search "industrial machine ambience"
-\`\`\`
+```
 
 Download a sound effect and place it at a timeline position:
 
-\`\`\`powershell
+```powershell
 python scripts/fetch_openverse_audio.py download <ASSET_ID> --kind sfx --start 8.5 --gain 0.18 --confirm-license
-\`\`\`
+```
 
 This appends the sound effect and its attribution details to assets/audio/sfx/sfx_config.json. Edit that file to change timing or gain. The mix stage runs automatically during run_pipeline.py.
 

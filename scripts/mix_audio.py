@@ -103,6 +103,7 @@ def load_effects(config_path: Path | None, workspace: Path, duration: float) -> 
             "file": path, "start": start, "gain": gain, "fade_in": fade_in,
             "duration": clip_duration, "creator": str(item.get("creator", "")),
             "source_url": str(item.get("source_url", "")), "license": str(item.get("license", "")),
+            "attribution": str(item.get("attribution", "")),
         })
     return effects
 
@@ -233,23 +234,43 @@ def main() -> int:
         if result.returncode:
             print("FFmpeg audio mixing failed.", file=sys.stderr)
             return result.returncode
+        music_license = {}
+        if music:
+            license_sidecar = music.with_suffix(music.suffix + ".license.json")
+            if license_sidecar.is_file():
+                music_license = json.loads(license_sidecar.read_text(encoding="utf-8-sig"))
         report = {
             "source": str(source), "duration": duration,
             "music": {
                 "file": str(music) if music else None,
                 "gain": args.music_gain if music else None,
                 "ducking": not args.no_music_ducking if music and has_source_audio else False,
+                "license_metadata": music_license,
             },
             "effects": [
                 {"file": str(item["file"]), "start": item["start"], "gain": item["gain"],
                  "creator": item["creator"], "source_url": item["source_url"],
-                 "license": item["license"]} for item in effects
+                 "license": item["license"], "attribution": item["attribution"]}
+                for item in effects
             ],
             "output": str(output),
         }
         output.with_suffix(".json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        credits = []
+        if str(music_license.get("license", "")).lower() == "by":
+            credits.append(music_license.get("attribution") or
+                           f"{music_license.get('title', 'Music')} by {music_license.get('creator', 'unknown creator')}: {music_license.get('source_url', '')}")
+        for item in effects:
+            if "CC BY" in item["license"].upper():
+                credits.append(item["attribution"] or
+                               f"{item['file'].name} by {item['creator']}: {item['source_url']}")
+        credits_path = output.with_name(output.stem + "_credits.txt")
+        if credits:
+            credits_path.write_text("\n".join(credits) + "\n", encoding="utf-8")
+        elif credits_path.exists():
+            credits_path.unlink()
     except (OSError, UnicodeError, json.JSONDecodeError, RuntimeError, ValueError) as exc:
         print(f"Audio mixing failed: {exc}", file=sys.stderr)
         return 2

@@ -7,7 +7,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from unittest.mock import patch
 from mix_audio import build_mix_filter, discover_music, load_effects, probe_source, finite_number
-from fetch_openverse_audio import allowed_license, asset_extension, safe_slug
+from fetch_openverse_audio import (
+    allowed_license, append_sfx_config, asset_extension, download_audio,
+    safe_slug, search_audio,
+)
 
 
 class AudioMixTests(unittest.TestCase):
@@ -99,6 +102,40 @@ class OpenverseLicenseTests(unittest.TestCase):
         self.assertFalse(allowed_license("by-nc"))
         self.assertFalse(allowed_license("by-nd"))
         self.assertFalse(allowed_license("by-sa"))
+
+    def test_search_filters_to_cc0_and_cc_by(self):
+        payload = {"results": [
+            {"id": "1", "license": "cc0"},
+            {"id": "2", "license": "by"},
+            {"id": "3", "license": "by-nc"},
+        ]}
+        with patch("fetch_openverse_audio.request_json", return_value=payload) as request:
+            results = search_audio("ambient music", 5)
+        self.assertEqual([item["id"] for item in results], ["1", "2"])
+        self.assertIn("license=cc0%2Cby", request.call_args.args[0])
+
+    def test_download_requires_license_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "Review the original source"):
+                download_audio("asset-id", "music", Path(directory), False)
+
+    def test_download_rejects_noncommercial_license(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("fetch_openverse_audio.request_json", return_value={"license": "by-nc"}):
+                with self.assertRaisesRegex(ValueError, "Only CC0 and CC BY"):
+                    download_audio("asset-id", "music", Path(directory), True)
+
+    def test_appends_sfx_attribution_to_timeline_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            detail = {
+                "creator": "Sound Artist", "foreign_landing_url": "https://example.com/audio",
+                "license": "by", "license_version": "4.0", "attribution": "Track by Sound Artist",
+            }
+            append_sfx_config(workspace, "assets/audio/sfx/library/hit.mp3", detail, 3.5, 0.2)
+            config = json.loads((workspace / "assets/audio/sfx/sfx_config.json").read_text(encoding="utf-8"))
+            self.assertEqual(config["effects"][0]["attribution"], "Track by Sound Artist")
+            self.assertEqual(config["effects"][0]["start"], 3.5)
 
     def test_builds_safe_asset_filename(self):
         self.assertEqual(safe_slug("Factory Ambience / Heavy Machine"), "factory-ambience-heavy-machine")

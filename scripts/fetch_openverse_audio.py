@@ -134,6 +134,7 @@ def append_sfx_config(workspace: Path, relative_file: str, detail: dict,
         "creator": str(detail.get("creator", "")),
         "source_url": str(detail.get("foreign_landing_url", "")),
         "license": f"CC {str(detail.get('license', '')).upper()} {detail.get('license_version', '')}".strip(),
+        "attribution": str(detail.get("attribution", "")),
     })
     config_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
