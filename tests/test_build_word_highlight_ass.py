@@ -27,17 +27,17 @@ class WordHighlightAssTests(unittest.TestCase):
         payload = {"segments": [{"words": [
             {"start": 0.0, "end": 0.2, "word": " one"},
             {"start": 0.2, "end": 0.4, "word": " two"},
-            {"start": 0.4, "end": 0.6, "word": " three"},
-            {"start": 0.6, "end": 0.8, "word": " four"},
+            {"start": 0.4, "end": 0.6, "word": " six"},
+            {"start": 0.6, "end": 0.8, "word": " ten"},
         ]}]}
-        output = build_ass(payload, max_chars=8)
+        output = build_ass(payload, max_chars=7)
         dialogues = [line for line in output.splitlines() if line.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 4)
         self.assertIn("one", dialogues[0])
         self.assertIn("two", dialogues[0])
-        self.assertNotIn("three", dialogues[0])
-        self.assertIn("three", dialogues[2])
-        self.assertIn("four", dialogues[2])
+        self.assertNotIn("six", dialogues[0])
+        self.assertIn("six", dialogues[2])
+        self.assertIn("ten", dialogues[2])
 
     def test_rejects_out_of_order_or_overlapping_word_timestamps(self):
         payload = {"segments": [{"words": [
