@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_timeline_project import (
     apply_review_decisions, build_timeline_project, parse_srt,
-    review_decisions_payload, save_review_decisions, update_review_status,
+    move_timeline_clip, review_decisions_payload, save_review_decisions, update_review_status,
 )
 
 
@@ -167,6 +167,48 @@ class TimelineProjectTests(unittest.TestCase):
                             encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "outside"):
                 parse_srt(path, Fraction(25, 1), 100)
+
+
+    def test_reorders_scenes_and_keeps_linked_audio_subtitles_and_markers_aligned(self):
+        project = build_timeline_project(
+            self.plan, self.source, self.media,
+            [{"timeline_in_frame": 10, "timeline_out_frame": 20, "text": "زیرنویس"}],
+        )
+        move_timeline_clip(project, "scene-0002", "up")
+        video = project["tracks"][0]["clips"]
+        audio = project["tracks"][1]["clips"]
+        self.assertEqual([clip["id"] for clip in video], ["scene-0002", "scene-0001"])
+        self.assertEqual([(clip["timeline_in_frame"], clip["timeline_out_frame"]) for clip in video],
+                         [(0, 50), (50, 100)])
+        self.assertEqual([(clip["timeline_in_frame"], clip["timeline_out_frame"]) for clip in audio],
+                         [(50, 100), (0, 50)])
+        self.assertEqual(project["tracks"][2]["clips"][0]["timeline_in_frame"], 60)
+        self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 63)
+        self.assertTrue(project["editorial_policy"]["timeline_reordered"])
+        self.assertFalse(video[0]["applied"])
+
+    def test_reordering_rejects_subtitle_crossing_scene_boundary_without_mutation(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        project["tracks"][2]["clips"] = [
+            {"id": "crossing", "timeline_in_frame": 40, "timeline_out_frame": 60, "text": "متن"}
+        ]
+        before = __import__("copy").deepcopy(project)
+        with self.assertRaisesRegex(ValueError, "crosses a scene boundary"):
+            move_timeline_clip(project, "scene-0002", "up")
+        self.assertEqual(project, before)
+
+    def test_reordering_rejects_unsupported_graphics_track(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        project["tracks"][4]["clips"].append({"id": "graphic"})
+        with self.assertRaisesRegex(ValueError, "T2"):
+            move_timeline_clip(project, "scene-0002", "up")
+
+    def test_reordering_rejects_invalid_direction_and_missing_scene(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        with self.assertRaisesRegex(ValueError, "Direction"):
+            move_timeline_clip(project, "scene-0001", "left")
+        with self.assertRaisesRegex(ValueError, "not found"):
+            move_timeline_clip(project, "missing", "up")
 
 
 if __name__ == "__main__":
