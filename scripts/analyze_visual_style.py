@@ -58,7 +58,25 @@ def describe_rgb(data: bytes) -> dict:
     }
 
 
+def validate_descriptor(descriptor: dict, label: str = "descriptor") -> None:
+    if not isinstance(descriptor, dict):
+        raise ValueError(f"{label} must be an object.")
+    histogram = descriptor.get("histogram")
+    if not isinstance(histogram, list) or len(histogram) != 24:
+        raise ValueError(f"{label} histogram must contain exactly 24 values.")
+    values = [*histogram]
+    for key in ("brightness", "saturation", "warmth", "edge"):
+        values.append(descriptor.get(key))
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{label} contains a non-numeric descriptor value.")
+        if not math.isfinite(value) or not 0 <= value <= 1:
+            raise ValueError(f"{label} values must be finite and within [0, 1].")
+
+
 def descriptor_distance_breakdown(left: dict, right: dict) -> dict:
+    validate_descriptor(left, "Left visual descriptor")
+    validate_descriptor(right, "Right visual descriptor")
     histogram = sum(abs(a - b) for a, b in zip(left["histogram"], right["histogram"])) / 6
     return {
         "histogram": min(1.0, histogram),
@@ -82,14 +100,30 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
     if len(source_items) != len(source_descriptors) or len(reference_items) != len(reference_descriptors):
         raise ValueError("Sequence alignment descriptors do not match shot counts.")
 
+    for label, items in (("Source", source_items), ("Reference", reference_items)):
+        previous_scene = 0
+        previous_timestamp = -1.0
+        for index, item in enumerate(items, 1):
+            if not isinstance(item, dict):
+                raise ValueError(f"{label} shot {index} must be an object.")
+            scene = item.get("scene")
+            timestamp = item.get("timestamp")
+            if isinstance(scene, bool) or not isinstance(scene, int) or scene <= previous_scene:
+                raise ValueError(f"{label} scene numbers must be positive and strictly increasing.")
+            if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or not math.isfinite(timestamp) or timestamp < 0 or timestamp < previous_timestamp:
+                raise ValueError(f"{label} timestamps must be finite, non-negative, and non-decreasing.")
+            previous_scene, previous_timestamp = scene, timestamp
+    for index, descriptor in enumerate(source_descriptors, 1):
+        validate_descriptor(descriptor, f"Source descriptor {index}")
+    for index, descriptor in enumerate(reference_descriptors, 1):
+        validate_descriptor(descriptor, f"Reference descriptor {index}")
+
     rows, columns = len(source_items), len(reference_items)
     costs = []
     for i in range(rows):
         row = []
         for j in range(columns):
             visual = descriptor_distance(source_descriptors[i], reference_descriptors[j])
-            source_time = source_items[i]["timestamp"]
-            reference_time = reference_items[j]["timestamp"]
             # Duration is not available in the keyframe manifest; keep this alignment strictly visual.
             row.append(visual)
         costs.append(row)
@@ -128,6 +162,9 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         "method": "Monotonic dynamic time warping over per-shot visual descriptors; sequence order is preserved.",
         "path": path,
         "mean_visual_distance": round(sum(item["visual_distance"] for item in path) / len(path), 4),
+        "path_length": len(path),
+        "source_scene_coverage": round(len({item["source_scene"] for item in path}) / rows, 4),
+        "reference_scene_coverage": round(len({item["reference_scene"] for item in path}) / columns, 4),
         "requires_human_review": True,
         "automatic_edits_applied": 0,
         "limitations": [
