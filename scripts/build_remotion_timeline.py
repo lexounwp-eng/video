@@ -113,7 +113,21 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                         "suggestedAction": cue.get("suggested_action", "REVIEW"),
                         "requiresHumanReview": True,
                     })
+            priority_score = row.get("review_priority_score", 0)
+            priority_score = finite_number(priority_score, f"Review priority score for source scene {scene_id}")
+            if not 0 <= priority_score <= 100:
+                raise ValueError(f"Review priority score for source scene {scene_id} must be between 0 and 100.")
+            priority_level = row.get("review_priority_level", "low")
+            if priority_level not in {"low", "medium", "high"}:
+                raise ValueError(f"Review priority level for source scene {scene_id} is invalid.")
+            priority_reasons = row.get("review_priority_reasons", [])
+            if (not isinstance(priority_reasons, list)
+                    or any(not isinstance(reason, str) or not reason.strip() for reason in priority_reasons)):
+                raise ValueError(f"Review priority reasons for source scene {scene_id} must be non-empty strings.")
             reference_by_scene[scene_id] = {
+                "reviewPriorityScore": round(priority_score, 1),
+                "reviewPriorityLevel": priority_level,
+                "reviewPriorityReasons": priority_reasons,
                 "referenceScene": ref_scene,
                 "referenceSimilarity": similarity,
                 "referenceTimestampSeconds": timestamp,

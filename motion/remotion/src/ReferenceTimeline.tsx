@@ -22,6 +22,9 @@ export type RemotionTimelineClip = {
   referenceShotDurationQ1Seconds?: number | null;
   referenceShotDurationMedianSeconds?: number | null;
   referenceShotDurationQ3Seconds?: number | null;
+  reviewPriorityScore?: number;
+  reviewPriorityLevel?: "low" | "medium" | "high";
+  reviewPriorityReasons?: string[];
   reviewCues?: {
     type: string;
     startSeconds: number;
@@ -99,6 +102,19 @@ export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
                 typeof clip.referenceShotDurationQ3Seconds === "number"
                   ? ` · range ${clip.referenceShotDurationQ1Seconds.toFixed(1)}–${clip.referenceShotDurationQ3Seconds.toFixed(1)}s`
                   : ""}
+              </div>
+            ) : null}
+            {clip.reviewPriorityLevel ? (
+              <div style={{ marginTop: 5, fontSize: 13, letterSpacing: 0 }}>
+                REVIEW PRIORITY · {clip.reviewPriorityLevel.toUpperCase()}
+                {typeof clip.reviewPriorityScore === "number"
+                  ? ` · ${clip.reviewPriorityScore.toFixed(0)}/100`
+                  : ""}
+              </div>
+            ) : null}
+            {clip.reviewPriorityReasons && clip.reviewPriorityReasons.length > 0 ? (
+              <div style={{ marginTop: 3, fontSize: 11, letterSpacing: 0, maxWidth: 720 }}>
+                {clip.reviewPriorityReasons.join(" · ").replaceAll("_", " ")}
               </div>
             ) : null}
             {clip.reviewCues && clip.reviewCues.length > 0 ? (

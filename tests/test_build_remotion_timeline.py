@@ -81,6 +81,33 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         self.assertEqual(clip["reviewCues"][0]["type"], "speech_pause")
         self.assertTrue(clip["reviewCues"][0]["requiresHumanReview"])
 
+    def test_exports_review_priority_metadata_to_each_timeline_clip(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {}},
+            "scenes": [
+                {"source_scene": 1, "review_priority_score": 75,
+                 "review_priority_level": "high",
+                 "review_priority_reasons": ["long_shot", "speech_pause"]},
+                {"source_scene": 2, "review_priority_score": 10,
+                 "review_priority_level": "low", "review_priority_reasons": []},
+            ],
+        }
+        result = build_props(self.plan, self.source, reference_review=review)
+        self.assertEqual(result["clips"][0]["reviewPriorityScore"], 75)
+        self.assertEqual(result["clips"][0]["reviewPriorityLevel"], "high")
+        self.assertEqual(result["clips"][0]["reviewPriorityReasons"], ["long_shot", "speech_pause"])
+        self.assertEqual(result["clips"][1]["reviewPriorityLevel"], "low")
+
+    def test_rejects_invalid_review_priority_metadata(self):
+        for row in (
+            {"source_scene": 1, "review_priority_score": 101},
+            {"source_scene": 1, "review_priority_level": "urgent"},
+            {"source_scene": 1, "review_priority_reasons": ["valid", 3]},
+        ):
+            review = {"summary": {"reference_shot_duration_benchmark": {}}, "scenes": [row]}
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                build_props(self.plan, self.source, reference_review=review)
+
     def test_rejects_review_cues_outside_their_source_scene(self):
         review = {
             "summary": {"reference_shot_duration_benchmark": {}},
