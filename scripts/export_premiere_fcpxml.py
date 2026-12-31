@@ -72,6 +72,24 @@ def probe_media(source: Path) -> dict:
         raise ValueError(f"Could not read source media metadata: {exc}") from exc
 
 
+def audio_rate_label(sample_rate: int) -> str:
+    labels = {44100: "44.1kHz", 48000: "48kHz", 88200: "88.2kHz",
+              96000: "96kHz", 176400: "176.4kHz", 192000: "192kHz"}
+    if sample_rate not in labels:
+        raise ValueError(f"Unsupported FCPXML audio sample rate: {sample_rate}")
+    return labels[sample_rate]
+
+
+def audio_layout(channels: int) -> str:
+    if channels == 1:
+        return "mono"
+    if channels == 2:
+        return "stereo"
+    if channels > 2:
+        return "surround"
+    raise ValueError("Audio channel count must be positive.")
+
+
 def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
@@ -152,7 +170,7 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     if media.get("has_audio"):
         asset_attrs["audioSources"] = "1"
         asset_attrs["audioChannels"] = str(media.get("audio_channels", 2))
-        asset_attrs["audioRate"] = f"{int(media.get('audio_rate', 48000)) // 1000}kHz"
+        asset_attrs["audioRate"] = audio_rate_label(int(media.get("audio_rate", 48000)))
     ET.SubElement(resources, "asset", asset_attrs)
 
     library = ET.SubElement(root, "library")
@@ -161,8 +179,8 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     sequence = ET.SubElement(project, "sequence", {
         "format": "r1", "duration": frame_time(expected_frames, rate),
         "tcStart": "0s", "tcFormat": "NDF",
-        "audioLayout": "stereo" if media.get("has_audio") else "silent",
-        "audioRate": f"{int(media.get('audio_rate', 48000)) // 1000}kHz",
+        "audioLayout": audio_layout(int(media.get("audio_channels", 2))) if media.get("has_audio") else "stereo",
+        "audioRate": audio_rate_label(int(media.get("audio_rate", 48000))),
     })
     sequence.append(ET.Element("spine", spine.attrib))
     sequence[-1].extend(list(spine))
