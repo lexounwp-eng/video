@@ -41,6 +41,17 @@ class SceneKeyframeTests(unittest.TestCase):
                 "scenes": [{"start": 1, "end": 6}],
             })
 
+    def test_rejects_boolean_and_oversized_integer_timing(self):
+        invalid_reports = [
+            {"duration_seconds": True, "scenes": [{"start": 0, "end": 1}]},
+            {"duration_seconds": 5, "scenes": [{"start": False, "end": 1}]},
+            {"duration_seconds": 5, "scenes": [{"start": 0, "end": 10 ** 10000}]},
+            {"duration_seconds": 10 ** 10000, "scenes": [{"start": 0, "end": 1}]},
+        ]
+        for report in invalid_reports:
+            with self.subTest(report_keys=list(report)), self.assertRaises(ValueError):
+                scene_midpoints(report)
+
     def test_rejects_non_finite_duration_and_scene_times(self):
         for duration in (float("nan"), float("inf")):
             with self.subTest(duration=duration), self.assertRaises(ValueError):

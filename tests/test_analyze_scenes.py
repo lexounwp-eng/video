@@ -40,6 +40,20 @@ class SceneAnalysisTests(unittest.TestCase):
             with self.subTest(boundary=boundary), self.assertRaises(ValueError):
                 build_scenes(5, [boundary])
 
+    def test_rejects_boolean_and_oversized_integer_timing(self):
+        for duration in (True, 10 ** 10000):
+            with self.subTest(duration_type=type(duration).__name__), self.assertRaises(ValueError):
+                parse_scene_timestamps("", duration)
+        for gap in (False, 10 ** 10000):
+            with self.subTest(gap_type=type(gap).__name__), self.assertRaises(ValueError):
+                parse_scene_timestamps("", 5, gap)
+        for duration in (True, 10 ** 10000):
+            with self.subTest(duration_type=type(duration).__name__), self.assertRaises(ValueError):
+                build_scenes(duration, [])
+        for boundary in (True, 10 ** 10000):
+            with self.subTest(boundary_type=type(boundary).__name__), self.assertRaises(ValueError):
+                build_scenes(5, [boundary])
+
     def test_rejects_non_finite_scene_duration(self):
         for duration in (float("nan"), float("inf")):
             with self.subTest(duration=duration), self.assertRaises(ValueError):

@@ -16,6 +16,16 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".m
 PTS_PATTERN = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
 
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def find_source(folder: Path) -> Path:
     files = sorted(
         p for p in folder.iterdir()
@@ -27,9 +37,11 @@ def find_source(folder: Path) -> Path:
 
 
 def parse_scene_timestamps(log: str, duration: float, min_gap: float = 0.8) -> list[float]:
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(duration)
+    min_gap = _finite_number(min_gap)
+    if duration is None or duration <= 0:
         raise ValueError("Media duration must be finite and positive.")
-    if not math.isfinite(min_gap) or min_gap < 0:
+    if min_gap is None or min_gap < 0:
         raise ValueError("Minimum boundary gap must be finite and non-negative.")
     candidates = sorted({
         float(match.group(1))
@@ -44,11 +56,13 @@ def parse_scene_timestamps(log: str, duration: float, min_gap: float = 0.8) -> l
 
 
 def build_scenes(duration: float, boundaries: list[float]) -> list[dict]:
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(duration)
+    if duration is None or duration <= 0:
         raise ValueError("Media duration must be finite and positive.")
-    if any(not math.isfinite(value) or value <= 0 or value >= duration for value in boundaries):
+    normalized = [_finite_number(value) for value in boundaries]
+    if any(value is None or value <= 0 or value >= duration for value in normalized):
         raise ValueError("Scene boundaries must be finite and strictly inside the media duration.")
-    points = [0.0, *sorted(set(boundaries)), duration]
+    points = [0.0, *sorted(set(normalized)), duration]
     return [
         {
             "scene": index,

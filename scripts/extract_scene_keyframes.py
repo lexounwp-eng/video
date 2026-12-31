@@ -12,24 +12,28 @@ import sys
 from pathlib import Path
 
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def scene_midpoints(report: dict) -> list[dict]:
     scenes = report.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("Scene report contains no scenes.")
-    try:
-        duration = float(report.get("duration_seconds", 0))
-    except (TypeError, ValueError) as exc:
-        raise ValueError("Scene report duration must be finite and positive.") from exc
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(report.get("duration_seconds"))
+    if duration is None or duration <= 0:
         raise ValueError("Scene report duration must be finite and positive.")
     samples = []
     for index, scene in enumerate(scenes, start=1):
-        try:
-            start = float(scene["start"])
-            end = float(scene["end"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Scene {index} has invalid timing.") from exc
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
+        start = _finite_number(scene.get("start"))
+        end = _finite_number(scene.get("end"))
+        if start is None or end is None or start < 0 or end <= start or end > duration + 0.05:
             raise ValueError(f"Scene {index} has invalid finite timing.")
         samples.append({
             "scene": index,
