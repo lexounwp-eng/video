@@ -30,7 +30,7 @@
         }
         var xmlText = fcpxmlFile.read();
         fcpxmlFile.close();
-        if (!/<xmeml\\b[^>]*\\bversion\\s*=\\s*["']5["'][^>]*>/i.test(xmlText)) {
+        if (!/<xmeml\b[^>]*\bversion\s*=\s*["']5["'][^>]*>/i.test(xmlText)) {
             fail("The selected file is not a valid Final Cut Pro 7 XML (XMEML version 5) timeline. Modern FCPXML and unrelated XML files are not accepted.");
             return;
         }
