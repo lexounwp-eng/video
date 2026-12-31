@@ -15,8 +15,14 @@ def _pct(value: Any) -> str:
     return "نامشخص"
 
 
-def build_reference_brief(report_dir: Path) -> dict[str, Any]:
+def build_reference_brief(report_dir: Path, reference_folder: Path | None = None) -> dict[str, Any]:
     reports = sorted(report_dir.glob("*_motion_analysis.json"))
+    if reference_folder is not None:
+        from analyze_reference_motion import VIDEO_EXTENSIONS
+        expected = {path.stem for path in reference_folder.iterdir()
+                    if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS}
+        reports = [path for path in reports
+                   if path.name.removesuffix("_motion_analysis.json") in expected]
     if not reports:
         raise ValueError(f"No reference motion reports found in {report_dir}")
 
@@ -142,11 +148,12 @@ def render_markdown(brief: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report-dir", type=Path, required=True)
+    parser.add_argument("--reference-folder", type=Path)
     parser.add_argument("--json-output", type=Path, required=True)
     parser.add_argument("--markdown-output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        brief = build_reference_brief(args.report_dir.resolve())
+        brief = build_reference_brief(args.report_dir.resolve(), args.reference_folder.resolve() if args.reference_folder else None)
         json_output = args.json_output.resolve()
         markdown_output = args.markdown_output.resolve()
         json_output.parent.mkdir(parents=True, exist_ok=True)
