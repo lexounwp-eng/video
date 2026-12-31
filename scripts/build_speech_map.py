@@ -89,8 +89,8 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
             start, end = float(item["start"]), float(item["end"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Audio silence interval {index} has invalid timing.") from exc
-        if (not math.isfinite(start) or not math.isfinite(end) or start < previous_end - 0.001
-                or end <= start or end > duration + 0.05):
+        if (not math.isfinite(start) or not math.isfinite(end) or start < 0
+                or start < previous_end - 0.001 or end <= start or end > duration + 0.05):
             raise ValueError(f"Audio silence interval {index} has invalid or overlapping timing.")
         normalized_silences.append((start, min(end, duration)))
         previous_end = end
