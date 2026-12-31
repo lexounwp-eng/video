@@ -171,8 +171,8 @@ def main() -> int:
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
     parser.add_argument("--graphics-config", type=Path, help="Optional JSON file defining timed callout graphics")
-    parser.add_argument("--width", type=int, default=1920, help="Draft width in pixels (default: 1920, landscape)")
-    parser.add_argument("--height", type=int, default=1080, help="Draft height in pixels (default: 1080, landscape)")
+    parser.add_argument("--width", type=int, default=1080, help="Draft width in pixels (default: 1080, portrait)")
+    parser.add_argument("--height", type=int, default=1920, help="Draft height in pixels (default: 1920, portrait)")
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
