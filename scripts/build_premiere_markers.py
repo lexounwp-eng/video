@@ -63,6 +63,7 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
             if not isinstance(alternates, list) or any(not isinstance(item, dict) for item in alternates):
                 raise ValueError(f"Reference alternate shots for scene {scene_id} are invalid.")
             normalized_alternates = []
+            seen_alternate_scenes = set()
             for alternate in alternates:
                 alternate_scene = alternate.get("source_scene")
                 risk = alternate.get("continuity_risk")
@@ -76,6 +77,9 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
                         or alternate.get("requires_human_approval") is not True
                         or alternate.get("applied") is not False):
                     raise ValueError(f"Reference alternate shot for scene {scene_id} has invalid review metadata.")
+                if alternate_scene in seen_alternate_scenes:
+                    raise ValueError(f"Reference alternate shots for scene {scene_id} contain duplicate source scenes.")
+                seen_alternate_scenes.add(alternate_scene)
                 normalized_alternates.append({"source_scene": alternate_scene, "continuity_risk": risk,
                                                "review_rank_score": rank, "visual_similarity": similarity})
             normalized_alternates.sort(key=lambda item: (-item["review_rank_score"], -item["visual_similarity"], item["source_scene"]))
