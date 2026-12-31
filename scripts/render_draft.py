@@ -297,7 +297,7 @@ def main() -> int:
     parser.add_argument("--height", type=int, default=1920)
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
-    parser.add_argument("--font", default="Arial")
+    parser.add_argument("--font", default="DanaFaNum Bold")
     parser.add_argument("--font-size", type=int, default=54)
     parser.add_argument("--primary-color", default="&H00FFFFFF")
     parser.add_argument("--outline-color", default="&H00101010")
@@ -389,11 +389,19 @@ def main() -> int:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     subtitle_path = ffmpeg_filter_path(ass_subtitle or subtitle)
-    subtitle_filter = (
-        f"subtitles='{subtitle_path}'" if ass_subtitle
-        else f"subtitles='{subtitle_path}':force_style='{style}'"
+    fonts_dir = workspace / "assets" / "fonts"
+    fonts_option = (
+        f":fontsdir='{ffmpeg_filter_path(fonts_dir)}'"
+        if fonts_dir.is_dir() else ""
     )
-    graphics_filter = f"subtitles='{ffmpeg_filter_path(graphics_ass)}'" if graphics_ass else None
+    subtitle_filter = (
+        f"subtitles='{subtitle_path}'{fonts_option}" if ass_subtitle
+        else f"subtitles='{subtitle_path}'{fonts_option}:force_style='{style}'"
+    )
+    graphics_filter = (
+        f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}"
+        if graphics_ass else None
+    )
     video_filter = build_video_filter(
         args.width, args.height, subtitle_filter, graphics_filter, args.fit_mode
     )
