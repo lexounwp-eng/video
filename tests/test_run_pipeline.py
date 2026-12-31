@@ -208,6 +208,15 @@ class PipelineAudioEnhancementTests(unittest.TestCase):
         self.assertIn('DeepFilterNet3 speech denoising', source)
 
 
+class PipelineEditorialProfileTests(unittest.TestCase):
+    def test_pipeline_exposes_editorial_profile_presets_and_applies_them(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        self.assertIn('choices=("industrial_documentary", "clinic", "advertising")', source)
+        self.assertIn('"industrial_documentary": 52', source)
+        self.assertIn('"clinic": 50', source)
+        self.assertIn('"advertising": 58', source)
+        self.assertIn('"--font-size", str({"industrial_documentary": 58', source)
+
 class PipelinePhraseOverlayTests(unittest.TestCase):
     def test_pipeline_generates_and_prefers_selective_animated_phrase_overlays(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
