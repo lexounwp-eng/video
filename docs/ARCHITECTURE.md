@@ -16,8 +16,8 @@
 | FFmpeg / ffprobe | Media inspection, frame sampling, audio/video processing |
 | Whisper | Local speech-to-text, timestamped segments, and word-level timings |
 | OpenTimelineIO interchange | Portable review timeline JSON with rational frame rates |
-| FCPXML export | Premiere-importable editable review sequence with linked local media |
-| Premiere Pro / After Effects | Final editorial refinement; project automation is not implemented |
+| FCPXML export + Premiere JSX helper | Premiere-importable review sequence and Premiere-native PRPROJ creation through Premiere's own API |
+| Premiere Pro | Final editorial refinement; a JSX helper asks the running application to convert FCPXML into a native PRPROJ |\n| After Effects | Final motion-graphics work; native project automation is not implemented |
 | GitHub | Version control for scripts, documentation, and selected analysis images |
 
 ## Data flow
@@ -50,7 +50,7 @@ Local Whisper transcript ─────────────────> Re
 - Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented; longer detected silences outside transcript timing and transcript-aligned pauses with sufficient FFmpeg silence overlap receive `REVIEW_POSSIBLE_TRIM` suggestions. Configurable duration/overlap thresholds prevent weak candidates from being promoted. Suggestions remain annotations only: the full source timeline is preserved and no automatic cuts are applied.
 - CMX 3600 review EDL export with full-timeline and review-flag validation: implemented; supports integer rates, 23.976 non-drop, and 29.97/59.94 drop-frame timecode.
 - OpenTimelineIO JSON review timeline export: implemented; stores rational frame-rate numerator/denominator, source media URI, clip source ranges, transcript text, and mandatory human-review metadata. A separate pause-trim proposal OTIO export uses only explicitly flagged silence-backed candidates, preserves the original media, records proposed removed ranges, and requires approval; it never changes the original edit plan or applies cuts to source files.
-- Premiere-compatible FCPXML review sequence: implemented; exports frame-accurate clips, sequence dimensions/rate, and linked local media URI with full-source and mandatory-review validation.
+- Premiere-compatible FCPXML review sequence: implemented; exports frame-accurate clips, sequence dimensions/rate, and linked local media URI with full-source and mandatory-review validation.\n- Premiere-native PRPROJ creation helper: implemented as a Premiere-side JSX script using `app.openFCPXML(path, projPath)`. It refuses to overwrite an existing destination and verifies the resulting file; Premiere must be running and the first import must be visually reviewed on the target installation.
 - Local Whisper transcription to JSON, SRT, and TXT with word-level timestamps enabled by default: implemented.
 - Word-highlight ASS subtitle generation and draft rendering: implemented; active word is highlighted separately while the phrase remains visible.
 - One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCPXML export, and draft rendering: implemented.
