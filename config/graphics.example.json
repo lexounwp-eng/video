@@ -14,7 +14,11 @@
       "animation_duration_ms": 350,
       "exit_animation": "slide_down",
       "exit_animation_distance": 60,
-      "exit_animation_duration_ms": 350
+      "exit_animation_duration_ms": 350,
+      "entry_scale_percent": 85,
+      "entry_scale_duration_ms": 350,
+      "exit_scale_percent": 90,
+      "exit_scale_duration_ms": 350
     }
   ]
 }

@@ -112,6 +112,29 @@ def _exit_animation_tag(item: dict, index: int, x: int, y: int) -> str:
     return rf"\move({x},{y},{x + dx},{y + dy},0,{duration})"
 
 
+def _scale_settings(item: dict, field: str, duration_field: str, index: int) -> tuple[int, int]:
+    scale = item.get(field, 100)
+    if isinstance(scale, bool) or not isinstance(scale, int) or not 50 <= scale <= 150:
+        raise ValueError(f"Callout {index} {field} must be an integer from 50 to 150.")
+    duration = item.get(duration_field, 350)
+    if (isinstance(duration, bool) or not isinstance(duration, int)
+            or not 100 <= duration <= 1500):
+        raise ValueError(
+            f"Callout {index} {duration_field} must be an integer from 100 to 1500."
+        )
+    return scale, duration
+
+
+def _scale_animation_tag(scale: int, duration: int, phase: str) -> str:
+    if scale == 100:
+        return ""
+    if phase == "entry":
+        return rf"\fscx{scale}\fscy{scale}\t(0,{duration},\fscx100\fscy100)"
+    if phase == "exit":
+        return rf"\fscx100\fscy100\t(0,{duration},\fscx{scale}\fscy{scale})"
+    return ""
+
+
 def build_graphics_ass(data: dict, duration: float) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("callouts"), list):
         raise ValueError("Graphics config must be an object containing a callouts list.")
@@ -165,8 +188,18 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 raise ValueError(f"Callout {index} overlaps another callout at the same position.")
         occupied_positions.append((position, start, end))
         x, y = POSITIONS[position]
-        entry_ms = item.get("animation_duration_ms", 350) if item.get("entry_animation", "none") != "none" else 0
-        exit_ms = item.get("exit_animation_duration_ms", 350) if item.get("exit_animation", "none") != "none" else 0
+        entry_animation = item.get("entry_animation", "none")
+        exit_animation = item.get("exit_animation", "none")
+        entry_slide_ms = item.get("animation_duration_ms", 350) if entry_animation != "none" else 0
+        exit_slide_ms = item.get("exit_animation_duration_ms", 350) if exit_animation != "none" else 0
+        entry_scale, entry_scale_ms = _scale_settings(
+            item, "entry_scale_percent", "entry_scale_duration_ms", index
+        )
+        exit_scale, exit_scale_ms = _scale_settings(
+            item, "exit_scale_percent", "exit_scale_duration_ms", index
+        )
+        entry_ms = max(entry_slide_ms, entry_scale_ms if entry_scale != 100 else 0)
+        exit_ms = max(exit_slide_ms, exit_scale_ms if exit_scale != 100 else 0)
         if entry_ms + exit_ms > (end - start) * 1000:
             raise ValueError(f"Callout {index} entry and exit animations exceed its display duration.")
         panel_static = rf"\pos({x},{y})"
@@ -205,10 +238,13 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             )
             if phase == "entry":
                 positions = (panel_entry, title_entry, body_entry)
+                scale_tag = _scale_animation_tag(entry_scale, entry_scale_ms, "entry")
             elif phase == "exit":
                 positions = (panel_exit, title_exit, body_exit)
+                scale_tag = _scale_animation_tag(exit_scale, exit_scale_ms, "exit")
             else:
                 positions = (panel_static, title_static, body_static)
+                scale_tag = ""
             panel_pos, title_pos, body_pos = positions
             layer_templates = (
                 (0, panel, panel_static, panel_pos),
@@ -217,7 +253,7 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 (2, body_text, body_static, body_pos),
             )
             for layer, template, static_pos, position_tag in layer_templates:
-                event_text = template.replace(r"{\an7", r"{\an7" + segment_fade, 1)
+                event_text = template.replace(r"{\an7", r"{\an7" + segment_fade + scale_tag, 1)
                 event_text = event_text.replace(static_pos, position_tag, 1)
                 events.append(
                     f"Dialogue: {layer},{ass_time(segment_start)},{ass_time(segment_end)},Default,,0,0,0,,{event_text}"

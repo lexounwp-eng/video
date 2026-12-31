@@ -140,6 +140,27 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         if graphics_exit_hash == graphics_hash:
             raise RuntimeError("Exit animation did not change the rendered graphics frame.")
 
+        scale_path = folder / "graphics_scale_test.ass"
+        scale_path.write_text(
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 1, "title": "Scale test",
+                "body": "Independent scale animation",
+                "entry_scale_percent": 70, "entry_scale_duration_ms": 400,
+                "exit_scale_percent": 85, "exit_scale_duration_ms": 300,
+            }]}, 1),
+            encoding="utf-8",
+        )
+        scale_filter = f"subtitles='{filter_path(scale_path)}'"
+        scale_frames = []
+        for timestamp in ("0.2", "0.55", "0.9"):
+            frame_hash = raw_frame_md5(ffmpeg, [
+                "-f", "lavfi", "-i", "color=c=black:s=640x360:d=1:r=10",
+                "-ss", timestamp, "-vf", scale_filter,
+            ])
+            scale_frames.append(frame_hash)
+        if len(set(scale_frames)) != 3:
+            raise RuntimeError("Independent entry/exit scale animation did not change all rendered phases.")
+
     return {
         "status": "passed",
         "filter": "subtitles/libass",
@@ -148,7 +169,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         "graphics_fade_rendered": True,
         "graphics_animation_rendered": True,
         "graphics_exit_animation_rendered": True,
-        "graphics_exit_animation_rendered": True,
+        "graphics_scale_animation_rendered": True,
         "bidi_and_shaping_visually_verified": False,
         "note": "Inspect the normal draft render to confirm Persian word order, glyph shaping, and graphics appearance.",
     }

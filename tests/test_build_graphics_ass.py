@@ -83,6 +83,56 @@ class GraphicsAssTests(unittest.TestCase):
                 "exit_animation": "slide_right", "exit_animation_duration_ms": 350,
             }]}, 1)
 
+    def test_applies_independent_entry_and_exit_scale_to_all_layers(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 1, "end": 4, "title": "Title", "body": "Body",
+            "entry_scale_percent": 75, "entry_scale_duration_ms": 400,
+            "exit_scale_percent": 85, "exit_scale_duration_ms": 600,
+        }]}, 5)
+        self.assertEqual(result.count(r"\fscx75\fscy75\t(0,400,\fscx100\fscy100)"), 4)
+        self.assertEqual(result.count(r"\fscx100\fscy100\t(0,600,\fscx85\fscy85)"), 4)
+        self.assertIn("Dialogue: 0,0:00:01.40,0:00:03.40", result)
+
+    def test_combines_scale_and_slide_using_longer_phase_duration(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 0, "end": 2, "title": "Title", "body": "Body",
+            "entry_animation": "slide_left", "animation_duration_ms": 250,
+            "entry_scale_percent": 80, "entry_scale_duration_ms": 500,
+            "exit_animation": "slide_right", "exit_animation_duration_ms": 600,
+            "exit_scale_percent": 90, "exit_scale_duration_ms": 300,
+        }]}, 3)
+        self.assertIn("Dialogue: 0,0:00:00.50,0:00:01.40", result)
+        self.assertEqual(result.count(r"\move("), 4)
+        self.assertEqual(result.count(r"\fscx80\fscy80\t(0,500,\fscx100\fscy100)"), 4)
+        self.assertEqual(result.count(r"\fscx100\fscy100\t(0,300,\fscx90\fscy90)"), 4)
+
+    def test_rejects_invalid_scale_percentages_and_durations(self):
+        base = {"start": 0, "end": 2, "title": "Title", "body": "Body"}
+        invalid = (
+            {"entry_scale_percent": True},
+            {"entry_scale_percent": 49},
+            {"entry_scale_percent": 151},
+            {"exit_scale_percent": False},
+            {"exit_scale_percent": 0},
+            {"entry_scale_duration_ms": True},
+            {"entry_scale_duration_ms": 99},
+            {"entry_scale_duration_ms": 1501},
+            {"exit_scale_duration_ms": False},
+            {"exit_scale_duration_ms": 99},
+            {"exit_scale_duration_ms": 1501},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "scale"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
+    def test_rejects_scale_phases_longer_than_callout(self):
+        with self.assertRaisesRegex(ValueError, "exceed its display duration"):
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 0.5, "title": "Title", "body": "Body",
+                "entry_scale_percent": 70, "entry_scale_duration_ms": 300,
+                "exit_scale_percent": 85, "exit_scale_duration_ms": 300,
+            }]}, 1)
+
     def test_default_callout_has_no_motion_tag(self):
         result = build_graphics_ass({"callouts": [{
             "start": 0, "end": 2, "title": "Title", "body": "Body"
