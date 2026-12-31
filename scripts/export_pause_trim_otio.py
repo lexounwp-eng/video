@@ -12,7 +12,7 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-from export_review_otio import parse_rate, probe_frame_rate, rational_time, seconds_to_frames
+from export_review_otio import probe_frame_rate, rational_time, seconds_to_frames
 
 
 def collect_trim_ranges(plan: dict) -> list[dict]:
@@ -170,7 +170,7 @@ def main() -> int:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
         timeline = build_proposal_timeline(plan, probe_frame_rate(args.input), args.input)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(timeline, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        args.output.write_text(json.dumps(timeline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
