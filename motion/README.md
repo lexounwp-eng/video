@@ -5,7 +5,7 @@ The two motion engines are isolated so their JavaScript dependencies cannot conf
 - `remotion/`: React-based programmatic video and motion graphics.
 - `hyperframes/`: HTML/CSS/GSAP compositions rendered to video.
 
-The setup script installs project-local Node.js LTS (>=22.19), yt-dlp's official Windows standalone executable, and each engine's own npm dependencies. Node, npm cache, and dependencies stay inside this repository; system Python and system Node are not modified.
+The setup script installs project-local Node.js LTS (>=22.20), yt-dlp's official Windows standalone executable, and each engine's own npm dependencies. Node, npm cache, and dependencies stay inside this repository; system Python and system Node are not modified.
 
 ## Install
 
