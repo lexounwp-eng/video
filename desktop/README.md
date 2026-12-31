@@ -67,3 +67,7 @@ After approving or rejecting timeline items in the desktop review tab, use **Ø®Ø
 
 ### Frame-accurate cut adjustment
 The timeline editor can adjust the start or end cut of a selected video scene by a signed whole-frame amount. This is a ripple adjustment shared with the immediately adjacent scene in original source order, so the complete source frame coverage and overall sequence duration are preserved. Original audio remains linked and synchronized. Subtitle cues and review markers are remapped by their source-frame positions; an adjustment is rejected atomically if it would trim through one of those items or if the adjacent scenes are no longer source-contiguous (for example, after a reorder). Review decisions remain separate in the sidecar.
+
+
+### Frame preview in the internal timeline
+Selecting a V1 video clip now extracts and displays an actual source frame through the workspace FFmpeg binary. The frame slider navigates within that clip at the project's rational frame rate; preview images are cached under `Out/PreviewCache/` and excluded from Git. This is a still-frame review surface, not real-time playback or a full drag-and-drop NLE.
