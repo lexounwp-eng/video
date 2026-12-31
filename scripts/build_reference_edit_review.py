@@ -347,18 +347,32 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             for candidate in candidates_by_reference.get(best["reference_scene"], []):
                 if (candidate["source_scene"] != source_row["source_scene"]
                         and candidate["visual_similarity"] > best["visual_similarity"]):
+                    scene_distance = abs(candidate["source_scene"] - source_row["source_scene"])
+                    continuity_risk = "low" if scene_distance == 1 else "medium" if scene_distance <= 3 else "high"
+                    continuity_penalty = {"low": 0.0, "medium": 10.0, "high": 20.0}[continuity_risk]
+                    candidate_row = rows[candidate["source_scene"] - 1]
                     alternatives.append({
                         **candidate,
                         "proposal_type": "alternate_source_shot_review",
                         "reference_scene": best["reference_scene"],
                         "confidence": round(min(0.99, candidate["visual_similarity"]), 2),
-                        "reason": "Another source scene has a stronger visual match to the same reference scene; verify narrative and continuity before substitution.",
+                        "review_rank_score": round(max(0.0, candidate["visual_similarity"] * 100 - continuity_penalty), 2),
+                        "source_scene_distance": scene_distance,
+                        "continuity_risk": continuity_risk,
+                        "continuity_note": (
+                            "Adjacent source scene; continuity is easier to verify."
+                            if continuity_risk == "low" else
+                            "Non-adjacent source scene; check motion, lighting, camera angle, and narrative before substitution."
+                        ),
+                        "target_transcript_excerpt": source_row["transcript_text"][:180],
+                        "candidate_transcript_excerpt": candidate_row["transcript_text"][:180],
+                        "reason": "Stronger visual match to the same reference scene. Visual similarity alone does not establish narrative equivalence.",
                         "requires_human_approval": True,
                         "applied": False,
                         "preserves_source_order": True,
                     })
         source_row["alternate_shot_proposals"] = sorted(
-            alternatives, key=lambda item: (-item["visual_similarity"], item["source_scene"])
+            alternatives, key=lambda item: (-item["review_rank_score"], -item["visual_similarity"], item["source_scene"])
         )
 
     expected = set(range(1, len(segments) + 1))
@@ -476,7 +490,11 @@ def build_html(report: dict, output_path: Path) -> str:
             f'<li>Source scene {item["source_scene"]} · {item["source_in"]:.2f}–{item["source_out"]:.2f}s'
             f' · reference scene {item["reference_scene"]}'
             f' · similarity {item["visual_similarity"]:.1%}'
-            f' · confidence {item["confidence"]:.0%}'
+            f' · confidence {item["confidence"]:.0%} · continuity {html.escape(item["continuity_risk"])}'
+            f' · review rank {item["review_rank_score"]:.1f}'
+            f' · {html.escape(item["continuity_note"])}'
+            f' · target speech: {html.escape(item["target_transcript_excerpt"])}'
+            f' · alternative speech: {html.escape(item["candidate_transcript_excerpt"])}'
             f' · {html.escape(item["reason"])}</li>'
             for item in scene.get("alternate_shot_proposals", [])
         ) or "<li>No stronger same-reference alternative found.</li>"

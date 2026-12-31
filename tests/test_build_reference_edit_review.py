@@ -100,6 +100,29 @@ class ReferenceEditReviewTests(unittest.TestCase):
         report = build_review(self.plan, self.rhythm, self.visual)
         self.assertEqual(report["scenes"][0]["edit_proposals"], [])
 
+    def test_alternate_shot_ranking_accounts_for_source_continuity_and_speech(self):
+        visual = {**self.visual, "matches": [
+            {**self.visual["matches"][0], "closest_reference_scenes": [
+                {**self.visual["matches"][0]["closest_reference_scenes"][0], "visual_similarity": 0.5}
+            ]},
+            {"source_scene": 2, "closest_reference_scenes": [
+                {"reference_scene": 3, "reference_timestamp": 1.2, "distance": 0.02,
+                 "visual_similarity": 0.98, "distance_breakdown": None, "reference_file": "ref.jpg"}
+            ]},
+        ]}
+        report = build_review(self.plan, self.rhythm, visual)
+        proposal = report["scenes"][0]["alternate_shot_proposals"][0]
+        self.assertEqual(proposal["source_scene_distance"], 1)
+        self.assertEqual(proposal["continuity_risk"], "low")
+        self.assertEqual(proposal["review_rank_score"], 98.0)
+        self.assertEqual(proposal["target_transcript_excerpt"], "متن فارسی <script>")
+        self.assertEqual(proposal["candidate_transcript_excerpt"], "ادامه متن")
+        self.assertIn("Visual similarity alone", proposal["reason"])
+        page = build_html(report, Path("review.html"))
+        self.assertIn("continuity low", page)
+        self.assertIn("target speech:", page)
+        self.assertIn("&lt;script&gt;", page)
+
     def test_suggests_stronger_alternate_source_shot_without_reordering(self):
         visual = {**self.visual, "matches": [
             self.visual["matches"][0],
