@@ -56,7 +56,8 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
             raise ValueError(f"Marker {index} has invalid timing or exceeds source duration.")
         kind = marker.get("kind")
         name, comments = marker.get("name"), marker.get("comments")
-        if (kind not in ALLOWED_KINDS or not isinstance(name, str) or not name.strip()
+        if (not isinstance(kind, str) or kind not in ALLOWED_KINDS
+                or not isinstance(name, str) or not name.strip()
                 or not isinstance(comments, str) or not comments.strip()):
             raise ValueError(f"Marker {index} has invalid kind, name, or comments.")
         if any(ord(char) < 32 for char in name + comments):
