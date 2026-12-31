@@ -120,7 +120,9 @@ def _stage_index_for_label(label: str) -> int:
         return 2
     if "visual" in text:
         return 3
-    if "phrase overlays" in text or "graphics" in text or "remotion" in text or "motion" in text or "denois" in text:
+    if "phrase overlays" in text:
+        return 5
+    if "graphics" in text or "remotion" in text or "motion" in text or "denois" in text:
         return 7
     if "speech" in text or "transcrib" in text or "whisper" in text or "audio level" in text:
         return 4
