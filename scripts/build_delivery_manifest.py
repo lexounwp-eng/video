@@ -64,6 +64,8 @@ def build_manifest(
         "analysis", requested=not skip_scenes)
     add("Source keyframe manifest", analysis / "keyframes" / stem / "keyframes.json",
         "analysis", requested=not skip_scenes)
+    add("Source contact sheet", analysis / "keyframes" / stem / "contact_sheet.html",
+        "analysis", requested=not skip_scenes)
     add("Audio analysis", audio / f"{stem}_audio.json", "audio",
         requested=not skip_scenes)
     add("Speech and pause map", audio / f"{stem}_speech_map.json", "audio",
