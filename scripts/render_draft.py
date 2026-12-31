@@ -192,10 +192,13 @@ def build_subtitle_style(font="Arial", font_size=54, primary_color="&H00FFFFFF",
             f"Bold={1 if bold else 0},WrapStyle=2")
 
 
+LOUDNORM_MEASUREMENTS = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+
+
 def build_audio_filter(mode: str = "loudnorm", target_lufs: float = -16.0,
                       true_peak: float = -1.5) -> str | None:
-    if mode not in {"off", "loudnorm"}:
-        raise ValueError("Audio normalization must be 'off' or 'loudnorm'.")
+    if mode not in {"off", "loudnorm", "loudnorm-two-pass"}:
+        raise ValueError("Audio normalization must be 'off', 'loudnorm', or 'loudnorm-two-pass'.")
     if not math.isfinite(target_lufs) or not -30 <= target_lufs <= -5:
         raise ValueError("Target loudness must be between -30 and -5 LUFS.")
     if not math.isfinite(true_peak) or not -9 <= true_peak <= 0:
@@ -203,6 +206,64 @@ def build_audio_filter(mode: str = "loudnorm", target_lufs: float = -16.0,
     if mode == "off":
         return None
     return f"loudnorm=I={target_lufs:g}:TP={true_peak:g}:LRA=11"
+
+
+def parse_loudnorm_measurements(log: str) -> dict[str, float]:
+    decoder = json.JSONDecoder()
+    measurements = None
+    for index, character in enumerate(log):
+        if character != "{":
+            continue
+        try:
+            candidate, _ = decoder.raw_decode(log[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(candidate, dict) and all(key in candidate for key in LOUDNORM_MEASUREMENTS):
+            measurements = candidate
+    if measurements is None:
+        raise ValueError("FFmpeg loudnorm analysis did not return all required measurements.")
+    parsed = {}
+    for key in LOUDNORM_MEASUREMENTS:
+        try:
+            value = float(measurements[key])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid loudnorm measurement: {key}.") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"Non-finite loudnorm measurement: {key}.")
+        parsed[key] = value
+    return parsed
+
+
+def build_two_pass_audio_filter(target_lufs: float, true_peak: float,
+                                measurements: dict[str, float]) -> str:
+    base = build_audio_filter("loudnorm-two-pass", target_lufs, true_peak)
+    required = set(LOUDNORM_MEASUREMENTS)
+    if not isinstance(measurements, dict) or not required.issubset(measurements):
+        raise ValueError("Incomplete loudnorm measurements for second pass.")
+    values = {}
+    for key in LOUDNORM_MEASUREMENTS:
+        try:
+            value = float(measurements[key])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid loudnorm measurement: {key}.") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"Non-finite loudnorm measurement: {key}.")
+        values[key] = value
+    return (f"{base}:measured_I={values['input_i']:g}:measured_TP={values['input_tp']:g}:"
+            f"measured_LRA={values['input_lra']:g}:measured_thresh={values['input_thresh']:g}:"
+            f"offset={values['target_offset']:g}:linear=true:print_format=summary")
+
+
+def measure_loudnorm(source: Path, target_lufs: float, true_peak: float) -> dict[str, float]:
+    analysis_filter = f"{build_audio_filter('loudnorm', target_lufs, true_peak)}:print_format=json"
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(source), "-vn",
+         "-af", analysis_filter, "-f", "null", "-"],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip()[-2000:] or "FFmpeg loudnorm analysis failed.")
+    return parse_loudnorm_measurements(result.stderr)
 
 
 def main() -> int:
@@ -223,7 +284,7 @@ def main() -> int:
     parser.add_argument("--alignment", type=int, choices=range(1, 10), default=2)
     parser.add_argument("--margin-v", type=int, default=115)
     parser.add_argument("--no-bold", action="store_true")
-    parser.add_argument("--audio-normalization", choices=("off", "loudnorm"), default="loudnorm")
+    parser.add_argument("--audio-normalization", choices=("off", "loudnorm", "loudnorm-two-pass"), default="loudnorm")
     parser.add_argument("--target-lufs", type=float, default=-16.0)
     parser.add_argument("--true-peak", type=float, default=-1.5)
     args = parser.parse_args()
@@ -276,6 +337,20 @@ def main() -> int:
     except (RuntimeError, json.JSONDecodeError) as error:
         print(f"Could not inspect source media: {error}", file=sys.stderr)
         return 2
+
+    audio_measurements = None
+    audio_mode_used = args.audio_normalization
+    has_source_audio = any(stream.get("codec_type") == "audio"
+                           for stream in source_metadata.get("streams", []))
+    if args.audio_normalization == "loudnorm-two-pass" and has_source_audio:
+        try:
+            audio_measurements = measure_loudnorm(source, args.target_lufs, args.true_peak)
+            audio_filter = build_two_pass_audio_filter(args.target_lufs, args.true_peak, audio_measurements)
+        except (RuntimeError, ValueError) as error:
+            audio_mode_used = "loudnorm"
+            audio_filter = build_audio_filter("loudnorm", args.target_lufs, args.true_peak)
+            print(f"Two-pass loudness analysis unavailable; falling back to single-pass: {error}",
+                  file=sys.stderr)
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
     subtitle_errors = validate_ass_file(ass_subtitle, source_duration) if ass_subtitle else validate_srt_file(subtitle, source_duration)
@@ -334,7 +409,7 @@ def main() -> int:
         "subtitle": str(ass_subtitle or subtitle),
         "subtitle_format": "ass" if ass_subtitle else "srt",
         "graphics_ass": str(graphics_ass) if graphics_ass else None,
-        "audio_processing": {"mode": args.audio_normalization, "filter": audio_filter,
+        "audio_processing": {"mode": audio_mode_used, "requested_mode": args.audio_normalization, "filter": audio_filter, "measurements": audio_measurements,
                              "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
         "source_probe": source_metadata,
