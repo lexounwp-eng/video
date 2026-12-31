@@ -61,6 +61,21 @@ silence_start: 4.0
         with self.assertRaises(ValueError):
             parse_audio_log("", float("nan"))
 
+    def test_rejects_non_finite_analysis_thresholds(self):
+        for noise_db, min_silence in (
+            (float("nan"), 0.35), (float("inf"), 0.35),
+            (-35.0, float("nan")), (-35.0, float("inf")),
+        ):
+            with self.subTest(noise_db=noise_db, min_silence=min_silence):
+                with self.assertRaises(ValueError):
+                    analyze_audio(Path("source.mp4"), 4.0, noise_db, min_silence)
+
+    def test_rejects_out_of_range_analysis_thresholds(self):
+        for noise_db, min_silence in ((1.0, 0.35), (-35.0, 0.0), (-35.0, -1.0)):
+            with self.subTest(noise_db=noise_db, min_silence=min_silence):
+                with self.assertRaises(ValueError):
+                    analyze_audio(Path("source.mp4"), 4.0, noise_db, min_silence)
+
     @patch("analyze_audio.subprocess.run")
     def test_returns_clean_no_audio_report_when_ffprobe_finds_no_audio_stream(self, run):
         run.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
