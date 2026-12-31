@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -259,6 +260,46 @@ def probe_source_has_audio(source: Path) -> bool:
     return probe_source_audio_info(source) is not None
 
 
+def probe_source_rotation(source: Path) -> int:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=tags:stream_side_data=rotation",
+         "-of", "json", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "Could not inspect source video rotation.")
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams")
+        if not isinstance(streams, list) or not streams or not isinstance(streams[0], dict):
+            raise ValueError("ffprobe returned no usable video stream for rotation inspection.")
+        stream = streams[0]
+        candidates = []
+        side_data = stream.get("side_data_list", [])
+        if isinstance(side_data, list):
+            for item in side_data:
+                if isinstance(item, dict) and "rotation" in item:
+                    candidates.append(item["rotation"])
+        tags = stream.get("tags", {})
+        if isinstance(tags, dict) and "rotate" in tags:
+            candidates.append(tags["rotate"])
+        if not candidates:
+            return 0
+        try:
+            rotation = float(candidates[0])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Source video rotation metadata is invalid.") from exc
+        if not math.isfinite(rotation):
+            raise ValueError("Source video rotation metadata is not finite.")
+        normalized = int(round(rotation / 90.0) * 90) % 360
+        if abs(((rotation - normalized + 180) % 360) - 180) > 1.0:
+            raise ValueError(f"Unsupported non-right-angle source rotation: {rotation}")
+        return normalized
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise ValueError(f"Could not read source video rotation metadata: {exc}") from exc
+
+
 def validate_audio_presence(report: dict, source_has_audio: bool) -> None:
     if report.get("has_audio_track") is not source_has_audio:
         if source_has_audio:
@@ -286,11 +327,19 @@ def main() -> int:
             source_audio = probe_source_audio_info(args.input)
             validate_audio_presence(report, source_audio is not None)
             validate_audio_format(report, source_audio)
+            report["source_rotation_degrees"] = probe_source_rotation(args.input)
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     print(f"Premiere XMEML validation passed: {report['clip_count']} clips, "
           f"{report['sequence_duration_seconds']:.3f}s at {report['frame_rate']} fps")
+    if report.get("source_rotation_degrees", 0):
+        print(
+            "WARNING: Source rotation metadata is "
+            f"{report['source_rotation_degrees']} degrees. XMEML does not encode "
+            "an explicit rotation transform; verify orientation in Premiere.",
+            file=sys.stderr,
+        )
     return 0
 
 
