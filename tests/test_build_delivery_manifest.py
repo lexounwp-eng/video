@@ -91,6 +91,20 @@ class DeliveryManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Reference media does not exist"):
             build_manifest(self.workspace, self.source, reference=self.root / "missing.mov")
 
+    def test_stale_required_artifact_does_not_make_delivery_ready(self):
+        self.touch("Out/Analysis/transcript/source.json")
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+            run_started_at=self.source.stat().st_mtime + 10,
+        )
+        artifact = next(item for item in manifest["artifacts"]
+                        if item["name"] == "Whisper transcript (JSON)")
+        self.assertEqual(artifact["status"], "stale")
+        self.assertIn("Whisper transcript (JSON)", manifest["required_missing"])
+        self.assertEqual(manifest["summary"]["stale"], 1)
+        self.assertFalse(manifest["ready"])
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
