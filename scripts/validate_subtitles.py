@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from pathlib import Path
 
 TIMESTAMP = re.compile(
-    r"^(\d{2,}):(\d{2}):(\d{2}),(\d{3})$"
+    r"^([0-9]{2,}):([0-9]{2}):([0-9]{2}),([0-9]{3})$"
 )
 
 
@@ -35,8 +36,15 @@ def parse_srt(content: str) -> list[dict]:
     cues = []
     for block_index, block in enumerate(blocks, start=1):
         lines = block.splitlines()
-        if len(lines) < 3 or not lines[0].strip().isdigit():
+        if len(lines) < 3:
             raise ValueError(f"Malformed SRT block {block_index}: missing numeric cue index or text")
+        index_text = lines[0].strip()
+        max_index = str(sys.maxsize)
+        if (not index_text.isascii() or not index_text.isdecimal()
+                or index_text.startswith("0")
+                or len(index_text) > len(max_index)
+                or (len(index_text) == len(max_index) and index_text > max_index)):
+            raise ValueError(f"Malformed SRT block {block_index}: cue index must be a positive ASCII integer")
         timing = lines[1].split("-->")
         if len(timing) != 2:
             raise ValueError(f"Malformed SRT block {block_index}: invalid timing line")
@@ -48,7 +56,7 @@ def parse_srt(content: str) -> list[dict]:
         if not text:
             raise ValueError(f"Cue {lines[0].strip()} has no subtitle text")
         cues.append({
-            "index": int(lines[0].strip()),
+            "index": int(index_text),
             "start": start,
             "end": end,
             "text": text,

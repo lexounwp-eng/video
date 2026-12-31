@@ -57,6 +57,20 @@ class SubtitleValidationTests(unittest.TestCase):
         text = VALID.replace("00:00:00,000", "00:70:00,000")
         self.assertTrue(any("Out-of-range" in error for error in validate_srt(text)))
 
+    def test_rejects_non_ascii_timestamp_digits(self):
+        text = VALID.replace("00:00:00,000", "٠٠:٠٠:٠٠,٠٠٠")
+        self.assertTrue(any("Invalid SRT timestamp" in error for error in validate_srt(text)))
+
+    def test_rejects_non_positive_or_non_ascii_cue_indices(self):
+        for index in ("0", "٠١", "-1"):
+            with self.subTest(index=index):
+                text = VALID.replace("\n1\n", "\n" + index + "\n", 1)
+                self.assertTrue(any("cue index must be a positive ASCII integer" in error for error in validate_srt(text)))
+
+    def test_rejects_oversized_cue_index(self):
+        text = VALID.replace("\n1\n", "\n" + "9" * 400 + "\n", 1)
+        self.assertTrue(any("cue index must be a positive ASCII integer" in error for error in validate_srt(text)))
+
     def test_rejects_timestamp_too_large_for_finite_seconds(self):
         text = VALID.replace("00:00:00,000", "9" * 400 + ":00:00,000")
         errors = validate_srt(text, media_duration=3.0)
