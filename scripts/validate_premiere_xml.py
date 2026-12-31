@@ -89,7 +89,8 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     clips = video_track.findall("clipitem")
     if not clips:
         raise ValueError("Sequence contains no video clips.")
-    source_cursor = timeline_cursor = 0
+    source_ranges = []
+    timeline_cursor = 0
     file_ids = set()
     file_definitions = []
     for index, clip in enumerate(clips, 1):
@@ -99,7 +100,7 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
             duration = int(clip.findtext("duration", "-1"))
         except ValueError as exc:
             raise ValueError(f"Clip {index} has invalid frame timing.") from exc
-        if start != source_cursor or offset != timeline_cursor or end <= start or duration != end - start or finish != offset + duration:
+        if offset != timeline_cursor or start < 0 or end <= start or duration != end - start or finish != offset + duration:
             raise ValueError(f"Clip {index} has a gap, overlap, or inconsistent frame range.")
         file_node = clip.find("file")
         if file_node is None or not file_node.get("id"):
@@ -107,7 +108,7 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
         file_ids.add(file_node.get("id"))
         if file_node.findtext("pathurl"):
             file_definitions.append(file_node)
-        source_cursor = end
+        source_ranges.append((start, end))
         timeline_cursor = finish
     if timeline_cursor != sequence_duration:
         raise ValueError("Video clips do not exactly cover sequence duration.")
@@ -137,6 +138,11 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     if expected_media is not None and media_path.resolve() != expected_media.resolve():
         raise ValueError("XMEML references a different source media file.")
     file_duration = int(file_node.findtext("duration", "-1"))
+    source_cursor = 0
+    for source_start, source_end in sorted(source_ranges):
+        if source_start != source_cursor:
+            raise ValueError("Source clip ranges contain a gap or overlap.")
+        source_cursor = source_end
     if file_duration != sequence_duration or source_cursor != file_duration:
         raise ValueError("Source clip ranges do not exactly cover the source media duration.")
 
