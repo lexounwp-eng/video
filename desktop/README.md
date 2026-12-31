@@ -63,3 +63,7 @@ The timeline review tab also supports per-item **approve**, **reject** (with an 
 
 ### Premiere review-decision handoff
 After approving or rejecting timeline items in the desktop review tab, use **خروجی وضعیت بازبینی برای Premiere**. The exporter validates the timeline and its `.reviews.json` sidecar, then creates matching JSON/TSV marker sidecars beside the timeline project. Scene markers carry the human review status and note; speech-pause markers remain review-only. Import these marker sidecars alongside the existing FCP7 XML/OTIO interchange timeline to inspect decisions in Premiere. The export never changes clip timing, applies cuts, or renders media. The JSON is the structured source of truth; TSV is the marker-import interchange.
+
+
+### Frame-accurate cut adjustment
+The timeline editor can adjust the start or end cut of a selected video scene by a signed whole-frame amount. This is a ripple adjustment shared with the immediately adjacent scene in original source order, so the complete source frame coverage and overall sequence duration are preserved. Original audio remains linked and synchronized. Subtitle cues and review markers are remapped by their source-frame positions; an adjustment is rejected atomically if it would trim through one of those items or if the adjacent scenes are no longer source-contiguous (for example, after a reorder). Review decisions remain separate in the sidecar.
