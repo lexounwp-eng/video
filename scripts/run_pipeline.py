@@ -178,8 +178,8 @@ def main() -> int:
     ]
     code = run_step("Word-level highlighted subtitle generation", build_word_subtitles)
     if code:
-        print("Word-highlight generation failed; use the reviewed SRT as a fallback.", file=sys.stderr)
-        return code
+        print("Word-highlight generation unavailable; continuing with the cleaned SRT fallback.", file=sys.stderr)
+        word_subtitle = None
 
     if not args.skip_scenes:
         stem = source.stem
@@ -197,8 +197,10 @@ def main() -> int:
     if not args.skip_render:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
-            "--input", str(source), "--subtitle", str(prepared_subtitle), "--ass", str(word_subtitle),
+            "--input", str(source), "--subtitle", str(prepared_subtitle),
         ]
+        if word_subtitle is not None:
+            render.extend(["--ass", str(word_subtitle)])
         code = run_step("Vertical draft render", render)
         if code:
             return code
