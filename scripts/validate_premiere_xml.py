@@ -223,8 +223,8 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
 
 def probe_source_audio_info(source: Path) -> dict | None:
     result = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a:0",
-         "-show_entries", "stream=index,channels,sample_rate",
+        ["ffprobe", "-v", "error",
+         "-show_entries", "stream=codec_type,index,channels,sample_rate",
          "-of", "json", str(source)],
         capture_output=True, text=True, encoding="utf-8",
     )
@@ -234,10 +234,16 @@ def probe_source_audio_info(source: Path) -> dict | None:
         payload = json.loads(result.stdout)
         streams = payload.get("streams")
         if not isinstance(streams, list):
-            raise ValueError("ffprobe returned an invalid audio stream list.")
-        if not streams:
+            raise ValueError("ffprobe returned an invalid stream list.")
+        audio_streams = [stream for stream in streams
+                         if isinstance(stream, dict) and stream.get("codec_type") == "audio"]
+        if len(audio_streams) > 1:
+            raise ValueError(
+                "Multiple source audio streams are not supported by Premiere XML preflight."
+            )
+        if not audio_streams:
             return None
-        stream = streams[0]
+        stream = audio_streams[0]
         if not isinstance(stream, dict):
             raise ValueError("ffprobe returned malformed audio stream metadata.")
         channels = int(stream.get("channels", 0))
