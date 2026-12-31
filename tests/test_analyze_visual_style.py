@@ -280,6 +280,9 @@ class VisualStyleTests(unittest.TestCase):
             self.assertIn("Reference scene 1", page)
             self.assertIn("s.jpg", page)
             self.assertIn("no edits were applied", page)
+            self.assertIn("Source scene coverage: 100.0%", page)
+            self.assertIn("Reference scene coverage: 100.0%", page)
+            self.assertIn("Duration-aware: no", page)
 
 
 if __name__ == "__main__":
