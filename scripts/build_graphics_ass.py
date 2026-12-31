@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Build timed, reviewable callout graphics as an ASS overlay from JSON."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+POSITIONS = {
+    "top": (70, 170),
+    "middle": (70, 820),
+    "bottom": (70, 1450),
+}
+COLOR_RE = re.compile(r"^&H[0-9A-Fa-f]{8}$")
+
+
+def ass_time(seconds: float) -> str:
+    centiseconds = round(seconds * 100)
+    hours, remainder = divmod(centiseconds, 360000)
+    minutes, remainder = divmod(remainder, 6000)
+    whole, fraction = divmod(remainder, 100)
+    return f"{hours}:{minutes:02d}:{whole:02d}.{fraction:02d}"
+
+
+def safe_text(value, field: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"Callout {field} must be a string.")
+    value = " ".join(value.split())
+    if not value:
+        raise ValueError(f"Callout {field} must not be empty.")
+    if any(char in value for char in ("{", "}", "\\", "\r", "\n")):
+        raise ValueError(f"Callout {field} contains unsupported ASS control characters.")
+    if len(value) > 120:
+        raise ValueError(f"Callout {field} must be at most 120 characters.")
+    return value
+
+
+def build_graphics_ass(data: dict, duration: float) -> str:
+    if not isinstance(data, dict) or not isinstance(data.get("callouts"), list):
+        raise ValueError("Graphics config must be an object containing a callouts list.")
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Source duration must be finite and positive.")
+    callouts = data["callouts"]
+    if len(callouts) > 30:
+        raise ValueError("At most 30 callouts are supported.")
+    events = []
+    for index, item in enumerate(callouts, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Callout {index} must be an object.")
+        try:
+            start, end = float(item["start"]), float(item["end"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Callout {index} has invalid start/end timing.") from exc
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.001:
+            raise ValueError(f"Callout {index} timing is outside the source duration.")
+        position = item.get("position", "top")
+        if position not in POSITIONS:
+            raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
+        title = safe_text(item.get("title"), "title")
+        body = safe_text(item.get("body"), "body")
+        accent = item.get("accent_color", "&H0000D7FF")
+        if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
+            raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
+        x, y = POSITIONS[position]
+        finish = ass_time(end)
+        begin = ass_time(start)
+        # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
+        panel = r"{\an7\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&HAA101010&}" + \
+                "m 0 0 l 940 0 940 190 0 190"
+        rail = r"{\an7\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c" + accent + "}" + \
+               "m 0 0 l 12 0 12 190 0 190"
+        title_text = r"{\an7\pos(" + f"{x + 38},{y + 28}" + r")\fnArial\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7\pos(" + f"{x + 38},{y + 102}" + r")\fnArial\fs34\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        for layer, text in ((0, panel), (1, rail), (2, title_text), (2, body_text)):
+            events.append(f"Dialogue: {layer},{begin},{finish},Default,,0,0,0,,{text}")
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,42,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,1,0,7,40,40,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    return header + "\n".join(events) + ("\n" if events else "")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--duration", type=float, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        data = json.loads(args.input.read_text(encoding="utf-8-sig"))
+        result = build_graphics_ass(data, args.duration)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(result, encoding="utf-8")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Graphics overlay: {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
