@@ -40,8 +40,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
                 {"source_scene": 2, "closest_reference_scenes": []},
             ],
             "sequence_alignment": {"path": [
-                {"source_scene": 1, "reference_scene": 3, "alignment_distance": 0.12},
-                {"source_scene": 2, "reference_scene": 4, "alignment_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.12},
+                {"source_scene": 2, "reference_scene": 2, "alignment_distance": 0.2},
             ],
                 "duration_aware": True,
                 "path_length": 2,
@@ -67,7 +67,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
         first = report["scenes"][0]
         self.assertEqual(first["transcript_text"], "متن فارسی <script>")
         self.assertEqual(first["closest_reference_scenes"][0]["reference_scene"], 3)
-        self.assertEqual(first["sequence_alignment"][0]["reference_scene"], 3)
+        self.assertEqual(first["sequence_alignment"][0]["reference_scene"], 1)
         self.assertEqual(first["pacing_category"], "within_reference_middle_range")
         self.assertEqual(first["speech_pause_candidates"][0]["suggested_action"], "KEEP_OR_REVIEW")
         self.assertEqual(report["automatic_edits_applied"], 0)
