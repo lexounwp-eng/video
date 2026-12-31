@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -13,41 +14,61 @@ from pathlib import Path
 
 SILENCE_START = re.compile(r"silence_start:\s*([0-9]+(?:\.[0-9]+)?)")
 SILENCE_END = re.compile(r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)")
+SILENCE_EVENT = re.compile(r"silence_(start|end):\s*([0-9]+(?:\.[0-9]+)?)")
 MEAN_VOLUME = re.compile(r"mean_volume:\s*(-?(?:[0-9]+(?:\.[0-9]*)?|inf))\s*dB", re.I)
 MAX_VOLUME = re.compile(r"max_volume:\s*(-?(?:[0-9]+(?:\.[0-9]*)?|inf))\s*dB", re.I)
 
 
 def parse_audio_log(log: str, duration: float) -> dict:
-    if duration <= 0:
-        raise ValueError("Audio analysis duration must be positive.")
-    starts = [float(m.group(1)) for m in SILENCE_START.finditer(log)]
-    ends = [float(m.group(1)) for m in SILENCE_END.finditer(log)]
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Audio analysis duration must be finite and positive.")
     intervals = []
     open_start = None
-    end_index = 0
-    for start in starts:
-        if not 0 <= start < duration:
+    previous_event_time = -1.0
+    for match in SILENCE_EVENT.finditer(log):
+        event, raw_time = match.groups()
+        timestamp = float(raw_time)
+        if not math.isfinite(timestamp) or timestamp < previous_event_time:
+            raise ValueError("Audio silence events contain invalid or out-of-order timestamps.")
+        previous_event_time = timestamp
+        if timestamp > duration:
             continue
-        while end_index < len(ends) and ends[end_index] < start:
-            end_index += 1
-        if end_index < len(ends):
-            end = min(duration, max(start, ends[end_index]))
-            end_index += 1
-        else:
-            end = duration
-        if open_start is None:
-            intervals.append({"start": round(start, 3), "end": round(end, 3),
-                              "duration": round(end - start, 3)})
+        if event == "start":
+            if open_start is not None:
+                raise ValueError("Audio log contains a silence start before the previous silence ended.")
+            open_start = timestamp
+        elif open_start is not None:
+            if timestamp <= open_start:
+                raise ValueError("Audio log contains a zero-length or negative silence interval.")
+            intervals.append({
+                "start": round(open_start, 3),
+                "end": round(min(timestamp, duration), 3),
+                "duration": round(min(timestamp, duration) - open_start, 3),
+            })
+            open_start = None
+    if open_start is not None:
+        intervals.append({
+            "start": round(open_start, 3),
+            "end": round(duration, 3),
+            "duration": round(duration - open_start, 3),
+        })
+
     active = []
     cursor = 0.0
     for silence in intervals:
         if silence["start"] > cursor:
-            active.append({"start": round(cursor, 3), "end": silence["start"],
-                           "duration": round(silence["start"] - cursor, 3)})
+            active.append({
+                "start": round(cursor, 3),
+                "end": silence["start"],
+                "duration": round(silence["start"] - cursor, 3),
+            })
         cursor = max(cursor, silence["end"])
     if cursor < duration:
-        active.append({"start": round(cursor, 3), "end": round(duration, 3),
-                       "duration": round(duration - cursor, 3)})
+        active.append({
+            "start": round(cursor, 3),
+            "end": round(duration, 3),
+            "duration": round(duration - cursor, 3),
+        })
 
     mean_match = MEAN_VOLUME.search(log)
     max_match = MAX_VOLUME.search(log)
