@@ -44,6 +44,12 @@ class SubtitleValidationTests(unittest.TestCase):
         errors = validate_srt(text)
         self.assertTrue(any("chronological order" in error for error in errors))
 
+    def test_rejects_invalid_media_duration(self):
+        for duration in (float("nan"), float("inf"), -float("inf"), True, False, 0, -1, "3.0"):
+            with self.subTest(duration=duration):
+                errors = validate_srt(VALID, duration)
+                self.assertIn("Media duration must be a finite positive number.", errors)
+
     def test_rejects_cue_after_media_end(self):
         self.assertTrue(any("after media duration" in error for error in validate_srt(VALID, 2.0)))
 

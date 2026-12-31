@@ -57,6 +57,12 @@ def parse_srt(content: str) -> list[dict]:
 
 
 def validate_srt(content: str, media_duration: float | None = None) -> list[str]:
+    if media_duration is not None:
+        if (isinstance(media_duration, bool)
+                or not isinstance(media_duration, (int, float))
+                or not math.isfinite(media_duration)
+                or media_duration <= 0):
+            return ["Media duration must be a finite positive number."]
     try:
         cues = parse_srt(content)
     except ValueError as exc:

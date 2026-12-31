@@ -36,8 +36,11 @@ def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
         raise ValueError("Transcript JSON must contain a segments list.")
     if not font or any(char in font for char in {",", ":", "'", "{", "}", chr(10), chr(13)}):
         raise ValueError("Invalid font name.")
-    if not 8 <= font_size <= 200 or not 0 <= outline_width <= 20 or not 0 <= margin_v <= 1000:
-        raise ValueError("Subtitle style values are out of range.")
+    style_values = (font_size, outline_width, margin_v)
+    if (any(isinstance(value, bool) or not isinstance(value, int) for value in style_values)
+            or not 8 <= font_size <= 200 or not 0 <= outline_width <= 20
+            or not 0 <= margin_v <= 1000):
+        raise ValueError("Subtitle style values must be integers within their supported ranges.")
     color_re = re.compile(r"^&H[0-9A-Fa-f]{8}$")
     if not all(color_re.fullmatch(color) for color in (primary, highlight, outline)):
         raise ValueError("ASS colors must use &HAABBGGRR format.")
@@ -79,7 +82,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if any(current["start"] < previous["start"] or current["start"] < previous["end"] - 0.05
                for previous, current in zip(clean_words, clean_words[1:])):
             raise ValueError(f"Word timestamps overlap or are out of order in segment {segment_index}.")
-        if not isinstance(max_chars, int) or max_chars < 8:
+        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < 8:
             raise ValueError("Maximum subtitle line length must be at least 8 characters.")
 
         chunks = []

@@ -19,12 +19,14 @@ jobs:
         with:
           python-version: "3.10"
       - name: Ensure FFmpeg is available for media integration checks
+        timeout-minutes: 5
         run: |
           if command -v ffmpeg >/dev/null 2>&1; then
-            ffmpeg -version | head -n 1
+            ffmpeg -version
           else
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
+            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
+            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y ffmpeg
+            ffmpeg -version
           fi
       - name: Validate PowerShell preflight syntax
         shell: pwsh

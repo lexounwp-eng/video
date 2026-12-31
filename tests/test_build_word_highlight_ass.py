@@ -94,6 +94,17 @@ class WordHighlightAssTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlap or are out of order"):
             build_ass(payload)
 
+    def test_rejects_boolean_or_non_integer_style_values(self):
+        for field, value in (("font_size", True), ("outline_width", False),
+                             ("margin_v", True), ("font_size", 58.5)):
+            kwargs = {field: value}
+            with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, "style values"):
+                build_ass(self.payload, **kwargs)
+
+    def test_rejects_boolean_maximum_line_length(self):
+        with self.assertRaisesRegex(ValueError, "Maximum subtitle line length"):
+            build_ass(self.payload, max_chars=True)
+
     def test_rejects_too_small_maximum_line_length(self):
         with self.assertRaisesRegex(ValueError, "at least 8"):
             build_ass(self.payload, max_chars=4)
