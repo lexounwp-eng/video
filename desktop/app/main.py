@@ -272,6 +272,12 @@ class StudioWindow(QMainWindow):
             app_grid.addWidget(choose, i, 0)
             app_grid.addWidget(launch, i, 1)
         apps_box.addLayout(app_grid)
+        ae_subtitles = QPushButton("ساخت پروژه زیرنویس لایه‌باز در After Effects")
+        ae_subtitles.clicked.connect(self._run_after_effects_subtitles)
+        premiere_delivery = QPushButton("باز کردن خروجی‌های قابل ویرایش Premiere")
+        premiere_delivery.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "edit_plan"))
+        apps_box.addWidget(ae_subtitles)
+        apps_box.addWidget(premiere_delivery)
         layout.addWidget(apps)
         layout.addStretch()
         self._check_toolchain()
@@ -334,6 +340,43 @@ class StudioWindow(QMainWindow):
             return
         QProcess.startDetached(str(path), [], str(self.root))
         self._log(label + " از مرکز فرمان اجرا شد.")
+
+    def _run_after_effects_subtitles(self) -> None:
+        delivery = self.root / "Out" / "Delivery"
+        scripts = sorted(delivery.glob("*_after_effects_subtitles.jsx"), reverse=True)
+        if not scripts:
+            QMessageBox.information(
+                self, "اسکریپت زیرنویس موجود نیست",
+                "ابتدا تحلیل و تولید ویدئو را اجرا کنید تا اسکریپت زیرنویس After Effects ساخته شود."
+            )
+            return
+        app_path = Path(self.external_apps.get("after_effects", ""))
+        if not app_path.is_file():
+            selected, _ = QFileDialog.getOpenFileName(
+                self, "انتخاب فایل اجرایی After Effects", "", "Applications (*.exe)"
+            )
+            if not selected:
+                return
+            app_path = Path(selected)
+            self.external_apps["after_effects"] = str(app_path)
+            self._save_external_apps()
+        script = scripts[0]
+        try:
+            launched = QProcess.startDetached(str(app_path), ["-r", str(script)], str(self.root))
+            if isinstance(launched, tuple):
+                launched = launched[0]
+            if launched:
+                self._log("درخواست اجرای اسکریپت ساخت لایه‌های زیرنویس در After Effects ارسال شد.")
+                QMessageBox.information(
+                    self, "ارسال به After Effects",
+                    "اسکریپت به After Effects ارسال شد. پس از تأیید داخل After Effects، پروژه جدید ساخته می‌شود.\n\n"
+                    "برای جلوگیری از بسته‌شدن پروژه فعلی، ابتدا آن را ذخیره کنید."
+                )
+            else:
+                raise RuntimeError("After Effects did not accept the script launch request.")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطای اجرای After Effects", str(exc))
+            self._log("اجرای اسکریپت After Effects ناموفق بود: " + str(exc))
 
     def _reports_tab(self) -> QWidget:
         page = QWidget()
