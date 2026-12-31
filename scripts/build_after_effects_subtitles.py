@@ -144,15 +144,15 @@ def build_after_effects_script(
         comp.workAreaStart = 0;
         comp.workAreaDuration = compDuration;
 
-        if (sourcePath) {
+        if (sourcePath) {{
             var sourceFile = new File(sourcePath);
-            if (!sourceFile.exists) {
+            if (!sourceFile.exists) {{
                 throw new Error("Source video is missing: " + sourcePath);
-            }
+            }}
             var footage = app.project.importFile(new ImportOptions(sourceFile));
-            if (!footage) {
+            if (!footage) {{
                 throw new Error("After Effects could not import the source video.");
-            }
+            }}
             var footageLayer = comp.layers.add(footage);
             footageLayer.name = "SOURCE FOOTAGE - " + footage.name;
             footageLayer.startTime = 0;
@@ -161,7 +161,7 @@ def build_after_effects_script(
             var fitScale = Math.max(compWidth / footage.width, compHeight / footage.height) * 100;
             footageLayer.property("Transform").property("Scale").setValue([fitScale, fitScale]);
             footageLayer.property("Transform").property("Position").setValue([compWidth / 2, compHeight / 2]);
-        }
+        }}
 
         for (var i = 0; i < cues.length; i++) {{
             var cue = cues[i];
