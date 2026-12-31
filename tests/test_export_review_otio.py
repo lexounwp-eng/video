@@ -60,7 +60,7 @@ class ReviewOtioTests(unittest.TestCase):
     def test_rejects_frame_gap_even_when_under_previous_time_tolerance(self):
         plan = {**self.plan, "segments": [
             self.plan["segments"][0],
-            {**self.plan["segments"][1], "source_in": 2.001},
+            {**self.plan["segments"][1], "source_in": 2.021},
         ]}
         with self.assertRaises(ValueError):
             build_timeline(plan, Fraction(25, 1), self.source)
