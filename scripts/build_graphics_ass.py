@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 POSITIONS = {
@@ -34,10 +35,16 @@ def safe_text(value, field: str) -> str:
         raise ValueError(f"Callout {field} must not be empty.")
     if any(char in value for char in ("{", "}", "\\", "\r", "\n")):
         raise ValueError(f"Callout {field} contains unsupported ASS control characters.")
-    limit = 45 if field == "title" else 70
+    limit = 28 if field == "title" else 70
     if len(value) > limit:
         raise ValueError(f"Callout {field} must be at most {limit} characters.")
     return value
+
+
+def wrap_ass_text(value: str, width: int) -> str:
+    lines = textwrap.wrap(value, width=width, break_long_words=False,
+                          break_on_hyphens=False) or [value]
+    return r"\N".join(lines)
 
 
 def build_graphics_ass(data: dict, duration: float) -> str:
@@ -62,7 +69,7 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         if position not in POSITIONS:
             raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
         title = safe_text(item.get("title"), "title")
-        body = safe_text(item.get("body"), "body")
+        body = wrap_ass_text(safe_text(item.get("body"), "body"), 45)
         accent = item.get("accent_color", "&H0000D7FF")
         if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
             raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
