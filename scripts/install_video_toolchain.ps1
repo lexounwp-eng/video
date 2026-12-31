@@ -1,0 +1,107 @@
+[CmdletBinding()]
+param(
+    [switch]$SkipRemotion,
+    [switch]$SkipHyperFrames,
+    [switch]$SkipYtDlp,
+    [switch]$ForceNodeRefresh
+)
+$ErrorActionPreference = "Stop"
+$workspace = Split-Path -Parent $PSScriptRoot
+$tools = Join-Path $workspace "tools"
+$cache = Join-Path $workspace "cache"
+$downloadCache = Join-Path $cache "downloads"
+$nodeRoot = Join-Path $tools "node"
+$nodeVersionFile = Join-Path $nodeRoot "current.txt"
+$motionRoot = Join-Path $workspace "motion"
+$remotionRoot = Join-Path $motionRoot "remotion"
+$hyperframesRoot = Join-Path $motionRoot "hyperframes"
+$ytDlpRoot = Join-Path $tools "yt-dlp"
+New-Item -ItemType Directory -Force -Path $tools,$cache,$downloadCache,$motionRoot,$ytDlpRoot | Out-Null
+$env:npm_config_cache = Join-Path $cache "npm"
+New-Item -ItemType Directory -Force -Path $env:npm_config_cache | Out-Null
+Write-Host "=== AI Video Editing local toolchain ===" -ForegroundColor Cyan
+Write-Host "Workspace: $workspace"
+
+# HyperFrames requires Node >=22.19. Install the official Windows x64 LTS ZIP locally.
+$nodeExe = $null
+if (-not $ForceNodeRefresh -and (Test-Path $nodeVersionFile)) {
+    $recorded = (Get-Content $nodeVersionFile -Raw).Trim()
+    $candidate = Join-Path (Join-Path $nodeRoot $recorded) "node.exe"
+    if (Test-Path $candidate) { $nodeExe = $candidate }
+}
+if (-not $nodeExe) {
+    Write-Host "[1/4] Downloading project-local Node.js LTS..." -ForegroundColor Cyan
+    $index = Invoke-RestMethod -Uri "https://nodejs.org/dist/index.json"
+    $release = $index | Where-Object {
+        $_.lts -and ([version]$_.version.TrimStart("v") -ge [version]"22.19.0")
+    } | Select-Object -First 1
+    if (-not $release) { throw "No supported Node.js LTS release >=22.19.0 was found." }
+    $version = $release.version
+    $archiveName = "node-$version-win-x64.zip"
+    $archivePath = Join-Path $downloadCache $archiveName
+    $extractPath = Join-Path $downloadCache ("extract-" + $version)
+    $installPath = Join-Path $nodeRoot $version
+    if (-not (Test-Path $archivePath)) {
+        Invoke-WebRequest -Uri "https://nodejs.org/dist/$version/$archiveName" -OutFile $archivePath
+    }
+    if (-not (Test-Path (Join-Path $installPath "node.exe"))) {
+        if (Test-Path $extractPath) { Remove-Item $extractPath -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $extractPath | Out-Null
+        Expand-Archive -LiteralPath $archivePath -DestinationPath $extractPath -Force
+        $extracted = Join-Path $extractPath "node-$version-win-x64"
+        if (-not (Test-Path (Join-Path $extracted "node.exe"))) { throw "Unexpected Node.js archive layout." }
+        New-Item -ItemType Directory -Force -Path $nodeRoot | Out-Null
+        Move-Item -LiteralPath $extracted -Destination $installPath -Force
+    }
+    Set-Content -LiteralPath $nodeVersionFile -Value $version -Encoding ASCII
+    $nodeExe = Join-Path $installPath "node.exe"
+}
+$nodeBin = Split-Path -Parent $nodeExe
+$env:PATH = "$nodeBin;$env:PATH"
+$npmCmd = Join-Path $nodeBin "npm.cmd"
+if (-not (Test-Path $npmCmd)) { throw "npm.cmd not found beside project-local Node.js." }
+Write-Host "Node.js: $nodeExe" -ForegroundColor Green
+& $nodeExe --version
+& $npmCmd --version
+if ($LASTEXITCODE -ne 0) { throw "Project-local npm could not start." }
+
+if (-not $SkipYtDlp) {
+    Write-Host "[2/4] Installing yt-dlp..." -ForegroundColor Cyan
+    $ytDlpExe = Join-Path $ytDlpRoot "yt-dlp.exe"
+    if (-not (Test-Path $ytDlpExe)) {
+        Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile $ytDlpExe
+    }
+    Write-Host "yt-dlp installed: $ytDlpExe" -ForegroundColor Green
+}
+if (-not $SkipRemotion) {
+    Write-Host "[3/4] Preparing Remotion..." -ForegroundColor Cyan
+    if (-not (Test-Path (Join-Path $remotionRoot "package.json"))) {
+        New-Item -ItemType Directory -Force -Path $motionRoot | Out-Null
+        & $npmCmd exec --yes --package=create-video@latest -- create-video --yes --blank $remotionRoot
+        if ($LASTEXITCODE -ne 0) { throw "Remotion project scaffolding failed." }
+    }
+    if (-not (Test-Path (Join-Path $remotionRoot "package.json"))) { throw "Remotion scaffold did not create package.json." }
+    Push-Location $remotionRoot
+    try {
+        & $npmCmd install
+        if ($LASTEXITCODE -ne 0) { throw "Remotion npm install failed." }
+    } finally { Pop-Location }
+}
+if (-not $SkipHyperFrames) {
+    Write-Host "[4/4] Preparing HyperFrames..." -ForegroundColor Cyan
+    if (-not (Test-Path (Join-Path $hyperframesRoot "index.html"))) {
+        New-Item -ItemType Directory -Force -Path $hyperframesRoot | Out-Null
+        Push-Location $hyperframesRoot
+        try {
+            & $npmCmd exec --yes --package=hyperframes@latest -- hyperframes init . --example blank --non-interactive --skip-skills
+            if ($LASTEXITCODE -ne 0) { throw "HyperFrames project scaffolding failed." }
+        } finally { Pop-Location }
+    }
+    Push-Location $hyperframesRoot
+    try {
+        if (-not (Test-Path "package.json")) { & $npmCmd init -y }
+        & $npmCmd install --save-dev hyperframes
+        if ($LASTEXITCODE -ne 0) { throw "HyperFrames npm install failed." }
+    } finally { Pop-Location }
+}
+Write-Host "Toolchain setup finished. System Python/Node and original media were not modified." -ForegroundColor Green

@@ -44,3 +44,15 @@ assets/audio/sfx/sfx_config.json
 *.pek
 *.cfa
 *.ims
+
+# Project-local JavaScript runtimes, package trees, and caches
+/tools/node/
+/tools/node-*/
+/tools/yt-dlp/yt-dlp.exe
+/cache/
+/motion/**/node_modules/
+/motion/**/.remotion/
+/motion/**/out/
+/motion/**/dist/
+/motion/**/.cache/
+npm-debug.log*
