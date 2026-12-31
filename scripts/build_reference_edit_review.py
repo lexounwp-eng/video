@@ -198,6 +198,29 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     }
     if any(value is not None and value < 0 for value in reference_benchmark.values()):
         raise ValueError("Reference shot-duration benchmarks cannot be negative.")
+    sequence_metadata = visual.get("sequence_alignment", {})
+    duration_aware = sequence_metadata.get("duration_aware")
+    if duration_aware is not None and not isinstance(duration_aware, bool):
+        raise ValueError("Sequence-alignment duration_aware must be boolean.")
+    raw_path_length = sequence_metadata.get("path_length", len(alignment))
+    if (isinstance(raw_path_length, bool) or not isinstance(raw_path_length, int)
+            or raw_path_length < 1):
+        raise ValueError("Sequence-alignment path_length must be a positive integer.")
+    source_coverage = optional_metric(
+        sequence_metadata, "source_scene_coverage", "Source scene coverage"
+    )
+    reference_coverage = optional_metric(
+        sequence_metadata, "reference_scene_coverage", "Reference scene coverage"
+    )
+    if any(value is not None and not 0 <= value <= 1
+           for value in (source_coverage, reference_coverage)):
+        raise ValueError("Sequence-alignment scene coverage must be between zero and one.")
+    alignment_summary = {
+        "duration_aware": duration_aware,
+        "path_length": raw_path_length,
+        "source_scene_coverage": source_coverage if source_coverage is not None else 1.0,
+        "reference_scene_coverage": reference_coverage,
+    }
     similarities = [
         row["closest_reference_scenes"][0]["visual_similarity"]
         for row in rows
@@ -212,6 +235,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         "visual_candidate_count": visual_candidate_count,
         "average_best_visual_similarity": round(sum(similarities) / len(similarities), 4) if similarities else None,
         "mean_sequence_alignment_distance": round(sum(alignment_distances) / len(alignment_distances), 4),
+        "sequence_alignment": alignment_summary,
         "speech_pause_candidate_count": sum(len(row["speech_pause_candidates"]) for row in rows),
         "human_review_required": True,
         "rhythm_difference": rhythm_summary,
@@ -287,6 +311,10 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 <li>Visual candidates inspected: {report["summary"]["visual_candidate_count"]}</li>
 <li>Average best-match similarity: {f'{report["summary"]["average_best_visual_similarity"]:.1%}' if report["summary"]["average_best_visual_similarity"] is not None else 'Not available'}</li>
 <li>Mean sequence-alignment distance: {report["summary"]["mean_sequence_alignment_distance"]:.4f}</li>
+<li>Sequence alignment: {"duration-aware" if report["summary"]["sequence_alignment"]["duration_aware"] else "visual-only" if report["summary"]["sequence_alignment"]["duration_aware"] is False else "duration metadata unavailable"}</li>
+<li>Alignment path length: {report["summary"]["sequence_alignment"]["path_length"]}</li>
+<li>Source scene coverage: {report["summary"]["sequence_alignment"]["source_scene_coverage"]:.1%}</li>
+<li>Reference scene coverage: {f'{report["summary"]["sequence_alignment"]["reference_scene_coverage"]:.1%}' if report["summary"]["sequence_alignment"]["reference_scene_coverage"] is not None else "Not available"}</li>
 <li>Speech-pause candidates: {report["summary"]["speech_pause_candidate_count"]}</li>
 <li>Difference in cuts/minute (source − reference): {f'{report["summary"]["rhythm_difference"]["cuts_per_minute_delta"]:+.3f}' if report["summary"]["rhythm_difference"]["cuts_per_minute_delta"] is not None else 'Not available'}</li>
 <li>Difference in average shot duration (source − reference): {f'{report["summary"]["rhythm_difference"]["average_shot_seconds_delta"]:+.3f}s' if report["summary"]["rhythm_difference"]["average_shot_seconds_delta"] is not None else 'Not available'}</li>

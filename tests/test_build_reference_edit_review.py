@@ -42,7 +42,12 @@ class ReferenceEditReviewTests(unittest.TestCase):
             "sequence_alignment": {"path": [
                 {"source_scene": 1, "reference_scene": 3, "alignment_distance": 0.12},
                 {"source_scene": 2, "reference_scene": 4, "alignment_distance": 0.2},
-            ]},
+            ],
+                "duration_aware": True,
+                "path_length": 2,
+                "source_scene_coverage": 1.0,
+                "reference_scene_coverage": 0.5,
+            },
         }
 
     def test_combines_visual_pacing_transcript_and_pause_context(self):
@@ -52,6 +57,10 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertEqual(report["summary"]["visual_candidate_count"], 1)
         self.assertEqual(report["summary"]["average_best_visual_similarity"], 0.9)
         self.assertEqual(report["summary"]["mean_sequence_alignment_distance"], 0.16)
+        self.assertEqual(report["summary"]["sequence_alignment"]["duration_aware"], True)
+        self.assertEqual(report["summary"]["sequence_alignment"]["path_length"], 2)
+        self.assertEqual(report["summary"]["sequence_alignment"]["source_scene_coverage"], 1.0)
+        self.assertEqual(report["summary"]["sequence_alignment"]["reference_scene_coverage"], 0.5)
         self.assertEqual(report["summary"]["speech_pause_candidate_count"], 1)
         self.assertEqual(report["summary"]["rhythm_difference"]["cuts_per_minute_delta"], 1.25)
         self.assertEqual(report["summary"]["reference_shot_duration_benchmark"]["median_seconds"], 2.0)
@@ -72,6 +81,9 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn("Review summary", page)
         self.assertIn("Average best-match similarity", page)
         self.assertIn("Reference shot-duration range", page)
+        self.assertIn("duration-aware", page)
+        self.assertIn("Source scene coverage: 100.0%", page)
+        self.assertIn("Reference scene coverage: 50.0%", page)
         self.assertIn("+1.250", page)
         self.assertIn("Difference in average shot duration", page)
         self.assertIn("-0.200s", page)
@@ -89,6 +101,20 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn('href="#scene-1">Scene 1', page)
         self.assertIn('id="scene-1"', page)
         self.assertIn('aria-label="Scene navigation"', page)
+
+    def test_rejects_out_of_range_sequence_alignment_coverage(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"], "source_scene_coverage": 1.1,
+        }}
+        with self.assertRaisesRegex(ValueError, "coverage must be between"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_non_boolean_duration_aware_metadata(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"], "duration_aware": "yes",
+        }}
+        with self.assertRaisesRegex(ValueError, "duration_aware must be boolean"):
+            build_review(self.plan, self.rhythm, visual)
 
     def test_rejects_non_finite_rhythm_summary_metric(self):
         rhythm = {**self.rhythm, "difference": {"cuts_per_minute": float("nan")}}
