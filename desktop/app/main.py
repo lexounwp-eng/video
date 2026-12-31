@@ -303,6 +303,9 @@ class StudioWindow(QMainWindow):
         ) if directory.is_dir() else []
         if not candidates:
             self.timeline_table.setRowCount(0)
+            self.timeline_row_refs = []
+            self.timeline_project_path = None
+            self.timeline_project = None
             self.timeline_summary.setText("تایم‌لاینی پیدا نشد؛ ابتدا تحلیل و تولید پروژه را اجرا کنید.")
             return
         path = candidates[0]
@@ -354,6 +357,9 @@ class StudioWindow(QMainWindow):
             self.timeline_table.resizeColumnsToContents()
         except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
             self.timeline_table.setRowCount(0)
+            self.timeline_row_refs = []
+            self.timeline_project_path = None
+            self.timeline_project = None
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
 
     def _set_timeline_review_status(self, status: str) -> None:
