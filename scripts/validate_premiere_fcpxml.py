@@ -116,6 +116,9 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     asset = next(iter(assets.values()))
     if asset.get("format") != sequence_format_id:
         raise ValueError("Source asset and sequence must use the same video format.")
+    asset_start = parse_time(asset.get("start", ""))
+    if asset_start != 0:
+        raise ValueError("Source asset must begin at zero for contiguous review clips.")
     asset_duration = parse_time(asset.get("duration", ""))
     if asset_duration % frame_duration:
         raise ValueError("Source asset duration is not aligned to the sequence frame duration.")

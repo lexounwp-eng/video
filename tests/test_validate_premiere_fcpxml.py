@@ -94,6 +94,13 @@ class ValidatePremiereFCPXMLTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "globally unique"):
             validate_fcpxml(self.xml)
 
+    def test_nonzero_source_asset_start_is_rejected(self):
+        tree = ET.parse(self.xml)
+        tree.find("./resources/asset").set("start", "1/25s")
+        tree.write(self.xml, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "must begin at zero"):
+            validate_fcpxml(self.xml)
+
     def test_asset_and_sequence_format_must_match(self):
         tree = ET.parse(self.xml)
         resources = tree.find("./resources")
