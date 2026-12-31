@@ -292,10 +292,10 @@ def probe_source_rotation(source: Path) -> int:
             raise ValueError("Source video rotation metadata is invalid.") from exc
         if not math.isfinite(rotation):
             raise ValueError("Source video rotation metadata is not finite.")
-        normalized = int(round(rotation / 90.0) * 90) % 360
-        if abs(((rotation - normalized + 180) % 360) - 180) > 1.0:
+        nearest_quadrant = int(round(rotation / 90.0) * 90)
+        if abs(rotation - nearest_quadrant) > 1.0:
             raise ValueError(f"Unsupported non-right-angle source rotation: {rotation}")
-        return normalized
+        return nearest_quadrant % 360
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         raise ValueError(f"Could not read source video rotation metadata: {exc}") from exc
 
