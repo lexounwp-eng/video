@@ -188,10 +188,14 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         ET.SubElement(sourcetrack, "mediatype").text = "video"
         ET.SubElement(sourcetrack, "trackindex").text = "1"
         ET.SubElement(clip, "enabled").text = "TRUE"
-        ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
 
     if media.get("has_audio"):
         audio = ET.SubElement(media_node, "audio")
+        ET.SubElement(audio, "numOutputChannels").text = str(media.get("audio_channels", 2))
+        audio_format = ET.SubElement(audio, "format")
+        audio_sample = ET.SubElement(audio_format, "samplecharacteristics")
+        ET.SubElement(audio_sample, "depth").text = "16"
+        ET.SubElement(audio_sample, "samplerate").text = "48000"
         audio_track = ET.SubElement(audio, "track")
         for item in clips:
             clip = ET.SubElement(audio_track, "clipitem", {"id": f"clipitem-audio-{item['number']}"})
@@ -207,7 +211,6 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
             ET.SubElement(sourcetrack, "mediatype").text = "audio"
             ET.SubElement(sourcetrack, "trackindex").text = "1"
             ET.SubElement(clip, "enabled").text = "TRUE"
-            ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
