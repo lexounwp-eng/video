@@ -90,8 +90,8 @@ def probe_media(source: Path) -> dict:
         width, height = int(video["width"]), int(video["height"])
         if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
             raise ValueError("Source media metadata is invalid.")
-        audio_channels = int(audio.get("channels", 2)) if audio else 0
-        audio_rate = int(audio.get("sample_rate", 48000)) if audio else 0
+        audio_channels = int(audio.get("channels", 0)) if audio else 0
+        audio_rate = int(audio.get("sample_rate", 0)) if audio else 0
         if audio and (audio_channels <= 0 or audio_rate <= 0):
             raise ValueError("Source audio channel count and sample rate must be positive.")
         return {"rate": rate, "duration": duration, "width": width, "height": height,
@@ -112,6 +112,16 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
     width, height = int(media.get("width", 0)), int(media.get("height", 0))
     if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
         raise ValueError("Source media metadata is invalid.")
+    has_audio = media.get("has_audio")
+    if not isinstance(has_audio, bool):
+        raise ValueError("Source audio presence metadata must be boolean.")
+    if has_audio:
+        audio_channels = media.get("audio_channels")
+        audio_rate = media.get("audio_rate")
+        if (isinstance(audio_channels, bool) or not isinstance(audio_channels, int)
+                or audio_channels <= 0 or isinstance(audio_rate, bool)
+                or not isinstance(audio_rate, int) or audio_rate <= 0):
+            raise ValueError("Source audio channel count and sample rate must be positive integers.")
     expected_frames = seconds_to_frames(duration, rate)
     try:
         plan_duration = float(plan["source_duration"])
