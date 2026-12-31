@@ -35,11 +35,12 @@ jobs:
       - name: Build Windows executable
         timeout-minutes: 30
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name "Kaveh Video Studio" --collect-all PySide6 desktop/app/main.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name "Kaveh Video Studio" --collect-all PySide6 desktop/app/main.py
+          Compress-Archive -Path "dist/Kaveh Video Studio/*" -DestinationPath "dist/Kaveh-Video-Studio-Windows.zip" -CompressionLevel Optimal
       - name: Publish desktop application artifact
         uses: actions/upload-artifact@v6
         with:
           name: Kaveh-Video-Studio-Windows
-          path: dist/Kaveh Video Studio.exe
+          path: dist/Kaveh-Video-Studio-Windows.zip
           if-no-files-found: error
           retention-days: 14
