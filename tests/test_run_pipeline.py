@@ -213,6 +213,7 @@ class PipelinePhraseOverlayTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
         self.assertIn('"build_phrase_pop_ass.py"', source)
         self.assertIn('Selective animated Persian phrase overlays', source)
+        self.assertIn('"Dialogue:" in phrase_subtitle.read_text(encoding="utf-8-sig")', source)
         self.assertIn('render.extend(["--ass", str(phrase_subtitle)])', source)
         self.assertNotIn('render.extend(["--ass", str(word_subtitle)])', source)
 
