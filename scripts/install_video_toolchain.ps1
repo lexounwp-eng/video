@@ -103,11 +103,8 @@ if (-not $SkipYtDlp) {
 if (-not $SkipRemotion) {
     Write-Host "[3/4] Preparing Remotion..." -ForegroundColor Cyan
     if (-not (Test-Path (Join-Path $remotionRoot "package.json"))) {
-        New-Item -ItemType Directory -Force -Path $motionRoot | Out-Null
-        & $npmCmd exec --yes --package=create-video@latest -- create-video --yes --blank $remotionRoot
-        if ($LASTEXITCODE -ne 0) { throw "Remotion project scaffolding failed." }
+        throw "The tracked Remotion starter project is missing. Restore motion\remotion from the repository before installing."
     }
-    if (-not (Test-Path (Join-Path $remotionRoot "package.json"))) { throw "Remotion scaffold did not create package.json." }
     Push-Location $remotionRoot
     try {
         & $npmCmd install

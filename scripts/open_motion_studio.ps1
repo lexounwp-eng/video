@@ -28,7 +28,9 @@ if ($Engine -eq "Remotion") {
         if (-not (Test-Path $cli)) { throw "Remotion CLI is missing. Run the installer." }
         $browserExe = (& $nodeExe -e "const { chromium } = require('playwright'); process.stdout.write(chromium.executablePath());").Trim()
         if (-not (Test-Path $browserExe -PathType Leaf)) { throw "Project-local Remotion Chromium is missing. Run the installer." }
-        & $cli studio --browser-executable $browserExe
+        $entryPoint = Join-Path $project "src\index.ts"
+        if (-not (Test-Path $entryPoint -PathType Leaf)) { throw "Remotion entry point is missing: $entryPoint" }
+        & $cli studio $entryPoint --browser-executable $browserExe
         if ($LASTEXITCODE -ne 0) { throw "Remotion Studio exited with code $LASTEXITCODE." }
     } finally { Pop-Location }
 } else {
