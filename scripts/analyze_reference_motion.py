@@ -243,6 +243,7 @@ def analyze_reference(path: Path, ffmpeg: str, ffprobe: str, sample_fps: float) 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, help="Reference folder; defaults to project/رفرنس or project/reference")
+    parser.add_argument("--video", type=Path, help="Analyze one selected reference video instead of scanning the folder")
     parser.add_argument("--output-dir", type=Path, help="Output directory; defaults to Out/Analysis/reference_motion")
     parser.add_argument("--sample-fps", type=float, default=3.0, help="Frames analyzed per second (default: 3)")
     args = parser.parse_args()
@@ -260,10 +261,17 @@ def main() -> int:
     if not ffmpeg or not ffprobe:
         print("FFmpeg/ffprobe پیدا نشد؛ پوشه tools/ffmpeg/bin یا PATH را بررسی کنید.", flush=True)
         return 2
-    videos = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS) if folder.is_dir() else []
-    if not videos:
-        print(f"No reference videos found in: {folder}", flush=True)
-        return 2
+    if args.video:
+        selected_video = args.video.resolve()
+        if not selected_video.is_file() or selected_video.suffix.lower() not in VIDEO_EXTENSIONS:
+            print(f"Selected reference video is missing or unsupported: {selected_video}", flush=True)
+            return 2
+        videos = [selected_video]
+    else:
+        videos = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS) if folder.is_dir() else []
+        if not videos:
+            print(f"No reference videos found in: {folder}", flush=True)
+            return 2
     output.mkdir(parents=True, exist_ok=True)
     results = []
     for index, video in enumerate(videos, start=1):
