@@ -185,6 +185,21 @@ def build_video_filter(width: int, height: int, subtitle_filter: str,
     return ",".join(filters)
 
 
+def build_subtitle_filter_chain(subtitle_path: Path, fonts_option: str, style: str,
+                                ass_overlay: Path | None = None,
+                                graphics_ass: Path | None = None) -> tuple[str, str | None]:
+    """Keep the complete timed SRT captions and add optional ASS overlays above them."""
+    base = (
+        f"subtitles='{ffmpeg_filter_path(subtitle_path)}'{fonts_option}:force_style='{style}'"
+    )
+    overlays = []
+    if ass_overlay is not None:
+        overlays.append(f"subtitles='{ffmpeg_filter_path(ass_overlay)}'{fonts_option}")
+    if graphics_ass is not None:
+        overlays.append(f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}")
+    return base, ",".join(overlays) if overlays else None
+
+
 def validate_output_path(source: Path, output: Path) -> None:
     if source.resolve() == output.resolve():
         raise ValueError("Output path must differ from the source video; refusing to overwrite original media.")
@@ -492,13 +507,9 @@ def main() -> int:
         f":fontsdir='{ffmpeg_filter_path(fonts_dir)}'"
         if fonts_dir.is_dir() else ""
     )
-    subtitle_filter = f"subtitles='{subtitle_path}'{fonts_option}:force_style='{style}'"
-    overlay_filters = []
-    if ass_subtitle is not None:
-        overlay_filters.append(f"subtitles='{ffmpeg_filter_path(ass_subtitle)}'{fonts_option}")
-    if graphics_ass is not None:
-        overlay_filters.append(f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}")
-    graphics_filter = ",".join(overlay_filters) if overlay_filters else None
+    subtitle_filter, graphics_filter = build_subtitle_filter_chain(
+        subtitle, fonts_option, style, ass_subtitle, graphics_ass
+    )
     video_stream = next((stream for stream in source_metadata.get("streams", [])
                          if stream.get("codec_type") == "video"), {})
     source_fps = video_stream.get("avg_frame_rate")
@@ -566,11 +577,11 @@ def main() -> int:
                           "camera_motion": args.camera_motion},
         "source_probe": source_metadata,
         "render": metadata,
-        "subtitle_style": ({"format": "ASS", "source_file": str(ass_subtitle)} if ass_subtitle else
-            {"format": "SRT", "font": args.font, "font_size": args.font_size,
+        "subtitle_style": {"format": "SRT", "font": args.font, "font_size": args.font_size,
              "primary_color": args.primary_color, "outline_color": args.outline_color,
              "outline": args.outline, "shadow": args.shadow, "alignment": args.alignment,
-             "margin_v": args.margin_v, "bold": not args.no_bold}),
+             "margin_v": args.margin_v, "bold": not args.no_bold,
+             "animated_ass_overlay": str(ass_subtitle) if ass_subtitle else None},
         "validation": {"passed": True, "checks": ["video_stream", "dimensions", "duration", "audio_preservation", "non_empty_output"]},
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Draft: {output}")
