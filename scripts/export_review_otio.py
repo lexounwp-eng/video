@@ -6,11 +6,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
-from urllib.parse import quote
 
 
 def parse_rate(value: str) -> Fraction:
@@ -58,17 +58,26 @@ def rational_time(frames: int, rate: Fraction) -> dict:
 def build_timeline(plan: dict, rate: Fraction, source_path: Path) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
+    if not isinstance(rate, Fraction) or rate <= 0 or rate > 120:
+        raise ValueError("A valid frame rate is required.")
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain a non-empty segments list.")
+    try:
+        source_duration = float(plan["source_duration"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Edit plan must include a valid source_duration.") from exc
+    if not math.isfinite(source_duration) or source_duration <= 0:
+        raise ValueError("Edit plan source_duration must be finite and positive.")
+    expected_frames = seconds_to_frames(source_duration, rate)
+    if expected_frames <= 0:
+        raise ValueError("Source duration is shorter than one frame.")
+
     source_file = str(plan.get("source_file") or source_path.name)
     source_uri = source_path.resolve().as_uri()
-    source_duration = plan.get("source_duration")
-    expected_frames = seconds_to_frames(float(source_duration), rate) if source_duration is not None else None
-
     clips = []
-    cursor = 0
-    previous_source_out = None
+    previous_end_frame = 0
+
     for index, segment in enumerate(segments, start=1):
         if not isinstance(segment, dict):
             raise ValueError(f"Segment {index} must be an object.")
@@ -79,18 +88,23 @@ def build_timeline(plan: dict, rate: Fraction, source_path: Path) -> dict:
             source_out = float(segment["source_out"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Segment {index} has invalid source timing.") from exc
-        if not math.isfinite(source_in) or not math.isfinite(source_out) or source_in < 0 or source_out <= source_in:
+        if (not math.isfinite(source_in) or not math.isfinite(source_out)
+                or source_in < 0 or source_out <= source_in):
             raise ValueError(f"Segment {index} has invalid source timing.")
-        if previous_source_out is None and source_in > 0.05:
-            raise ValueError("Edit plan does not begin at the start of the source.")
-        if previous_source_out is not None and abs(source_in - previous_source_out) > 0.05:
-            raise ValueError("Edit plan contains a source gap or overlap.")
+
         start_frame = seconds_to_frames(source_in, rate)
         end_frame = seconds_to_frames(source_out, rate)
-        duration_frames = end_frame - start_frame
-        if duration_frames <= 0:
+        if start_frame != previous_end_frame:
+            if index == 1:
+                raise ValueError("Edit plan does not begin at source frame zero.")
+            raise ValueError(f"Edit plan contains a frame gap or overlap before segment {index}.")
+        if end_frame <= start_frame:
             raise ValueError(f"Segment {index} is shorter than one frame.")
-        clip = {
+        if end_frame > expected_frames:
+            raise ValueError(f"Segment {index} extends beyond the source duration.")
+
+        duration_frames = end_frame - start_frame
+        clips.append({
             "OTIO_SCHEMA": "Clip.2",
             "name": f"REVIEW {index:03d} - {Path(source_file).name}",
             "source_range": {
@@ -105,8 +119,7 @@ def build_timeline(plan: dict, rate: Fraction, source_path: Path) -> dict:
                 "available_range": {
                     "OTIO_SCHEMA": "TimeRange.1",
                     "start_time": rational_time(0, rate),
-                    "duration": rational_time(expected_frames, rate) if expected_frames is not None
-                                else rational_time(end_frame, rate),
+                    "duration": rational_time(expected_frames, rate),
                 },
                 "metadata": {},
             },
@@ -119,13 +132,19 @@ def build_timeline(plan: dict, rate: Fraction, source_path: Path) -> dict:
                     "transcript_text": str(segment.get("transcript_text") or ""),
                 }
             },
-        }
-        clips.append(clip)
-        cursor += duration_frames
-        previous_source_out = source_out
+        })
+        previous_end_frame = end_frame
 
-    if expected_frames is not None and abs(cursor - expected_frames) > max(1, round(float(rate) * 0.05)):
-        raise ValueError("Timeline duration does not match the complete source duration.")
+    if previous_end_frame != expected_frames:
+        raise ValueError("Timeline does not cover the complete source duration at frame precision.")
+    sequence_duration = plan.get("sequence_duration")
+    if sequence_duration is not None:
+        try:
+            sequence_frames = seconds_to_frames(float(sequence_duration), rate)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Edit plan sequence_duration is invalid.") from exc
+        if sequence_frames != expected_frames:
+            raise ValueError("Sequence duration does not match the complete source duration.")
 
     track = {
         "OTIO_SCHEMA": "Track.1",
@@ -162,7 +181,7 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if not shutil_which_ffprobe():
+    if not shutil.which("ffprobe"):
         print("ffprobe must be available on PATH.", file=sys.stderr)
         return 2
     if not args.input.is_file():
@@ -179,11 +198,6 @@ def main() -> int:
         return 2
     print(f"OpenTimelineIO review timeline: {args.output.resolve()} ({rate.numerator}/{rate.denominator} fps)")
     return 0
-
-
-def shutil_which_ffprobe() -> bool:
-    import shutil
-    return shutil.which("ffprobe") is not None
 
 
 if __name__ == "__main__":
