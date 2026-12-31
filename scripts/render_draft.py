@@ -327,6 +327,53 @@ def measure_loudnorm(source: Path, target_lufs: float, true_peak: float) -> dict
     return parse_loudnorm_measurements(result.stderr)
 
 
+def run_ffmpeg_with_progress(command: list[str], duration: float) -> int:
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Render duration must be finite and positive.")
+    progress_command = [command[0], "-progress", "pipe:1", "-nostats", *command[1:]]
+    process = subprocess.Popen(
+        progress_command,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+    )
+    if process.stdout is None:
+        return process.wait()
+    for line in process.stdout:
+        key, separator, raw_value = line.strip().partition("=")
+        if not separator:
+            continue
+        if key in {"out_time_us", "out_time_ms"}:
+            try:
+                seconds = int(raw_value) / 1_000_000
+            except (TypeError, ValueError, OverflowError):
+                continue
+            percent = max(0, min(99, round(seconds / duration * 100)))
+            print(
+                "KAVEH_PROGRESS:" + json.dumps({
+                    "event": "render_progress",
+                    "percent": percent,
+                    "elapsed_seconds": round(seconds, 3),
+                    "duration_seconds": round(duration, 3),
+                }),
+                flush=True,
+            )
+    return_code = process.wait()
+    if return_code == 0:
+        print(
+            "KAVEH_PROGRESS:" + json.dumps({
+                "event": "render_progress",
+                "percent": 100,
+                "elapsed_seconds": round(duration, 3),
+                "duration_seconds": round(duration, 3),
+            }),
+            flush=True,
+        )
+    return return_code
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
@@ -481,10 +528,14 @@ def main() -> int:
         command.extend(["-af", audio_filter])
     command.extend(["-movflags", "+faststart", str(output)])
     print(f"Rendering a full-length {args.width}x{args.height} draft ({args.fit_mode} fit, camera motion: {args.camera_motion}). Source media will not be changed.")
-    result = subprocess.run(command)
-    if result.returncode:
+    try:
+        render_return_code = run_ffmpeg_with_progress(command, source_duration)
+    except (OSError, ValueError) as error:
+        print(f"Could not start FFmpeg progress monitoring: {error}", file=sys.stderr)
+        return 2
+    if render_return_code:
         print("FFmpeg render failed. Check that this FFmpeg build includes libass.", file=sys.stderr)
-        return result.returncode
+        return render_return_code
 
     try:
         metadata = probe_media(output)
