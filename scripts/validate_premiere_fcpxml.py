@@ -41,9 +41,20 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         raise ValueError("Resource IDs must be unique.")
     if not formats or not assets:
         raise ValueError("FCPXML must define a format and a media asset.")
+    for fmt in formats.values():
+        frame_duration = parse_time(fmt.get("frameDuration", ""))
+        if frame_duration <= 0:
+            raise ValueError("Format frameDuration must be positive.")
+        try:
+            if int(fmt.get("width", "0")) <= 0 or int(fmt.get("height", "0")) <= 0:
+                raise ValueError("Format dimensions must be positive.")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Format dimensions must be positive integers.") from exc
     for asset in assets.values():
         if asset.get("format") not in formats:
             raise ValueError("An asset references an unknown format.")
+        if asset.get("hasVideo") != "1":
+            raise ValueError("The source asset must contain video.")
     projects = root.findall("./library/event/project")
     if len(projects) != 1:
         raise ValueError("Expected exactly one project inside the library.")
@@ -67,6 +78,8 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         ref = clip.get("ref")
         if ref not in asset_by_id:
             raise ValueError(f"Clip {number} references an unknown asset.")
+        if ref != "r2":
+            raise ValueError("All review clips must reference the single source-media asset.")
         offset = parse_time(clip.get("offset", ""))
         start = parse_time(clip.get("start", ""))
         duration = parse_time(clip.get("duration", ""))
@@ -82,6 +95,9 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     if len(assets) != 1:
         raise ValueError("Expected one external source-media asset.")
     asset = next(iter(assets.values()))
+    asset_duration = parse_time(asset.get("duration", ""))
+    if asset_duration != source_cursor:
+        raise ValueError("Clip source ranges do not exactly cover the source asset duration.")
     uri = asset.get("src", "")
     parsed = urlparse(uri)
     if parsed.scheme != "file":
@@ -99,12 +115,14 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         "version": root.get("version"),
         "clip_count": len(clips),
         "sequence_duration_seconds": float(sequence_duration),
+        "source_duration_seconds": float(asset_duration),
         "media_path": str(media_path.resolve()),
         "checks": [
             "FCPXML XML structure and version",
             "unique and resolvable resource references",
+            "valid video format and positive frame dimensions",
             "contiguous source and timeline clip ranges",
-            "exact sequence duration coverage",
+            "exact source asset and sequence coverage",
             "existing local source-media reference",
         ],
     }
