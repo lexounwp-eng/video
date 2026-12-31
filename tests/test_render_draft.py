@@ -175,6 +175,10 @@ class VideoFramingTests(unittest.TestCase):
     def test_rejects_invalid_dimensions_and_fit_mode(self):
         with self.assertRaises(ValueError):
             build_video_filter(0, 1080, "subtitles='captions.ass'")
+        with self.assertRaisesRegex(ValueError, "even"):
+            build_video_filter(1081, 1920, "subtitles='captions.ass'")
+        with self.assertRaisesRegex(ValueError, "even"):
+            build_video_filter(1080, 1921, "subtitles='captions.ass'")
         with self.assertRaises(ValueError):
             build_video_filter(1080, 1920, "subtitles='captions.ass'", fit_mode="stretch")
 
