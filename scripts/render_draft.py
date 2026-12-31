@@ -128,6 +128,8 @@ def build_video_filter(width: int, height: int, subtitle_filter: str,
                        graphics_filter: str | None = None, fit_mode: str = "crop") -> str:
     if width <= 0 or height <= 0:
         raise ValueError("Output dimensions must be positive.")
+    if width % 2 or height % 2:
+        raise ValueError("Output dimensions must be even for yuv420p encoding.")
     if fit_mode not in {"crop", "pad"}:
         raise ValueError("Fit mode must be 'crop' or 'pad'.")
     if fit_mode == "crop":
@@ -340,8 +342,8 @@ def main() -> int:
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("FFmpeg and ffprobe must both be available on PATH.", file=sys.stderr)
         return 2
-    if args.width <= 0 or args.height <= 0:
-        print("Width and height must be positive.", file=sys.stderr)
+    if args.width <= 0 or args.height <= 0 or args.width % 2 or args.height % 2:
+        print("Width and height must be positive even numbers for yuv420p output.", file=sys.stderr)
         return 2
     try:
         audio_filter = build_audio_filter(args.audio_normalization, args.target_lufs, args.true_peak)
