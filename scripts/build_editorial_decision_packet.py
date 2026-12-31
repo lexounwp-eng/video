@@ -97,7 +97,8 @@ def build_packet(report: dict) -> dict:
             risk = alternate.get("continuity_risk")
             if isinstance(alternate_scene, bool) or not isinstance(alternate_scene, int) or alternate_scene < 1 or alternate_scene == scene:
                 raise ValueError(f"Scene {scene} alternate {alternate_index} has an invalid source scene.")
-            if not 0 <= similarity <= 1 or not 0 <= rank <= 100 or risk not in {"low", "medium", "high"}:
+            if (not 0 <= similarity <= 1 or not 0 <= rank <= 100
+                    or not isinstance(risk, str) or risk not in {"low", "medium", "high"}):
                 raise ValueError(f"Scene {scene} alternate {alternate_index} has invalid ranking metadata.")
             if alternate.get("requires_human_approval") is not True or alternate.get("applied") is not False:
                 raise ValueError(f"Scene {scene} alternate {alternate_index} must remain unapplied and require human approval.")
