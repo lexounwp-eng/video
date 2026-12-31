@@ -266,6 +266,10 @@ class StudioWindow(QMainWindow):
         self.tool_status.setReadOnly(True)
         self.tool_status.setMaximumHeight(145)
         engine_box.addWidget(self.tool_status)
+        self.tool_progress = QProgressBar()
+        self.tool_progress.setRange(0, 100)
+        self.tool_progress.setValue(0)
+        engine_box.addWidget(self.tool_progress)
         layout.addWidget(engine)
 
         apps, apps_box = self._panel("نرم‌افزارهای بیرونی", "مسیر برنامه‌ها در config محلی ذخیره می‌شود و برای هر سیستم جداگانه است.")
@@ -323,6 +327,8 @@ class StudioWindow(QMainWindow):
         installer = self.root / "scripts" / "install_project_node.py"
         self.tool_process = QProcess(self)
         self.tool_action_after_finish = "refresh_tools"
+        self.tool_progress.setRange(0, 100)
+        self.tool_progress.setValue(0)
         self.tool_process.setWorkingDirectory(str(self.root))
         self.tool_process.setProgram(str(python))
         self.tool_process.setArguments([str(installer), "--workspace", str(self.root)])
@@ -344,6 +350,11 @@ class StudioWindow(QMainWindow):
             return
         self.tool_process = QProcess(self)
         self.tool_action_after_finish = after_finish
+        if arguments and arguments[0] == "install":
+            self.tool_progress.setRange(0, 0)
+        else:
+            self.tool_progress.setRange(0, 100)
+            self.tool_progress.setValue(0)
         self.tool_process.setWorkingDirectory(str(self.root / "motion" / "remotion"))
         environment = QProcessEnvironment.systemEnvironment()
         environment.insert("npm_config_cache", str(self.root / "tools" / "node" / "npm-cache"))
@@ -379,6 +390,8 @@ class StudioWindow(QMainWindow):
         action = self.tool_action_after_finish
         self.tool_action_after_finish = None
         success = exit_code == 0 and exit_status == QProcess.NormalExit
+        self.tool_progress.setRange(0, 100)
+        self.tool_progress.setValue(100 if success else 0)
         self._log(f"پایان ابزار داخلی؛ exit_code={exit_code}; success={success}")
         self._check_toolchain()
         if success and action == "launch_remotion":
@@ -388,6 +401,12 @@ class StudioWindow(QMainWindow):
         if self.tool_process:
             data = bytes(self.tool_process.readAllStandardOutput()).decode("utf-8", errors="replace")
             for line in data.splitlines():
+                if line.startswith("DOWNLOAD_PROGRESS:"):
+                    try:
+                        self.tool_progress.setRange(0, 100)
+                        self.tool_progress.setValue(max(0, min(100, int(line.split(":", 1)[1]))))
+                    except ValueError:
+                        pass
                 self._log("[Tool] " + line)
 
     def _choose_external_app(self, key: str, label: str) -> None:
