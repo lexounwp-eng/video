@@ -99,31 +99,36 @@ def group_ocr_words(data: dict[str, Any], frame_width: int, frame_height: int) -
 
 def estimate_text_color(frame: Any, box: dict[str, Any]) -> str | None:
     """Estimate glyph fill color against the local border background; return only clear contrasts."""
-    import cv2
-    import numpy as np
+    import math
+    from statistics import median
 
     x, y = int(box["x"]), int(box["y"])
     width, height = int(box["width"]), int(box["height"])
     if width < 4 or height < 4:
         return None
-    crop = frame[max(0, y):y + height, max(0, x):x + width]
-    if crop.size == 0 or crop.shape[0] < 3 or crop.shape[1] < 3:
+    y0, x0 = max(0, y), max(0, x)
+    crop = [list(frame[row][x0:x0 + width]) for row in range(y0, y0 + height)]
+    if len(crop) < 3 or not crop or len(crop[0]) < 3:
         return None
 
-    border = np.concatenate((
-        crop[0, :, :], crop[-1, :, :],
-        crop[:, 0, :], crop[:, -1, :],
-    ), axis=0)
-    background = np.median(border, axis=0)
-    distances = np.linalg.norm(crop.astype(np.float32) - background, axis=2)
-    threshold = max(22.0, float(np.percentile(distances, 82)))
-    glyph_pixels = crop[distances >= threshold]
-    if glyph_pixels.shape[0] < max(6, int(crop.shape[0] * crop.shape[1] * 0.015)):
+    border = list(crop[0]) + list(crop[-1])
+    border.extend(row[0] for row in crop)
+    border.extend(row[-1] for row in crop)
+    background = [median(float(pixel[channel]) for pixel in border) for channel in range(3)]
+    distances = [
+        (math.sqrt(sum((float(pixel[channel]) - background[channel]) ** 2
+                       for channel in range(3))), pixel)
+        for row in crop for pixel in row
+    ]
+    ordered = sorted(distance for distance, _ in distances)
+    threshold = max(22.0, ordered[min(len(ordered) - 1, int((len(ordered) - 1) * 0.82))])
+    glyph_pixels = [pixel for distance, pixel in distances if distance >= threshold]
+    if len(glyph_pixels) < max(6, int(len(crop) * len(crop[0]) * 0.015)):
         return None
 
-    color = np.median(glyph_pixels, axis=0)
-    bg_luma = float(cv2.cvtColor(np.uint8([[background]]), cv2.COLOR_BGR2GRAY)[0, 0])
-    fg_luma = float(cv2.cvtColor(np.uint8([[color]]), cv2.COLOR_BGR2GRAY)[0, 0])
+    color = [median(float(pixel[channel]) for pixel in glyph_pixels) for channel in range(3)]
+    bg_luma = 0.114 * background[0] + 0.587 * background[1] + 0.299 * background[2]
+    fg_luma = 0.114 * color[0] + 0.587 * color[1] + 0.299 * color[2]
     if abs(fg_luma - bg_luma) < 55:
         return None
     rgb = [int(round(value)) for value in color[::-1]]
