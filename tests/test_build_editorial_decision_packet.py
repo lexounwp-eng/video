@@ -74,6 +74,20 @@ class EditorialDecisionPacketTests(unittest.TestCase):
         row = dict(self.report["scenes"][0], pacing_review_hint=[])
         with self.assertRaisesRegex(ValueError, "pacing review hint"):
             build_packet({**self.report, "scenes": [row]})
+    def test_rejects_invalid_best_reference_metadata(self):
+        for field, value in (("reference_scene", 0), ("visual_similarity", 1.5), ("reference_timestamp", -1)):
+            row = dict(self.report["scenes"][1])
+            row["closest_reference_scenes"] = [{
+                "reference_scene": 4, "visual_similarity": 0.9, "reference_timestamp": 12.5, field: value,
+            }]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                build_packet({**self.report, "scenes": [row]})
+
+    def test_rejects_invalid_source_metadata(self):
+        with self.assertRaisesRegex(ValueError, "Source file"):
+            build_packet({**self.report, "source_file": []})
+        with self.assertRaisesRegex(ValueError, "Source duration"):
+            build_packet({**self.report, "source_duration": 0})
     def test_rejects_malformed_proposal_lists(self):
         row = dict(self.report["scenes"][0], alternate_shot_proposals=[None])
         report = {**self.report, "scenes": [row]}
