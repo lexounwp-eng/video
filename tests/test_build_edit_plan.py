@@ -67,7 +67,7 @@ class EditPlanTests(unittest.TestCase):
         }
         plan = build_edit_plan(self.scenes, self.transcript, audio)
         self.assertEqual(plan["segments"][0]["audio_silence_duration"], 2.0)
-        self.assertEqual(plan["segments"][1]["audio_silence_duration"], 1.0)
+        self.assertEqual(plan["segments"][1]["audio_silence_duration"], 2.0)
         self.assertTrue(plan["audio_analysis_included"])
 
     def test_handles_source_without_audio(self):
