@@ -99,7 +99,7 @@ After exporting the Premiere review timeline, the pipeline automatically runs `v
 python scripts\\validate_premiere_fcpxml.py --fcpxml "Out\\Analysis\\edit_plan\\<source>_premiere.fcpxml" --input "خام\\<source>.mp4"
 ```
 
-This is a structural preflight, not a substitute for importing the file in the installed Premiere Pro version. Import via **File → Import**, relink media if prompted, then use **File → Save As** to create a native `.prproj` project. Native Premiere and After Effects project generation is not implemented yet.
+This is a structural preflight, not a substitute for importing the file in the installed Premiere Pro version. To create a native `.prproj`, run `adobe/import_fcpxml_to_prproj.jsx` inside Premiere through a supported ExtendScript host (for example, the VS Code Adobe ExtendScript Debugger or a CEP panel), then select the FCPXML and a new project destination. The helper uses Premiere's `app.openFCPXML(path, projPath)` API, refuses to overwrite an existing project, and verifies that a non-empty PRPROJ file was created. Premiere must be running; this is not a headless operation. Review the resulting sequence and media links before editing. See `adobe/README.md` for instructions. Native After Effects project generation remains unimplemented.
 
 ## Current limits
 
