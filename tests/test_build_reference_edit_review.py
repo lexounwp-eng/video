@@ -1,0 +1,94 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_reference_edit_review import build_html, build_review
+
+
+class ReferenceEditReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {
+            "source_file": "source.mp4",
+            "source_duration": 4,
+            "segments": [
+                {"segment": 1, "source_in": 0, "source_out": 2,
+                 "transcript_text": "متن فارسی <script>",
+                 "transcript_segment_ids": [1],
+                 "speech_pause_candidates": [{"start": 1, "end": 1.5, "suggested_action": "KEEP_OR_REVIEW"}],
+                 "audio_silence_intervals": [],
+                 "decision": "REVIEW", "requires_human_review": True},
+                {"segment": 2, "source_in": 2, "source_out": 4,
+                 "transcript_text": "ادامه متن", "transcript_segment_ids": [2],
+                 "speech_pause_candidates": [], "audio_silence_intervals": [],
+                 "decision": "REVIEW", "requires_human_review": True},
+            ],
+        }
+        self.rhythm = {"pacing_guidance": {"source_scene_guidance": [
+            {"source_scene": 1, "reference_duration_category": "within_reference_middle_range",
+             "review_hint": "Review the shot."},
+            {"source_scene": 2, "reference_duration_category": "longer_than_reference_typical",
+             "review_hint": "Review the long shot."},
+        ]}}
+        self.visual = {
+            "matches": [
+                {"source_scene": 1, "closest_reference_scenes": [
+                    {"reference_scene": 3, "reference_timestamp": 1.2, "distance": 0.1,
+                     "visual_similarity": 0.9, "reference_file": "ref.jpg"}]},
+                {"source_scene": 2, "closest_reference_scenes": []},
+            ],
+            "sequence_alignment": {"path": [
+                {"source_scene": 1, "reference_scene": 3, "alignment_distance": 0.12},
+                {"source_scene": 2, "reference_scene": 4, "alignment_distance": 0.2},
+            ]},
+        }
+
+    def test_combines_visual_pacing_transcript_and_pause_context(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        self.assertEqual(report["scene_count"], 2)
+        first = report["scenes"][0]
+        self.assertEqual(first["transcript_text"], "متن فارسی <script>")
+        self.assertEqual(first["closest_reference_scenes"][0]["reference_scene"], 3)
+        self.assertEqual(first["sequence_alignment"]["reference_scene"], 3)
+        self.assertEqual(first["pacing_category"], "within_reference_middle_range")
+        self.assertEqual(first["speech_pause_candidates"][0]["suggested_action"], "KEEP_OR_REVIEW")
+        self.assertEqual(report["automatic_edits_applied"], 0)
+        self.assertTrue(report["requires_human_review"])
+
+    def test_html_escapes_transcript_and_displays_review_sections(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        page = build_html(report, Path("review.html"))
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script>", page)
+        self.assertIn("Closest visual references", page)
+        self.assertIn("Speech pauses for review", page)
+        self.assertIn("no automatic cuts", page)
+
+    def test_rejects_missing_scene_coverage(self):
+        visual = {**self.visual, "matches": self.visual["matches"][:1]}
+        with self.assertRaisesRegex(ValueError, "do not cover"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_duplicate_scene_ids(self):
+        visual = {**self.visual, "matches": [
+            self.visual["matches"][0], self.visual["matches"][0]
+        ]}
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_invalid_segment_timing(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 1.5},
+        ]}
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            build_review(plan, self.rhythm, self.visual)
+
+    def test_rejects_missing_alignment_pair(self):
+        visual = {**self.visual, "sequence_alignment": {"path": self.visual["sequence_alignment"]["path"][:1]}}
+        with self.assertRaisesRegex(ValueError, "do not cover"):
+            build_review(self.plan, self.rhythm, visual)
+
+
+if __name__ == "__main__":
+    unittest.main()
