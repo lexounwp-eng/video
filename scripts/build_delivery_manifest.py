@@ -27,8 +27,11 @@ def build_manifest(
     source = source.resolve()
     if not source.is_file():
         raise ValueError(f"Source media does not exist: {source}")
-    if run_started_at is not None and (not math.isfinite(run_started_at) or run_started_at <= 0):
-        raise ValueError("Run start timestamp must be finite and positive.")
+    if run_started_at is not None:
+        if isinstance(run_started_at, bool) or not isinstance(run_started_at, (int, float)):
+            raise ValueError("Run start timestamp must be a number.")
+        if not math.isfinite(run_started_at) or run_started_at <= 0:
+            raise ValueError("Run start timestamp must be finite and positive.")
     if has_reference and reference is None:
         raise ValueError("A reference path is required when reference artifacts are requested.")
     if reference is not None:
@@ -45,14 +48,19 @@ def build_manifest(
 
     def add(name: str, path: Path, category: str, required: bool = True,
             requested: bool = True, note: str = "") -> None:
+        stat = None
         if not requested:
             status = "not_requested"
             size = None
         elif path.is_file():
             stat = path.stat()
             size = stat.st_size
-            status = ("stale" if run_started_at is not None
-                      and stat.st_mtime < run_started_at - 2.0 else "available")
+            if size == 0:
+                status = "empty"
+            elif run_started_at is not None and stat.st_mtime < run_started_at - 2.0:
+                status = "stale"
+            else:
+                status = "available"
         else:
             status = "missing"
             size = None
@@ -67,7 +75,7 @@ def build_manifest(
             "status": status,
             "required": bool(required and requested),
             "size_bytes": size,
-            "modified_timestamp": stat.st_mtime if requested and path.is_file() else None,
+            "modified_timestamp": stat.st_mtime if stat is not None else None,
             "note": note,
         })
 
@@ -157,6 +165,7 @@ def build_manifest(
             "available": sum(item["status"] == "available" for item in artifacts),
             "missing": sum(item["status"] == "missing" for item in artifacts),
             "stale": sum(item["status"] == "stale" for item in artifacts),
+            "empty": sum(item["status"] == "empty" for item in artifacts),
             "not_requested": sum(item["status"] == "not_requested" for item in artifacts),
             "required": sum(item["required"] for item in artifacts),
         },
@@ -202,6 +211,7 @@ th{{background:#f3f4f6}}code{{overflow-wrap:anywhere}}.muted{{color:#555}}
 <p><strong>Available:</strong> {manifest['summary']['available']} |
 <strong>Missing:</strong> {manifest['summary']['missing']} |
 <strong>Stale:</strong> {manifest['summary'].get('stale', 0)} |
+<strong>Empty:</strong> {manifest['summary'].get('empty', 0)} |
 <strong>Not requested:</strong> {manifest['summary']['not_requested']}</p>
 {('<h2>Required items missing or stale</h2><ul>'+missing+'</ul>') if missing else ''}
 <table><thead><tr><th>Artifact</th><th>Status</th><th>Path</th><th>Size</th><th>Notes</th></tr></thead>
