@@ -35,7 +35,7 @@ cd /d "E:\\AI Video Editing"
 python scripts\\run_pipeline.py
 ```
 
-This runs media inventory, FFmpeg scene-boundary analysis, one midpoint keyframe per scene, audio level and silence analysis, Persian transcription with Whisper `small`, a conservative reviewable edit plan, and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
+This runs media inventory, FFmpeg scene-boundary analysis, one midpoint keyframe per scene, audio level and silence analysis, Persian transcription with Whisper `small`, a conservative reviewable edit plan, Persian subtitle cleanup/wrapping, and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
 
 Useful alternatives:
 
@@ -54,7 +54,7 @@ python scripts\\transcribe_media.py --model small
 python scripts\\render_draft.py
 ```
 
-Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`. Scene midpoint thumbnails and a `keyframes.json` manifest are saved under `Out\\Analysis\\keyframes`. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. A reviewable edit plan combining scene intervals, transcript cues, and detected silence overlaps is saved under `Out\\Analysis\\edit_plan`; it preserves all source footage and marks every segment for human review. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
+Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`. Scene midpoint thumbnails and a `keyframes.json` manifest are saved under `Out\\Analysis\\keyframes`. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. A reviewable edit plan combining scene intervals, transcript cues, and detected silence overlaps is saved under `Out\\Analysis\\edit_plan`; it preserves all source footage and marks every segment for human review. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. A normalized, wrapped `_clean.srt` plus a preparation report is generated separately; the original Whisper transcript remains unchanged and the cleaned SRT is used for draft rendering. Draft MP4 and its verification report are saved under `Out\\Drafts`.
 
 ## Current limits
 
