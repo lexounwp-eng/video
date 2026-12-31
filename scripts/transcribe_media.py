@@ -32,6 +32,12 @@ def srt_time(seconds: float) -> str:
     return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
 
 
+def load_whisper_model(whisper_module: Any, model_name: str, workspace: Path) -> Any:
+    model_folder = workspace / "models" / "whisper"
+    model_folder.mkdir(parents=True, exist_ok=True)
+    return whisper_module.load_model(model_name, download_root=str(model_folder))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Transcribe a source video locally.")
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
@@ -71,7 +77,7 @@ def main() -> int:
         return 2
 
     print(f"Loading Whisper model: {args.model}")
-    model = whisper.load_model(args.model)
+    model = load_whisper_model(whisper, args.model, workspace)
     print(f"Transcribing locally: {source.name}")
     result: dict[str, Any] = model.transcribe(
         str(source),
