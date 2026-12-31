@@ -93,10 +93,11 @@ class PipelinePreflightOrderTests(unittest.TestCase):
                 patch("run_pipeline.__file__", str(scripts / "run_pipeline.py")),
                 patch("run_pipeline.sys.argv", ["run_pipeline.py", "--graphics-config", str(config)]),
                 patch("run_pipeline.shutil.which", side_effect=["ffmpeg", "ffprobe"]),
-                patch("run_pipeline.get_media_duration", return_value=10),
+                patch("run_pipeline.get_media_duration", return_value=10) as get_duration,
                 patch("run_pipeline.run_step") as run_step,
             ):
                 self.assertEqual(run_pipeline.main(), 2)
+                get_duration.assert_called_once_with(source, "ffprobe")
                 run_step.assert_not_called()
 
     def test_reference_is_validated_before_any_analysis_stage(self):
