@@ -2,7 +2,7 @@
 
 ## Design principles
 
-- Local-first: media stays on the user's computer.
+- Local-first: source media stays on the user's computer.
 - Non-destructive: never overwrite source footage.
 - Reproducible: analysis and edit decisions are saved as JSON.
 - Reference-driven: decisions are based on measured reference properties, not assumptions.
@@ -12,33 +12,35 @@
 
 | Component | Responsibility |
 |---|---|
-| Python | Orchestration, metadata, edit-plan generation |
+| Python | Orchestration, metadata, transcription, edit-plan generation |
 | FFmpeg / ffprobe | Media inspection, frame sampling, audio/video processing |
-| Whisper (optional) | Speech-to-text and timestamped segments |
-| Premiere Pro / After Effects | Final editorial refinement and editable project |
-| GitHub | Version control for scripts and documentation only |
+| Whisper | Local speech-to-text and timestamped segments |
+| Premiere Pro / After Effects | Final editorial refinement; project automation is not implemented |
+| GitHub | Version control for scripts, documentation, and selected analysis images |
 
 ## Workspace
 
-The Git repository lives in `AI Video Editing/video`. The sibling folders `خام`, `رفرنس`, and `Out` are local runtime data and are excluded from version control.
+The repository root is `E:\\AI Video Editing`. The `خام` and `رفرنس` folders contain local source videos and are never uploaded. Video/audio extensions are ignored by Git. `Out/Analysis` contains JSON and contact-sheet images; those images may be committed for remote review. Transcription outputs remain local unless explicitly selected for sharing.
 
-## Planned data flow
+## Data flow
 
 ```text
-Source footage ─┐
-                ├─> Media analysis ─> Reference breakdown
-Reference video ┘                         │
-                                         v
-Speech transcript ─────────────────> Edit decision list
-                                         │
-                              ┌──────────┴──────────┐
-                              v                     v
-                         FFmpeg draft         Adobe project
-                              └──────────┬──────────┘
-                                         v
-                                  Review / revision
+Source video ─┐
+              ├─> Metadata + contact sheets ─> Reference breakdown
+Reference ────┘                                      │
+                                                    v
+Local Whisper transcript ─────────────────────> Edit decision list
+                                                    │
+                                         ┌──────────┴──────────┐
+                                         v                     v
+                                    FFmpeg draft         Adobe project
+                                         └──────────┬──────────┘
+                                                    v
+                                             Review / revision
 ```
 
 ## Current implementation
 
-Only media inventory and contact-sheet generation are implemented initially. Automatic reference matching, EDL generation, rendering templates, and Adobe project generation remain planned work and must be validated independently.
+- Media metadata and contact-sheet generation: implemented.
+- Local Whisper transcription to JSON, SRT, and TXT: implemented.
+- Automatic reference matching, EDL generation, rendering templates, and Adobe project generation: not implemented yet.
