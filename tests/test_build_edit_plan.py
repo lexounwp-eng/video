@@ -179,6 +179,27 @@ class EditPlanTests(unittest.TestCase):
         )
         self.assertEqual(plan["review_summary"]["speech_pause_candidate_duration_seconds"], 4.0)
 
+    def test_marks_only_long_silence_backed_pauses_as_trim_review(self):
+        speech_map = {"duration_seconds": 10.0, "pause_candidates": [
+            {"start": 0, "end": 1, "kind": "leading", "silence_overlap_seconds": 0.8},
+            {"start": 3, "end": 5, "kind": "between_cues", "silence_overlap_seconds": 0.4},
+            {"start": 9, "end": 10, "kind": "trailing", "silence_overlap_seconds": 0.9},
+        ]}
+        plan = build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
+        pauses = [p for segment in plan["segments"] for p in segment["speech_pause_candidates"]]
+        self.assertEqual(pauses[0]["suggested_action"], "REVIEW_POSSIBLE_TRIM")
+        self.assertEqual(pauses[1]["suggested_action"], "KEEP_OR_REVIEW")
+        self.assertEqual(pauses[2]["suggested_action"], "KEEP_OR_REVIEW")
+        self.assertTrue(all(p["requires_human_review"] for p in pauses))
+
+    def test_validates_speech_pause_proposal_thresholds(self):
+        for value in (0, -1, float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "speech_pause_review_min"):
+                build_edit_plan(self.scenes, self.transcript, speech_pause_review_min=value)
+        for value in (-0.1, 1.1, float("nan")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "silence_overlap_ratio"):
+                build_edit_plan(self.scenes, self.transcript, silence_overlap_ratio=value)
+
     def test_rejects_speech_map_duration_mismatch(self):
         with self.assertRaisesRegex(ValueError, "Speech map duration"):
             build_edit_plan(self.scenes, self.transcript,
