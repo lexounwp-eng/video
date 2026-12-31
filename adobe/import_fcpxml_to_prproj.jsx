@@ -64,9 +64,17 @@
             return;
         }
 
+        if (!app.project || !app.project.sequences
+                || typeof app.project.sequences.numSequences !== "number"
+                || app.project.sequences.numSequences < 1) {
+            fail("Premiere created a project file, but no editable sequence was detected in the active project. Do not treat this as a successful timeline import.");
+            return;
+        }
+
         alert(
             "Native Premiere project created and verified.\n" +
-            (typeof app.isDocument === "function" ? "Premiere recognizes the project file.\n\n" : "\n") +
+            (typeof app.isDocument === "function" ? "Premiere recognizes the project file.\n" : "") +
+            "Sequence count: " + app.project.sequences.numSequences + "\n\n" +
             projectFile.fsName +
             "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
         );
