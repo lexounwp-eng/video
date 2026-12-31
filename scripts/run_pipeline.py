@@ -97,7 +97,7 @@ def main() -> int:
             if code:
                 return code
         else:
-            print("\\nNo reference video found in the رفرنس folder; cadence comparison skipped.")
+            print("\nNo reference video found in the رفرنس folder; cadence comparison skipped.")
 
         keyframes = [
             python, str(workspace / "scripts" / "extract_scene_keyframes.py"),
