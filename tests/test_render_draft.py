@@ -71,6 +71,24 @@ class RenderDraftTests(unittest.TestCase):
         self.assertIn("captions.srt", subtitle)
         self.assertLess(overlay.index("phrases.ass"), overlay.index("graphics.ass"))
 
+    def test_complete_reference_ass_replaces_srt_rendering(self):
+        subtitle, overlay = build_subtitle_filter_chain(
+            Path("captions.srt"), ":fontsdir='fonts'", "FontSize=54",
+            caption_ass=Path("reference_style.ass")
+        )
+        self.assertIn("reference_style.ass", subtitle)
+        self.assertNotIn("captions.srt", subtitle)
+        self.assertIsNone(overlay)
+
+    def test_complete_reference_ass_can_keep_optional_graphics_above_it(self):
+        subtitle, overlay = build_subtitle_filter_chain(
+            Path("captions.srt"), "", "FontSize=54",
+            graphics_ass=Path("graphics.ass"),
+            caption_ass=Path("reference_style.ass")
+        )
+        self.assertIn("reference_style.ass", subtitle)
+        self.assertIn("graphics.ass", overlay)
+
 
 
 
