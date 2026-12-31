@@ -21,6 +21,17 @@ def validate_model_directory(path: Path) -> None:
         )
 
 
+def has_audio_stream(source: Path, ffprobe: str) -> bool:
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=index", "-of", "csv=p=0", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "Could not inspect source audio streams.")
+    return bool(result.stdout.strip())
+
+
 def enhance_audio(source: Path, output: Path, model_dir: Path) -> dict:
     validate_model_directory(model_dir)
     try:
@@ -37,6 +48,8 @@ def enhance_audio(source: Path, output: Path, model_dir: Path) -> dict:
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
         raise RuntimeError("FFmpeg and ffprobe are required for DeepFilterNet audio enhancement.")
+    if not has_audio_stream(source, ffprobe):
+        raise RuntimeError("Source video has no audio stream.")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="deepfilternet-", dir=str(output.parent)) as temp_dir:
@@ -92,7 +105,11 @@ def main() -> int:
         report = enhance_audio(source, output, model_dir)
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)
-        return 3 if "runtime is missing" in str(exc) else 2
+        if "runtime is missing" in str(exc):
+            return 3
+        if "no audio stream" in str(exc):
+            return 4
+        return 2
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
