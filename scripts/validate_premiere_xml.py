@@ -87,9 +87,42 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     file_duration = int(file_node.findtext("duration", "-1"))
     if file_duration != sequence_duration or source_cursor != file_duration:
         raise ValueError("Source clip ranges do not exactly cover the source media duration.")
+
+    audio_node = media.find("audio")
+    audio_clip_count = 0
+    if audio_node is not None:
+        try:
+            output_channels = int(audio_node.findtext("numOutputChannels", "0"))
+        except ValueError as exc:
+            raise ValueError("Audio output channel count is invalid.") from exc
+        if output_channels <= 0:
+            raise ValueError("Audio output channel count must be positive.")
+        audio_tracks = audio_node.findall("track")
+        if len(audio_tracks) != 1:
+            raise ValueError("Review timeline must contain exactly one audio track when audio is declared.")
+        audio_clips = audio_tracks[0].findall("clipitem")
+        if len(audio_clips) != len(clips):
+            raise ValueError("Audio and video tracks must contain the same number of clips.")
+        for index, (audio_clip, video_clip) in enumerate(zip(audio_clips, clips), 1):
+            try:
+                audio_timing = tuple(int(audio_clip.findtext(tag, "-1"))
+                                     for tag in ("in", "out", "start", "end", "duration"))
+                video_timing = tuple(int(video_clip.findtext(tag, "-1"))
+                                     for tag in ("in", "out", "start", "end", "duration"))
+            except ValueError as exc:
+                raise ValueError(f"Audio clip {index} has invalid frame timing.") from exc
+            if audio_timing != video_timing:
+                raise ValueError(f"Audio clip {index} does not match its corresponding video clip timing.")
+            audio_file = audio_clip.find("file")
+            if audio_file is None or audio_file.get("id") != next(iter(file_ids)):
+                raise ValueError(f"Audio clip {index} does not reference the shared source media.")
+            audio_clip_count += 1
+
     if rate <= 0:
         raise ValueError("Invalid sequence frame rate.")
     return {"valid": True, "version": root.get("version"), "clip_count": len(clips),
+            "audio_clip_count": audio_clip_count,
+            "has_audio_track": audio_node is not None,
             "sequence_duration_frames": sequence_duration,
             "sequence_duration_seconds": float(Fraction(sequence_duration, 1) / rate),
             "frame_rate": str(rate), "media_path": str(media_path.resolve())}
