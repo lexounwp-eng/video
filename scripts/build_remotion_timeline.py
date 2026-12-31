@@ -21,7 +21,8 @@ def finite_number(value, label: str) -> float:
 def build_props(plan: dict, source: Path, fps: int = 50,
                 width: int = 1920, height: int = 1080,
                 reference_review: dict | None = None,
-                visual_style: dict | None = None) -> dict:
+                visual_style: dict | None = None,
+                reference_motion: dict | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     if not source.is_file():
@@ -173,6 +174,42 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                 if match["applicable"] and similarity >= 0.5 else None
             )
 
+    text_tracks = []
+    if reference_motion is not None:
+        visual = reference_motion.get("visual") if isinstance(reference_motion, dict) else None
+        if not isinstance(visual, dict) or not isinstance(visual.get("text_motion_tracks"), list):
+            raise ValueError("Reference-motion report must contain visual.text_motion_tracks.")
+        for track in visual["text_motion_tracks"]:
+            if not isinstance(track, dict):
+                raise ValueError("Reference-motion report contains an invalid text track.")
+            first_seen = finite_number(track.get("first_seen_seconds"), "Text track start")
+            last_seen = finite_number(track.get("last_seen_seconds"), "Text track end")
+            x = finite_number(track.get("last_x"), "Text track horizontal position")
+            y = finite_number(track.get("last_y"), "Text track vertical position")
+            width_ratio = finite_number(track.get("width_ratio"), "Text track width")
+            height_ratio = finite_number(track.get("height_ratio"), "Text track height")
+            confidence = finite_number(track.get("average_ocr_confidence"), "Text OCR confidence")
+            samples = track.get("samples")
+            motion = track.get("estimated_motion")
+            if (first_seen < 0 or last_seen < first_seen or not 0 <= x <= 1 or not 0 <= y <= 1
+                    or not 0 < width_ratio <= 1 or not 0 < height_ratio <= 1
+                    or not 0 <= confidence <= 100 or isinstance(samples, bool)
+                    or not isinstance(samples, int) or samples < 1
+                    or motion not in {"moves_up", "moves_down", "mostly_static"}):
+                raise ValueError("Reference-motion text track contains invalid geometry or timing.")
+            if samples >= 2 and confidence >= 50:
+                text_tracks.append({
+                    "startSeconds": round(first_seen, 3),
+                    "endSeconds": round(last_seen, 3),
+                    "x": round(x, 4), "y": round(y, 4),
+                    "widthRatio": round(width_ratio, 4),
+                    "heightRatio": round(height_ratio, 4),
+                    "motion": motion,
+                    "confidence": round(confidence, 1),
+                    "samples": samples,
+                    "requiresHumanReview": True,
+                })
+
     clips = []
     sequence_cursor = 0.0
     source_cursor = 0.0
@@ -204,6 +241,22 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             raise ValueError(f"Segment {index} transcript_text must be a string.")
         reference_data = reference_by_scene.get(index, {})
         color_adjustment = color_by_scene.get(index)
+        text_style = None
+        reference_timestamp = reference_data.get("referenceTimestampSeconds")
+        if reference_timestamp is not None and text_tracks:
+            nearest_track = min(
+                text_tracks,
+                key=lambda track: max(
+                    track["startSeconds"] - reference_timestamp,
+                    reference_timestamp - track["endSeconds"], 0
+                ),
+            )
+            distance = max(
+                nearest_track["startSeconds"] - reference_timestamp,
+                reference_timestamp - nearest_track["endSeconds"], 0
+            )
+            if distance <= 1.5:
+                text_style = nearest_track
         for cue in reference_data.get("reviewCues", []):
             if (cue["startSeconds"] < source_in - 0.05
                     or cue["endSeconds"] > source_out + 0.05):
@@ -218,6 +271,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             "sourceOutSeconds": round(source_out, 3),
             "transcriptText": transcript,
             **({"colorAdjustment": color_adjustment} if color_adjustment is not None else {}),
+            **({"referenceTextStyle": text_style} if text_style is not None else {}),
             **reference_data,
         })
         source_cursor = source_out
@@ -255,6 +309,8 @@ def main() -> int:
                         help="Optional consolidated source/reference review JSON")
     parser.add_argument("--visual-style", type=Path,
                         help="Optional visual-style comparison JSON for conservative per-scene color matching")
+    parser.add_argument("--reference-motion", type=Path,
+                        help="Optional OCR text geometry and motion analysis from the reference video")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
