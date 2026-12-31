@@ -33,8 +33,15 @@ class PremiereMarkerValidationTests(unittest.TestCase):
 
     def write(self):
         self.report.write_text(json.dumps(self.data), encoding="utf-8")
+
+        def format_time(value):
+            try:
+                return f"{value:.3f}"
+            except (OverflowError, ValueError):
+                return "invalid"
+
         self.tsv.write_text(
-            "".join("\t".join((f'{m["time"]:.3f}', f'{m["duration"]:.3f}',
+            "".join("\t".join((format_time(m["time"]), format_time(m["duration"]),
                                    m["name"], m["comments"])) + "\n"
                     for m in self.data["markers"]),
             encoding="utf-8",
