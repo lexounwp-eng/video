@@ -241,6 +241,88 @@ def update_review_status(project: dict, track_id: str, clip_id: str,
     raise ValueError("Timeline track was not found.")
 
 
+
+def review_decisions_payload(project: dict) -> dict:
+    """Create a portable sidecar for human review decisions."""
+    if not isinstance(project, dict) or project.get("schema") != "kaveh-video-timeline":
+        raise ValueError("Unsupported timeline project.")
+    metadata = project.get("project", {})
+    decisions = []
+    for track in project.get("tracks", []):
+        for clip in track.get("clips", []):
+            if clip.get("requires_human_review") is True:
+                decisions.append({
+                    "track_id": track.get("id"),
+                    "clip_id": clip.get("id"),
+                    "status": clip.get("review_status", "pending"),
+                    "reviewed_at": clip.get("reviewed_at"),
+                    "note": clip.get("review_note", ""),
+                })
+    return {
+        "schema": "kaveh-video-review-decisions",
+        "schema_version": 1,
+        "source_uri": metadata.get("source_uri"),
+        "duration_frames": metadata.get("duration_frames"),
+        "frame_rate": metadata.get("frame_rate"),
+        "decisions": decisions,
+    }
+
+
+def apply_review_decisions(project: dict, payload: dict) -> dict:
+    """Restore decisions only when the sidecar belongs to this exact timeline identity."""
+    expected = review_decisions_payload(project)
+    if (not isinstance(payload, dict)
+            or payload.get("schema") != "kaveh-video-review-decisions"
+            or payload.get("schema_version") != 1):
+        raise ValueError("Unsupported review decisions sidecar.")
+    for key in ("source_uri", "duration_frames", "frame_rate"):
+        if payload.get(key) != expected.get(key):
+            raise ValueError("Review decisions belong to a different source timeline.")
+    decisions = payload.get("decisions")
+    if not isinstance(decisions, list):
+        raise ValueError("Review decisions must be a list.")
+    lookup = {}
+    for item in decisions:
+        if not isinstance(item, dict):
+            raise ValueError("Review decision entry is invalid.")
+        key = (item.get("track_id"), item.get("clip_id"))
+        if key in lookup:
+            raise ValueError("Duplicate review decision entry.")
+        status = item.get("status")
+        note = item.get("note", "")
+        reviewed_at = item.get("reviewed_at")
+        if status not in {"pending", "approved", "rejected"}:
+            raise ValueError("Review decision status is invalid.")
+        if not isinstance(note, str) or len(note) > 2000:
+            raise ValueError("Review decision note is invalid.")
+        if status == "pending":
+            if reviewed_at is not None:
+                raise ValueError("Pending review decision cannot have a review timestamp.")
+        elif not isinstance(reviewed_at, str) or not reviewed_at:
+            raise ValueError("Completed review decision requires a timestamp.")
+        lookup[key] = item
+    for track in project.get("tracks", []):
+        for clip in track.get("clips", []):
+            item = lookup.get((track.get("id"), clip.get("id")))
+            if item and clip.get("requires_human_review") is True:
+                clip["review_status"] = item["status"]
+                clip["reviewed_at"] = item["reviewed_at"]
+                clip["review_note"] = item["note"].strip()
+                clip["applied"] = False
+    return project
+
+
+def save_review_decisions(path: Path, project: dict) -> None:
+    """Atomically persist decisions in a sidecar without modifying the generated timeline."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(review_decisions_payload(project), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", type=Path, required=True)
@@ -258,8 +340,14 @@ def main() -> int:
         duration_frames = _frame(media["duration"], rate, "Source duration is invalid.")
         subtitles = parse_srt(args.subtitles, rate, duration_frames) if args.subtitles else []
         project = build_timeline_project(plan, args.input, media, subtitles)
+        sidecar = args.output.with_suffix(".reviews.json")
+        if sidecar.is_file():
+            saved_decisions = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+            apply_review_decisions(project, saved_decisions)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary = args.output.with_name(args.output.name + ".tmp")
+        temporary.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary.replace(args.output)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
