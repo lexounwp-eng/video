@@ -187,33 +187,54 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
                 audio_sample = ET.SubElement(file_audio, "samplecharacteristics")
                 ET.SubElement(audio_sample, "depth").text = "16"
                 ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
+                source_channels = int(media.get("audio_channels", 0))
+                ET.SubElement(file_audio, "channelcount").text = str(source_channels)
+                if source_channels == 1:
+                    ET.SubElement(file_audio, "layout").text = "mono"
+                elif source_channels == 2:
+                    ET.SubElement(file_audio, "layout").text = "stereo"
         sourcetrack = ET.SubElement(clip, "sourcetrack")
         ET.SubElement(sourcetrack, "mediatype").text = "video"
         ET.SubElement(sourcetrack, "trackindex").text = "1"
         ET.SubElement(clip, "enabled").text = "TRUE"
 
     if media.get("has_audio"):
+        audio_channels = int(media.get("audio_channels", 0))
         audio = ET.SubElement(media_node, "audio")
-        ET.SubElement(audio, "numOutputChannels").text = str(media.get("audio_channels", 2))
+        ET.SubElement(audio, "numOutputChannels").text = str(audio_channels)
         audio_format = ET.SubElement(audio, "format")
         audio_sample = ET.SubElement(audio_format, "samplecharacteristics")
         ET.SubElement(audio_sample, "depth").text = "16"
         ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
-        audio_track = ET.SubElement(audio, "track")
-        for item in clips:
-            clip = ET.SubElement(audio_track, "clipitem", {"id": f"clipitem-audio-{item['number']}"})
-            ET.SubElement(clip, "name").text = f"REVIEW {item['number']:03d} - {source_name}"
-            ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
-            add_rate(clip, rate)
-            ET.SubElement(clip, "start").text = str(item["timeline_start"])
-            ET.SubElement(clip, "end").text = str(item["timeline_end"])
-            ET.SubElement(clip, "in").text = str(item["start"])
-            ET.SubElement(clip, "out").text = str(item["end"])
-            ET.SubElement(clip, "file", {"id": "file-source"})
-            sourcetrack = ET.SubElement(clip, "sourcetrack")
-            ET.SubElement(sourcetrack, "mediatype").text = "audio"
-            ET.SubElement(sourcetrack, "trackindex").text = "1"
-            ET.SubElement(clip, "enabled").text = "TRUE"
+        outputs = ET.SubElement(audio, "outputs")
+        group = ET.SubElement(outputs, "group")
+        ET.SubElement(group, "index").text = "1"
+        ET.SubElement(group, "numchannels").text = str(audio_channels)
+        ET.SubElement(group, "downmix").text = "0"
+        for channel_index in range(1, audio_channels + 1):
+            channel = ET.SubElement(group, "channel")
+            ET.SubElement(channel, "index").text = str(channel_index)
+        for channel_index in range(1, audio_channels + 1):
+            audio_track = ET.SubElement(audio, "track")
+            for item in clips:
+                clip = ET.SubElement(
+                    audio_track, "clipitem",
+                    {"id": f"clipitem-audio-{channel_index}-{item['number']}"},
+                )
+                ET.SubElement(clip, "name").text = (
+                    f"REVIEW {item['number']:03d} - {source_name} - Audio {channel_index}"
+                )
+                ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
+                add_rate(clip, rate)
+                ET.SubElement(clip, "start").text = str(item["timeline_start"])
+                ET.SubElement(clip, "end").text = str(item["timeline_end"])
+                ET.SubElement(clip, "in").text = str(item["start"])
+                ET.SubElement(clip, "out").text = str(item["end"])
+                ET.SubElement(clip, "file", {"id": "file-source"})
+                sourcetrack = ET.SubElement(clip, "sourcetrack")
+                ET.SubElement(sourcetrack, "mediatype").text = "audio"
+                ET.SubElement(sourcetrack, "trackindex").text = str(channel_index)
+                ET.SubElement(clip, "enabled").text = "TRUE"
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
