@@ -33,8 +33,14 @@ The video is saved into `رفرنس/`. The downloader uses project-local yt-dlp 
 
 ## Render engines
 
-- Remotion: run the scaffold's npm scripts or `npx remotion studio`; render with `npx remotion render`.
-- HyperFrames: run `npx hyperframes preview`, then `npx hyperframes check` and `npx hyperframes render --output ..\\..\\Out\\Drafts\\hyperframes-draft.mp4`.
+Open the visual editor/preview using the project-local runtime:
+
+```powershell
+.\scripts\open_motion_studio.ps1 -Engine Remotion
+.\scripts\open_motion_studio.ps1 -Engine HyperFrames
+```
+
+Render with the unified entry point below. It invokes the project-local CLI and keeps the browser/cache paths inside the workspace.
 
 Keep the two engines' dependencies isolated. Generated `node_modules`, browser caches, downloaded videos, and rendered media are local-only and must never be committed.
 
