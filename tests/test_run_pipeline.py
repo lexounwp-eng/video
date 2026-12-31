@@ -198,6 +198,15 @@ class PipelinePreflightOrderTests(unittest.TestCase):
         self.assertLess(reference_check, scenes)
 
 
+class PipelinePhraseOverlayTests(unittest.TestCase):
+    def test_pipeline_generates_and_prefers_selective_animated_phrase_overlays(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        self.assertIn('"build_phrase_pop_ass.py"', source)
+        self.assertIn('Selective animated Persian phrase overlays', source)
+        self.assertIn('render.extend(["--ass", str(phrase_subtitle)])', source)
+        self.assertNotIn('render.extend(["--ass", str(word_subtitle)])', source)
+
+
 class PipelinePremiereMarkerTests(unittest.TestCase):
     def test_pipeline_builds_premiere_marker_sidecar_after_edit_plan(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
