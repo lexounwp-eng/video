@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from fractions import Fraction
@@ -128,6 +129,25 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
             "frame_rate": str(rate), "media_path": str(media_path.resolve())}
 
 
+
+def probe_source_has_audio(source: Path) -> bool:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=index", "-of", "csv=p=0", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "Could not inspect source audio streams.")
+    return bool(result.stdout.strip())
+
+
+def validate_audio_presence(report: dict, source_has_audio: bool) -> None:
+    if report.get("has_audio_track") is not source_has_audio:
+        if source_has_audio:
+            raise ValueError("Source media contains audio, but the Premiere XML has no audio track.")
+        raise ValueError("Premiere XML declares an audio track, but the source media has no audio stream.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xml", type=Path, required=True)
@@ -135,6 +155,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = validate_xmeml(args.xml, args.input)
+        if args.input is not None:
+            validate_audio_presence(report, probe_source_has_audio(args.input))
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
