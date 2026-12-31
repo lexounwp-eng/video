@@ -150,10 +150,13 @@ def main() -> int:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     subtitle_path = ffmpeg_filter_path(ass_subtitle or subtitle)
+    subtitle_filter = (
+        f"subtitles='{subtitle_path}'" if ass_subtitle
+        else f"subtitles='{subtitle_path}':force_style='{style}'"
+    )
     video_filter = (
         f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
-        f"crop={args.width}:{args.height},"
-        f"subtitles='{subtitle_path}'" if ass_subtitle else f"subtitles='{subtitle_path}':force_style='{style}'"
+        f"crop={args.width}:{args.height},{subtitle_filter}"
     )
     command = [
         "ffmpeg", "-hide_banner", "-y", "-i", str(source),
