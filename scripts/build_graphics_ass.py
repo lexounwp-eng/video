@@ -136,6 +136,7 @@ def _style_integer(item: dict, field: str, default: int, minimum: int, maximum: 
         raise ValueError(
             f"Callout {index} {field} must be an integer from {minimum} to {maximum}."
         )
+    return value
 
 
 def _scale_settings(item: dict, field: str, duration_field: str, index: int) -> tuple[int, int]:
