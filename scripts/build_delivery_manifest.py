@@ -233,6 +233,31 @@ def render_html(manifest: dict) -> str:
             f"<td>{note}</td>"
             "</tr>"
         )
+    quick_link_names = {
+        "Source contact sheet",
+        "Reference contact sheet",
+        "Visual-style comparison (HTML)",
+        "Reference edit review (HTML)",
+    }
+    quick_links = []
+    for item in manifest["artifacts"]:
+        if item["name"] not in quick_link_names or item["status"] != "available":
+            continue
+        artifact_path = Path(item["path"])
+        if artifact_path.is_absolute():
+            continue
+        relative_url = os.path.relpath(
+            artifact_path, Path("Out") / "Delivery"
+        ).replace(os.sep, "/")
+        quick_links.append(
+            f'<li><a href="{html.escape(quote(relative_url, safe="/._-"))}" '
+            f'target="_blank" rel="noopener noreferrer">{html.escape(item["name"])}</a></li>'
+        )
+    quick_links_html = (
+        "<nav aria-label=\"Quick review links\"><h2>Quick review links</h2><ul>"
+        + "".join(quick_links) + "</ul></nav>"
+        if quick_links else ""
+    )
     status = "READY FOR REVIEW" if manifest["ready"] else "INCOMPLETE"
     missing = "".join(f"<li>{html.escape(name)}</li>" for name in manifest["required_missing"])
     return f"""<!doctype html>
@@ -246,6 +271,7 @@ th{{background:#f3f4f6}}code{{overflow-wrap:anywhere}}.muted{{color:#555}}
 </style></head><body>
 <h1>Video delivery inventory</h1>
 <p class="status">{status}</p>
+{quick_links_html}
 <p><strong>Source:</strong> {html.escape(manifest['source']['file_name'])}
 <span class="muted">({manifest['source']['size_bytes']:,} bytes; original remains in place)</span></p>
 <p><strong>Available:</strong> {manifest['summary']['available']} |

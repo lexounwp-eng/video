@@ -228,6 +228,40 @@ class DeliveryManifestTests(unittest.TestCase):
         page = render_html(manifest)
         self.assertNotIn('href="../Analysis/keyframes/source/contact_sheet.html"', page)
 
+    def test_html_report_has_quick_links_to_available_review_pages(self):
+        for relative in (
+            "Out/Analysis/keyframes/source/contact_sheet.html",
+            "Out/Analysis/keyframes/reference_reference/contact_sheet.html",
+            "Out/Analysis/edit_plan/source_visual_style_comparison.html",
+            "Out/Analysis/edit_plan/source_reference_edit_review.html",
+        ):
+            self.touch(relative)
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        names = {
+            "Source contact sheet",
+            "Reference contact sheet",
+            "Visual-style comparison (HTML)",
+            "Reference edit review (HTML)",
+        }
+        for item in manifest["artifacts"]:
+            if item["name"] in names:
+                item["status"] = "available"
+        page = render_html(manifest)
+        self.assertIn("Quick review links", page)
+        self.assertIn("../Analysis/keyframes/source/contact_sheet.html", page)
+        self.assertIn("../Analysis/edit_plan/source_reference_edit_review.html", page)
+
+    def test_html_report_omits_quick_links_when_no_review_pages_are_available(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        page = render_html(manifest)
+        self.assertNotIn("Quick review links", page)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
