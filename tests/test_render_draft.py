@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_render
+from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_graphics_ass_file, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -53,6 +53,36 @@ Dialogue: 0,0:00:00.40,0:00:00.90,Default,,0,0,0,,World
         self.path.write_text("[Events]\\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\\n", encoding="utf-8")
         self.assertTrue(any("no Dialogue" in error for error in validate_ass_file(self.path, 1.0)))
 
+
+
+class GraphicsOverlayValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(__file__).resolve().parent / "_test_graphics_overlay.ass"
+        self.content = """[Script Info]
+ScriptType: v4.00+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,m 0 0 l 10 0 10 10 0 10
+Dialogue: 2,0:00:00.00,0:00:01.00,Default,,0,0,0,,Callout
+"""
+
+    def tearDown(self):
+        if self.path.exists():
+            self.path.unlink()
+
+    def test_accepts_intentionally_overlapping_graphics_layers(self):
+        self.path.write_text(self.content, encoding="utf-8")
+        self.assertEqual(validate_graphics_ass_file(self.path, 2.0), [])
+
+    def test_rejects_graphics_events_after_source_duration(self):
+        self.path.write_text(self.content, encoding="utf-8")
+        self.assertTrue(any("outside the source duration" in error
+                            for error in validate_graphics_ass_file(self.path, 0.5)))
+
+    def test_rejects_graphics_ass_without_events(self):
+        self.path.write_text("[Events]\\n", encoding="utf-8")
+        self.assertTrue(any("no Dialogue" in error
+                            for error in validate_graphics_ass_file(self.path, 2.0)))
 
 
 class AudioNormalizationTests(unittest.TestCase):
