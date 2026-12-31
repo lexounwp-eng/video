@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from validate_subtitles import validate_srt_file
+
 
 def find_source(folder: Path) -> Path:
     extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -90,6 +92,20 @@ def main() -> int:
         print("Width, height, and font size must be positive.", file=sys.stderr)
         return 2
 
+    try:
+        source_metadata = probe_media(source)
+    except (RuntimeError, json.JSONDecodeError) as error:
+        print(f"Could not inspect source media: {error}", file=sys.stderr)
+        return 2
+
+    source_duration = float(source_metadata.get("format", {}).get("duration", 0))
+    subtitle_errors = validate_srt_file(subtitle, source_duration)
+    if subtitle_errors:
+        print("Subtitle validation failed; render was not started:", file=sys.stderr)
+        for error in subtitle_errors:
+            print(f"- {error}", file=sys.stderr)
+        return 2
+
     output.parent.mkdir(parents=True, exist_ok=True)
     subtitle_path = ffmpeg_filter_path(subtitle)
     style = (
@@ -118,7 +134,6 @@ def main() -> int:
         return result.returncode
 
     try:
-        source_metadata = probe_media(source)
         metadata = probe_media(output)
     except (RuntimeError, json.JSONDecodeError) as error:
         print(f"Draft rendered, but output verification failed: {error}", file=sys.stderr)
