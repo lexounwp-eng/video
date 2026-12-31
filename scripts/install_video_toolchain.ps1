@@ -52,9 +52,9 @@ if (-not $nodeExe) {
     if (-not (Test-Path $nodeSumsPath)) {
         Invoke-WebRequest -Uri "https://nodejs.org/dist/$version/SHASUMS256.txt" -OutFile $nodeSumsPath
     }
-    $nodeSumLine = Get-Content $nodeSumsPath | Where-Object { $_ -match "\\s+$([regex]::Escape($archiveName))$" } | Select-Object -First 1
+    $nodeSumLine = Get-Content $nodeSumsPath | Where-Object { $_ -match "\s+$([regex]::Escape($archiveName))$" } | Select-Object -First 1
     if (-not $nodeSumLine) { throw "Official Node.js checksum entry was not found for $archiveName." }
-    $expectedNodeHash = ($nodeSumLine -split "\\s+")[0].ToLowerInvariant()
+    $expectedNodeHash = ($nodeSumLine -split "\s+")[0].ToLowerInvariant()
     $actualNodeHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualNodeHash -ne $expectedNodeHash) { throw "Node.js archive SHA-256 verification failed." }
     if (-not (Test-Path (Join-Path $installPath "node.exe"))) {
@@ -86,9 +86,9 @@ if (-not $SkipYtDlp) {
     }
     $ytDlpSums = Join-Path $downloadCache "yt-dlp-SHA2-256SUMS"
     Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS" -OutFile $ytDlpSums
-    $ytDlpSumLine = Get-Content $ytDlpSums | Where-Object { $_ -match "(?i)\\s+\\*?yt-dlp\\.exe$" } | Select-Object -First 1
+    $ytDlpSumLine = Get-Content $ytDlpSums | Where-Object { $_ -match "(?i)\s+\\*?yt-dlp\.exe$" } | Select-Object -First 1
     if (-not $ytDlpSumLine) { throw "Official yt-dlp SHA-256 entry was not found." }
-    $expectedYtDlpHash = ($ytDlpSumLine -split "\\s+")[0].ToLowerInvariant()
+    $expectedYtDlpHash = ($ytDlpSumLine -split "\s+")[0].ToLowerInvariant()
     $actualYtDlpHash = (Get-FileHash -LiteralPath $ytDlpExe -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualYtDlpHash -ne $expectedYtDlpHash) { throw "yt-dlp executable SHA-256 verification failed." }
     Write-Host "yt-dlp installed and SHA-256 verified: $ytDlpExe" -ForegroundColor Green
