@@ -124,6 +124,11 @@ def validate_graphics_ass_file(path: Path, duration: float) -> list[str]:
     return errors
 
 
+def validate_output_path(source: Path, output: Path) -> None:
+    if source.resolve() == output.resolve():
+        raise ValueError("Output path must differ from the source video; refusing to overwrite original media.")
+
+
 def validate_render(source: dict, rendered: dict, width: int, height: int) -> list[str]:
     errors = []
     source_duration = float(source.get("format", {}).get("duration", 0))
@@ -212,6 +217,12 @@ def main() -> int:
     ass_subtitle = args.ass.resolve() if args.ass else None
     graphics_ass = args.graphics_ass.resolve() if args.graphics_ass else None
     output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
+
+    try:
+        validate_output_path(source, output)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 2
 
     if not source.is_file():
         print(f"Input video not found: {source}", file=sys.stderr)
