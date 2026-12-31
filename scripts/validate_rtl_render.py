@@ -65,7 +65,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         ass_path = folder / "persian_test.ass"
         png_path = folder / "persian_test.png"
         ass_path.write_text(
-            """[Script Info]
+            f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 640
 PlayResY: 360
