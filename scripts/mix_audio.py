@@ -110,7 +110,7 @@ def load_effects(config_path: Path | None, workspace: Path, duration: float) -> 
 
 def build_mix_filter(duration: float, has_source_audio: bool, music_index: int | None,
                      effects: list[dict], music_gain: float = 0.12,
-                     ducking: bool = True) -> str:
+                     ducking: bool = True, source_audio_index: int = 0) -> str:
     duration = finite_number(duration, "Mix duration")
     music_gain = finite_number(music_gain, "Music gain")
     if duration <= 0 or not 0 <= music_gain <= 1:
@@ -119,7 +119,7 @@ def build_mix_filter(duration: float, has_source_audio: bool, music_index: int |
     tracks = []
     if has_source_audio:
         filters.append(
-            f"[0:a]apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},"
+            f"[{source_audio_index}:a]apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},"
             "asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo[original]"
         )
         tracks.append("[original]")
@@ -176,6 +176,8 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--music", type=Path)
+    parser.add_argument("--voice-override", type=Path,
+                        help="Optional denoised voice WAV used instead of the source video's audio")
     parser.add_argument("--sfx-config", type=Path)
     parser.add_argument("--music-gain", type=float, default=0.12)
     parser.add_argument("--no-music-ducking", action="store_true")
@@ -196,6 +198,12 @@ def main() -> int:
     try:
         duration, has_source_audio = probe_source(source)
         music = discover_music(workspace, args.music)
+        voice_override = args.voice_override.resolve() if args.voice_override else None
+        if voice_override is not None and not voice_override.is_file():
+            raise ValueError(f"Voice override file not found: {voice_override}")
+        if voice_override is not None and not has_source_audio:
+            raise ValueError("A voice override was provided, but the source video has no audio stream.")
+        source_audio_index = 1 if voice_override else 0
         sfx_config = args.sfx_config.resolve() if args.sfx_config else None
         if sfx_config is None:
             candidate = workspace / "assets" / "audio" / "sfx" / "sfx_config.json"
@@ -211,16 +219,18 @@ def main() -> int:
             return 0
         if not 0 <= args.music_gain <= 1:
             raise ValueError("Music gain must be between 0 and 1.")
-        music_index = 1 if music else None
-        next_input = 2 if music else 1
+        music_index = source_audio_index + 1 if music else None
+        next_input = source_audio_index + 1 + (1 if music else 0)
         for effect in effects:
             effect["input_index"] = next_input
             next_input += 1
         graph = build_mix_filter(
             duration, has_source_audio, music_index, effects,
-            args.music_gain, not args.no_music_ducking,
+            args.music_gain, not args.no_music_ducking, source_audio_index,
         )
         command = ["ffmpeg", "-hide_banner", "-y", "-i", str(source)]
+        if voice_override:
+            command.extend(["-i", str(voice_override)])
         if music:
             command.extend(["-stream_loop", "-1", "-i", str(music)])
         for effect in effects:
