@@ -1,15 +1,10 @@
 {
-  "references_analyzed": 2,
+  "references_analyzed": 1,
   "results": [
     {
       "file": "IMG_4087.mp4",
-      "status": "failed",
+      "status": "completed",
       "report": "IMG_4087_motion_analysis.json"
-    },
-    {
-      "file": "video_2026-12-31_21-29-03.mp4",
-      "status": "failed",
-      "report": "video_2026-12-31_21-29-03_motion_analysis.json"
     }
   ],
   "analysis_scope": [

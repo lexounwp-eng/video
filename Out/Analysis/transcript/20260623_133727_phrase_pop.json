@@ -1,0 +1,15 @@
+{
+  "selection_method": "high-confidence short speech segments; editorial review recommended",
+  "human_review_required": true,
+  "phrases": [
+    {
+      "segment": 8,
+      "start": 26.72,
+      "end": 30.06,
+      "text": "اشون افتنم چی فکر بارارا جام داده.",
+      "confidence": 0.7448,
+      "score": 0.8698,
+      "emphasis_word": "بارارا"
+    }
+  ]
+}

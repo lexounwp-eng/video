@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 1,
+  "sourcePath": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
+  "fps": 50,
+  "width": 1920,
+  "height": 1080,
+  "durationInFrames": 1872,
+  "sourceDurationSeconds": 37.431,
+  "preservesAllSourceFootage": true,
+  "automaticCutsApplied": 0,
+  "clips": [
+    {
+      "id": 1,
+      "sequenceInFrame": 0,
+      "durationInFrames": 1872,
+      "sourceInFrame": 0,
+      "sourceOutFrame": 1872,
+      "sourceInSeconds": 0.0,
+      "sourceOutSeconds": 37.431,
+      "transcriptText": "چند جا در افتنم برین که این پیلنم نجام برین بس آوردنشه گفتنم نیمیشه. تا اخر با این مجمونا رشتون شادم خیلی تشکون کنه خمین را از سومیم که خیلی زنانکشی دن. های دوکترگ و الچین های دوکترگ و دنزه خیلی محابت کنه خیلی راز رمزشون بس ایشون در دکنه. هم به موقعه بود خارشون هم زود و خوبه خیلی عالی بود. چکر یه جام دادیشون. افتنم چی نا جام داده. یه لفکن میزنین. اشون افتنم چی فکر بارارا جام داده. یه لفکن داده بیشتن. نیرسیم و بارا کتون باشه. خیلی شکنه.",
+      "captions": [
+        {
+          "startFrame": 86,
+          "durationInFrames": 205,
+          "text": "چند جا در افتنم برین که این پیلنم\nنجام برین بس آوردنشه گفتنم نیمیشه.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 300,
+          "durationInFrames": 247,
+          "text": "تا اخر با این مجمونا رشتون شادم\nخیلی تشکون کنه خمین را از سومیم که",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 547,
+          "durationInFrames": 67,
+          "text": "خیلی زنانکشی دن.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 639,
+          "durationInFrames": 180,
+          "text": "های دوکترگ و الچین‌های دوکترگ و\nدنزه خیلی محابت کنه خیلی راز",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 819,
+          "durationInFrames": 74,
+          "text": "رمزشون بس ایشون در دکنه.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 912,
+          "durationInFrames": 148,
+          "text": "هم به موقعه بود خارشون هم زود و\nخوبه خیلی عالی بود.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1110,
+          "durationInFrames": 47,
+          "text": "چکر یه جام دادیشون.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1157,
+          "durationInFrames": 56,
+          "text": "افتنم چی نا جام داده.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1233,
+          "durationInFrames": 72,
+          "text": "یه لفکن میزنین.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1336,
+          "durationInFrames": 167,
+          "text": "اشون افتنم چی فکر بارارا جام داده.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1527,
+          "durationInFrames": 98,
+          "text": "یه لفکن داده بیشتن.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1684,
+          "durationInFrames": 88,
+          "text": "نیرسیم و بارا کتون باشه.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        },
+        {
+          "startFrame": 1800,
+          "durationInFrames": 39,
+          "text": "خیلی شکنه.",
+          "style": {
+            "x": 0.5,
+            "y": 0.86,
+            "widthRatio": 0.9,
+            "heightRatio": 0.08,
+            "motion": "mostly_static",
+            "requiresHumanReview": true
+          }
+        }
+      ],
+      "colorAdjustment": {
+        "brightness": 0.8,
+        "saturation": 0.7,
+        "warmthDelta": -0.0163,
+        "visualSimilarity": 0.8575,
+        "requiresHumanReview": true
+      },
+      "reviewPriorityScore": 30.0,
+      "reviewPriorityLevel": "medium",
+      "reviewPriorityReasons": [
+        "shot_longer_than_reference_typical"
+      ],
+      "referenceScene": 3,
+      "referenceSimilarity": 0.8575,
+      "referenceTimestampSeconds": 8.333,
+      "pacingCategory": "longer_than_reference_typical",
+      "pacingHint": "Review whether this long shot needs a deliberate hold, a cutaway, or a tighter edit.",
+      "referenceShotDurationQ1Seconds": 3.966,
+      "referenceShotDurationMedianSeconds": 8.6,
+      "referenceShotDurationQ3Seconds": 9.367,
+      "reviewCues": [
+        {
+          "type": "speech_pause",
+          "startSeconds": 0.0,
+          "endSeconds": 1.72,
+          "durationSeconds": 1.72,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 12.28,
+          "endSeconds": 12.78,
+          "durationSeconds": 0.5,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 17.86,
+          "endSeconds": 18.24,
+          "durationSeconds": 0.38,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 21.2,
+          "endSeconds": 22.2,
+          "durationSeconds": 1.0,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 24.26,
+          "endSeconds": 24.66,
+          "durationSeconds": 0.4,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 26.1,
+          "endSeconds": 26.72,
+          "durationSeconds": 0.62,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 30.06,
+          "endSeconds": 30.54,
+          "durationSeconds": 0.48,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 32.5,
+          "endSeconds": 33.68,
+          "durationSeconds": 1.18,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 35.44,
+          "endSeconds": 36.0,
+          "durationSeconds": 0.56,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        },
+        {
+          "type": "speech_pause",
+          "startSeconds": 36.78,
+          "endSeconds": 37.431,
+          "durationSeconds": 0.651,
+          "suggestedAction": "KEEP_OR_REVIEW",
+          "requiresHumanReview": true
+        }
+      ]
+    }
+  ]
+}

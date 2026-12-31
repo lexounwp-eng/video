@@ -1,6 +1,6 @@
 {
   "source": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
-  "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_word_highlight.ass",
+  "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_phrase_pop.ass",
   "subtitle_format": "ass",
   "graphics_ass": null,
   "audio_override": null,
@@ -14,8 +14,8 @@
   },
   "output": "E:\\AI Video Editing\\Out\\Drafts\\20260623_133727_draft.mp4",
   "output_profile": {
-    "width": 1080,
-    "height": 1920,
+    "width": 1920,
+    "height": 1080,
     "fit_mode": "crop",
     "camera_motion": "subtle"
   },
@@ -51,8 +51,8 @@
       {
         "codec_name": "h264",
         "codec_type": "video",
-        "width": 1080,
-        "height": 1920,
+        "width": 1920,
+        "height": 1080,
         "avg_frame_rate": "515259/17174"
       },
       {
@@ -63,12 +63,12 @@
     ],
     "format": {
       "duration": "37.430500",
-      "size": "36053518"
+      "size": "43268165"
     }
   },
   "subtitle_style": {
     "format": "ASS",
-    "source_file": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_word_highlight.ass"
+    "source_file": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_phrase_pop.ass"
   },
   "validation": {
     "passed": true,

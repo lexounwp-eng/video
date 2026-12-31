@@ -2,6 +2,17 @@
   "schema_version": 1,
   "summary": {
     "scene_count": 1,
+    "review_queue": [
+      {
+        "source_scene": 1,
+        "priority_score": 30.0,
+        "priority_level": "medium",
+        "reasons": [
+          "shot_longer_than_reference_typical"
+        ]
+      }
+    ],
+    "high_priority_scene_count": 0,
     "scenes_with_visual_matches": 1,
     "visual_candidate_count": 3,
     "average_best_visual_similarity": 0.8575,
@@ -245,8 +256,15 @@
           "reference_file": "scene_004_00018.283s.jpg"
         }
       ],
+      "review_priority_score": 30.0,
+      "review_priority_level": "medium",
+      "review_priority_reasons": [
+        "shot_longer_than_reference_typical"
+      ],
+      "edit_proposals": [],
       "decision": "REVIEW",
-      "requires_human_review": true
+      "requires_human_review": true,
+      "alternate_shot_proposals": []
     }
   ],
   "automatic_edits_applied": 0,

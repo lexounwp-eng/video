@@ -1,0 +1,214 @@
+{
+  "schema": "kaveh-video-timeline",
+  "schema_version": 1,
+  "project": {
+    "name": "20260623_133727 - Kaveh Video Studio",
+    "source_file": "20260623_133727.mp4",
+    "source_uri": "file:///E:/AI%20Video%20Editing/raw/20260623_133727.mp4",
+    "duration_frames": 1123,
+    "frame_rate": {
+      "numerator": 2246000,
+      "denominator": 74861
+    },
+    "width": 3840,
+    "height": 2160,
+    "audio": {
+      "present": true,
+      "channels": 2,
+      "sample_rate": 48000
+    }
+  },
+  "sources": [
+    {
+      "id": "source-1",
+      "path": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
+      "kind": "video",
+      "has_audio": true
+    }
+  ],
+  "tracks": [
+    {
+      "id": "V1",
+      "type": "video",
+      "name": "تصویر اصلی",
+      "clips": [
+        {
+          "id": "scene-0001",
+          "source_ref": "source-1",
+          "source_in_frame": 0,
+          "source_out_frame": 1123,
+          "timeline_in_frame": 0,
+          "timeline_out_frame": 1123,
+          "duration_frames": 1123,
+          "decision": "REVIEW",
+          "requires_human_review": true,
+          "review_status": "pending",
+          "reviewed_at": null,
+          "review_note": "",
+          "applied": false,
+          "track": "V1",
+          "role": "picture"
+        }
+      ]
+    },
+    {
+      "id": "A1",
+      "type": "audio",
+      "name": "صدای اصلی",
+      "clips": [
+        {
+          "id": "source-audio-0001",
+          "source_ref": "source-1",
+          "source_in_frame": 0,
+          "source_out_frame": 1123,
+          "timeline_in_frame": 0,
+          "timeline_out_frame": 1123,
+          "duration_frames": 1123,
+          "decision": "REVIEW",
+          "requires_human_review": true,
+          "review_status": "pending",
+          "reviewed_at": null,
+          "review_note": "",
+          "applied": false,
+          "track": "A1",
+          "role": "original_audio",
+          "linked_video_id": "scene-0001",
+          "gain_db": 0.0,
+          "fade_in_frames": 0,
+          "fade_out_frames": 0
+        }
+      ]
+    },
+    {
+      "id": "T1",
+      "type": "subtitle",
+      "name": "زیرنویس فارسی",
+      "clips": []
+    },
+    {
+      "id": "M1",
+      "type": "marker",
+      "name": "نشانگرهای بازبینی",
+      "clips": [
+        {
+          "id": "pause-0001-01",
+          "track": "M1",
+          "timeline_in_frame": 0,
+          "timeline_out_frame": 52,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-02",
+          "track": "M1",
+          "timeline_in_frame": 368,
+          "timeline_out_frame": 383,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-03",
+          "track": "M1",
+          "timeline_in_frame": 536,
+          "timeline_out_frame": 547,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-04",
+          "track": "M1",
+          "timeline_in_frame": 636,
+          "timeline_out_frame": 666,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-05",
+          "track": "M1",
+          "timeline_in_frame": 728,
+          "timeline_out_frame": 740,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-06",
+          "track": "M1",
+          "timeline_in_frame": 783,
+          "timeline_out_frame": 802,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-07",
+          "track": "M1",
+          "timeline_in_frame": 902,
+          "timeline_out_frame": 916,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-08",
+          "track": "M1",
+          "timeline_in_frame": 975,
+          "timeline_out_frame": 1010,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-09",
+          "track": "M1",
+          "timeline_in_frame": 1063,
+          "timeline_out_frame": 1080,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        },
+        {
+          "id": "pause-0001-10",
+          "track": "M1",
+          "timeline_in_frame": 1103,
+          "timeline_out_frame": 1123,
+          "label": "بازبینی مکث گفتار",
+          "note": "Check whether this pause is intentional; do not auto-cut.",
+          "requires_human_review": true,
+          "applied": false
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "type": "graphics",
+      "name": "موشن و نوشته‌های متحرک",
+      "clips": []
+    },
+    {
+      "id": "A2",
+      "type": "audio",
+      "name": "موسیقی و طراحی صدا",
+      "clips": []
+    }
+  ],
+  "editorial_policy": {
+    "automatic_cuts_applied": 0,
+    "source_coverage_preserved": true,
+    "human_approval_required": true,
+    "note": "این تایم‌لاین قابل بازبینی و توسعه است؛ هیچ برش پیشنهادی بدون تأیید انسانی اعمال نشده است."
+  }
+}

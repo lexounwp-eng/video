@@ -1,0 +1,15 @@
+﻿[Script Info]
+ScriptType: v4.00+
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+Language: fa
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DanaFaNum Bold,82,&H00FFFFFF,&H0000D7FF,&H00101010,&H80000000,-1,0,1,5,2,2,100,100,150,-1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:26.72,0:00:30.06,Default,,0,0,0,,{\an2\move(960,1056,960,910,0,340)\fscx82\fscy82\t(0,340,\fscx100\fscy100)\fad(90,160)}{\fnSegoe UI Symbol\c&H0000D7FF&}✦{\rDefault}  اشون افتنم چی فکر {\c&H0000D7FF&}بارارا{\c&H00FFFFFF&} جام داده.

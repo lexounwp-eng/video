@@ -8,6 +8,15 @@
       "source_scene": 1,
       "source_timestamp": 18.715,
       "source_file": "scene_001_00018.715s.jpg",
+      "color_match": {
+        "reference_scene": 3,
+        "visual_similarity": 0.8575,
+        "brightness": 0.8,
+        "saturation": 0.7,
+        "warmth_delta": -0.0163,
+        "applicable": true,
+        "requires_human_review": true
+      },
       "closest_reference_scenes": [
         {
           "reference_scene": 3,

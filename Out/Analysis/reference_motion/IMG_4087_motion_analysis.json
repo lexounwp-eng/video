@@ -1,7 +1,65 @@
 {
   "metadata": {
-    "file": "IMG_4087.mp4"
+    "file": "IMG_4087.mp4",
+    "duration_seconds": 33.3,
+    "width": 1072,
+    "height": 1904,
+    "fps": 30.0,
+    "video_codec": "h264",
+    "audio_present": true,
+    "audio_codec": "aac"
   },
-  "status": "failed",
-  "error": "OpenCV and NumPy are required for visual motion analysis."
+  "visual": {
+    "sample_count": 100,
+    "sampling_interval_seconds": 0.333,
+    "estimated_cut_times_seconds": [
+      0.333,
+      0.667,
+      4.333,
+      12.667,
+      24.0,
+      24.333
+    ],
+    "estimated_cut_count": 6,
+    "estimated_cuts_per_minute": 10.811,
+    "average_optical_flow_magnitude": 3.2438,
+    "average_brightness": 65.0622,
+    "average_contrast": 53.3541,
+    "ocr_available": false,
+    "on_screen_text_observations": [],
+    "text_motion_tracks": [],
+    "limitations": [
+      "OCR depends on the local Tesseract installation and Persian language data.",
+      "Text-motion tracks are estimates; animated typography should be visually reviewed.",
+      "Optical flow measures overall frame motion and cannot by itself distinguish camera motion from subject motion."
+    ]
+  },
+  "audio": {
+    "available": true,
+    "sample_rate_hz": 8000,
+    "mean_rms_by_2s": [
+      0.22353,
+      0.19539,
+      0.26668,
+      0.19742,
+      0.17295,
+      0.20452,
+      0.18428,
+      0.18773,
+      0.18204,
+      0.15881,
+      0.17283,
+      0.17186,
+      0.1899,
+      0.19253,
+      0.1861,
+      0.16193,
+      0.13361
+    ],
+    "mean_rms": 0.19027,
+    "peak": 1.0,
+    "duration_seconds": 33.273,
+    "note": "RMS profile helps locate loudness changes; it does not identify music or sound-effect classes."
+  },
+  "status": "completed"
 }

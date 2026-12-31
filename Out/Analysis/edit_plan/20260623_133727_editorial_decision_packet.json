@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "source_file": "20260623_133727.mp4",
+  "source_duration": 37.431,
+  "scene_count": 1,
+  "summary": {
+    "high_priority": 0,
+    "medium_priority": 1,
+    "low_priority": 0,
+    "alternate_shot_options": 0,
+    "possible_pause_reviews": 0,
+    "automatic_edits_applied": 0,
+    "human_approval_required": true
+  },
+  "decisions": [
+    {
+      "source_scene": 1,
+      "source_in": 0.0,
+      "source_out": 37.431,
+      "duration_seconds": 37.431,
+      "priority": {
+        "level": "medium",
+        "score": 30.0,
+        "reasons": [
+          "shot_longer_than_reference_typical"
+        ]
+      },
+      "transcript": "چند جا در افتنم برین که این پیلنم نجام برین بس آوردنشه گفتنم نیمیشه. تا اخر با این مجمونا رشتون شادم خیلی تشکون کنه خمین را از سومیم که خیلی زنانکشی دن. های دوکترگ و الچین های دوکترگ و دنزه خیلی محابت کنه خیلی راز رمزشون بس ایشون در دکنه. هم به موقعه بود خارشون هم زود و خوبه خیلی عالی بود. چکر یه جام دادیشون. افتنم چی نا جام داده. یه لفکن میزنین. اشون افتنم چی فکر بارارا جام داده. یه لفکن داده بیشتن. نیرسیم و بارا کتون باشه. خیلی شکنه.",
+      "pacing": {
+        "category": "longer_than_reference_typical",
+        "review_hint": "Review whether this long shot needs a deliberate hold, a cutaway, or a tighter edit."
+      },
+      "best_reference": {
+        "reference_scene": 3,
+        "visual_similarity": 0.8575,
+        "reference_timestamp": 8.333
+      },
+      "alternate_shot_options": [],
+      "possible_pause_reviews": [],
+      "speech_pause_count": 10,
+      "long_silence_count": 0,
+      "decision": "HUMAN_REVIEW_REQUIRED",
+      "automatic_edit_applied": false
+    }
+  ],
+  "notice": "This packet ranks review work only. It does not cut, replace, reorder, or remove source footage."
+}
