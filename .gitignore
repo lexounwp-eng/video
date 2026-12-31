@@ -1,0 +1,13 @@
+﻿__pycache__/
+*.py[cod]
+.env
+venv/
+.venv/
+Out/
+خام/
+رفرنس/
+*.mp4
+*.mov
+*.mxf
+*.wav
+*.mp3
