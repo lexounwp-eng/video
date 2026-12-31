@@ -358,14 +358,18 @@ def build_html_report(report: dict, source_manifest: Path, reference_manifest: P
     alignment_path = alignment.get("path", [])
     alignment_rows = "".join(
         f'<tr><td>{item["source_scene"]}</td><td>{item["reference_scene"]}</td>'
-        f'<td>{item["visual_distance"]:.4f}</td></tr>'
+        f'<td>{item["visual_distance"]:.4f}</td>'
+        f'<td>{item["relative_duration_distance"] if item["relative_duration_distance"] is not None else "n/a"}</td>'
+        f'<td>{item["alignment_distance"]:.4f}</td></tr>'
         for item in alignment_path
     )
     alignment_html = (
         '<h2>Monotonic sequence alignment</h2>'
-        '<p>This preserves shot order across the two sequences. It is a visual-only review aid.</p>'
-        f'<p>Mean visual distance: {alignment.get("mean_visual_distance", "n/a")}</p>'
-        '<table><thead><tr><th>Source scene</th><th>Reference scene</th><th>Visual distance</th></tr></thead>'
+        f'<p>{html.escape(alignment.get("method", "Sequence alignment review"))}</p>'
+        f'<p>Mean alignment distance: {alignment.get("mean_alignment_distance", "n/a")} · '
+        f'Mean visual distance: {alignment.get("mean_visual_distance", "n/a")}</p>'
+        '<table><thead><tr><th>Source scene</th><th>Reference scene</th><th>Visual distance</th>'
+        '<th>Relative duration distance</th><th>Combined distance</th></tr></thead>'
         f'<tbody>{alignment_rows}</tbody></table>'
     ) if alignment_path else ""
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
