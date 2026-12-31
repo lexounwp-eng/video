@@ -140,6 +140,39 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                 "reviewCues": cues,
             }
 
+
+    color_by_scene = {}
+    if visual_style is not None:
+        if not isinstance(visual_style, dict) or not isinstance(visual_style.get("matches"), list):
+            raise ValueError("Visual-style report must contain a matches list.")
+        for row in visual_style["matches"]:
+            if not isinstance(row, dict):
+                raise ValueError("Visual-style report contains an invalid scene row.")
+            scene_id = row.get("source_scene")
+            if (isinstance(scene_id, bool) or not isinstance(scene_id, int)
+                    or scene_id < 1 or scene_id in color_by_scene):
+                raise ValueError("Visual-style report contains an invalid or duplicate source scene.")
+            match = row.get("color_match")
+            if match is None:
+                color_by_scene[scene_id] = None
+                continue
+            if not isinstance(match, dict):
+                raise ValueError(f"Color match for source scene {scene_id} must be an object.")
+            similarity = finite_number(match.get("visual_similarity"), "Color-match similarity")
+            brightness = finite_number(match.get("brightness"), "Color-match brightness")
+            saturation = finite_number(match.get("saturation"), "Color-match saturation")
+            warmth_delta = finite_number(match.get("warmth_delta"), "Color-match warmth delta")
+            if (not 0 <= similarity <= 1 or not 0.8 <= brightness <= 1.25
+                    or not 0.7 <= saturation <= 1.3 or not -0.25 <= warmth_delta <= 0.25
+                    or not isinstance(match.get("applicable"), bool)):
+                raise ValueError(f"Color match for source scene {scene_id} is outside safe limits.")
+            color_by_scene[scene_id] = (
+                {"brightness": brightness, "saturation": saturation,
+                 "warmthDelta": warmth_delta, "visualSimilarity": similarity,
+                 "requiresHumanReview": True}
+                if match["applicable"] and similarity >= 0.5 else None
+            )
+
     clips = []
     sequence_cursor = 0.0
     source_cursor = 0.0
