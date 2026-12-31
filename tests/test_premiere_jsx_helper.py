@@ -36,6 +36,12 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn("app.project.sequences.numSequences", self.source)
         self.assertIn("app.project.sequences.numSequences < 1", self.source)
 
+    def test_requires_at_least_one_video_clip_in_imported_sequence(self):
+        self.assertIn("sequence.videoTracks.numTracks", self.source)
+        self.assertIn("videoTrack.clips.numItems", self.source)
+        self.assertIn("videoClipCount < 1", self.source)
+        self.assertIn("Video clips verified: " + '" + videoClipCount', self.source)
+
     def test_optionally_imports_review_marker_tsv(self):
         self.assertIn('Optionally select the generated review markers TSV', self.source)
         self.assertIn('sequence.markers.createMarker(markerData.time)', self.source)
