@@ -50,6 +50,13 @@ def get_media_duration(source: Path, ffprobe: str) -> float:
     return duration
 
 
+def validate_source_video(source: Path) -> Path:
+    resolved = source.resolve()
+    if not resolved.is_file() or resolved.suffix.lower() not in VIDEO_EXTENSIONS:
+        raise ValueError(f"Invalid input video: {resolved}")
+    return resolved
+
+
 def validate_distinct_media(source: Path, reference: Path | None) -> None:
     if reference is not None and os.path.samefile(source, reference):
         raise ValueError("Source and reference videos must be different files.")
@@ -94,10 +101,13 @@ def main() -> int:
         print("FFmpeg and ffprobe must both be available on PATH.", file=sys.stderr)
         return 2
 
-    source = args.input.resolve() if args.input else None
-    if source is not None and not source.is_file():
-        print(f"Input video not found: {source}", file=sys.stderr)
-        return 2
+    source = None
+    if args.input is not None:
+        try:
+            source = validate_source_video(args.input)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
     graphics_config = args.graphics_config.resolve() if args.graphics_config is not None else None
     if graphics_config is not None and not graphics_config.is_file():
         print(f"Graphics config not found: {graphics_config}", file=sys.stderr)

@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_pipeline
-from run_pipeline import find_reference, get_media_duration, validate_graphics_config
+from run_pipeline import find_reference, get_media_duration, validate_graphics_config, validate_source_video
 
 
 class PipelineGraphicsPreflightTests(unittest.TestCase):
@@ -30,6 +30,27 @@ class PipelineGraphicsPreflightTests(unittest.TestCase):
             config.write_text("{broken", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Invalid graphics config"):
                 validate_graphics_config(config, 10)
+
+
+class PipelineSourceValidationTests(unittest.TestCase):
+    def test_accepts_supported_video_extension_case_insensitively(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "clip.MOV"
+            source.write_bytes(b"video")
+            self.assertEqual(validate_source_video(source), source.resolve())
+
+    def test_rejects_existing_non_video_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "notes.txt"
+            source.write_text("not a video", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid input video"):
+                validate_source_video(source)
+
+    def test_rejects_missing_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "missing.mp4"
+            with self.assertRaisesRegex(ValueError, "Invalid input video"):
+                validate_source_video(source)
 
 
 class PipelineReferenceTests(unittest.TestCase):
