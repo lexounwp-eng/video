@@ -213,7 +213,7 @@ th{{background:#f3f4f6}}code{{overflow-wrap:anywhere}}.muted{{color:#555}}
 <strong>Stale:</strong> {manifest['summary'].get('stale', 0)} |
 <strong>Empty:</strong> {manifest['summary'].get('empty', 0)} |
 <strong>Not requested:</strong> {manifest['summary']['not_requested']}</p>
-{('<h2>Required items missing or stale</h2><ul>'+missing+'</ul>') if missing else ''}
+{('<h2>Required items missing, empty, or stale</h2><ul>'+missing+'</ul>') if missing else ''}
 <table><thead><tr><th>Artifact</th><th>Status</th><th>Path</th><th>Size</th><th>Notes</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
 <h2>Limitations</h2><ul>{''.join(f'<li>{html.escape(item)}</li>' for item in manifest['limitations'])}</ul>
