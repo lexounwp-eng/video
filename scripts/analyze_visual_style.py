@@ -119,7 +119,11 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         validate_descriptor(descriptor, f"Reference descriptor {index}")
 
     def duration_profile(items: list[dict]) -> list[float] | None:
-        if not all("start" in item and "end" in item for item in items):
+        has_any_interval = any("start" in item or "end" in item for item in items)
+        has_all_intervals = all("start" in item and "end" in item for item in items)
+        if has_any_interval and not has_all_intervals:
+            raise ValueError("Shot duration metadata must include start and end for every shot.")
+        if not has_all_intervals:
             return None
         durations = []
         previous_end = None
