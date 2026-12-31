@@ -72,6 +72,14 @@ python scripts\\export_review_otio.py --plan "Out\\Analysis\\edit_plan\\<source>
 
 Both exports preserve the full source and require human review for every clip. The EDL requires a finite source duration and validates zero-based, gap-free, overlap-free, complete source coverage at frame precision before writing; segments outside the source duration are rejected. The EDL uses SMPTE drop-frame timecode for 29.97/59.94 and non-drop for 23.976; unsupported fractional rates are rejected by CMX export. The OTIO exporter stores the exact rational frame-rate numerator/denominator and supports fractional rates without converting them to integer frame rates. Import the resulting `.otio` file into an OpenTimelineIO-compatible editor or convert it with the OpenTimelineIO tools. The OTIO export is an interchange/review timeline, not a finished edit.
 
+Export a Premiere-importable FCPXML timeline:
+
+```cmd
+python scripts\\export_premiere_fcpxml.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "خام\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_premiere.fcpxml"
+```
+
+The FCPXML export creates a sequence with one linked asset and separate, frame-accurate review clips for each edit-plan segment. It preserves the complete source timeline, retains the original media as an external local file reference, and refuses incomplete coverage or clips without mandatory human-review flags. Import the .fcpxml file into Premiere Pro; the source video must remain at the referenced local path. This is an editable review assembly, not an automatically refined creative edit.
+
 ## Current limits
 
 Before rendering, the pipeline validates SRT syntax, cue ordering, overlaps, empty cues, and subtitle end times against source duration. Invalid subtitles stop the render. The renderer then verifies the output with ffprobe: expected dimensions, duration within one second of the source, audio preservation when the source has audio, and non-empty output. A JSON report is written beside the draft. The first draft applies a vertical crop and configurable subtitles. Subtitle appearance can be set with `--font`, `--font-size`, `--primary-color`, `--outline-color`, `--outline`, `--shadow`, `--alignment` (ASS values 1–9), `--margin-v`, and `--no-bold`. Colors use ASS `&HAABBGGRR` notation; defaults are bold white text with a dark outline near the bottom. The selected style is recorded in the render JSON report. It does not yet reproduce the reference's animated graphics, dynamic word highlighting, music design, or exact cut pattern. Editable Premiere/After Effects project generation remains a future stage. Review the Persian transcript before judging the render.
