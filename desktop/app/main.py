@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
 import sys
 import time
+import urllib.error
+import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -201,11 +204,14 @@ class StudioWindow(QMainWindow):
         open_folder = QPushButton("باز کردن پوشه گزارش‌ها")
         open_folder.clicked.connect(lambda: self._open_path(self.root / "Out" / "Sessions"))
         export = QPushButton("ساخت بسته تشخیصی")
-        export.setObjectName("primary")
         export.clicked.connect(self._export_diagnostics)
+        upload = QPushButton("ارسال گزارش به GitHub")
+        upload.setObjectName("primary")
+        upload.clicked.connect(self._upload_diagnostics)
         buttons.addWidget(refresh)
         buttons.addWidget(open_folder)
         buttons.addWidget(export)
+        buttons.addWidget(upload)
         box.addLayout(buttons)
         layout.addWidget(panel)
         self._refresh_reports()
@@ -432,6 +438,68 @@ class StudioWindow(QMainWindow):
                         archive.write(path, path.relative_to(self.root))
         self._log(f"بسته تشخیصی ساخته شد: {target}")
         QMessageBox.information(self, "آماده شد", "بسته تشخیصی با موفقیت ساخته شد.")
+
+    def _upload_diagnostics(self) -> None:
+        sessions = self.root / "Out" / "Sessions"
+        if not sessions.exists():
+            QMessageBox.information(self, "گزارشی نیست", "ابتدا یک عملیات اجرا کنید تا گزارش ساخته شود.")
+            return
+        candidates = sorted((p for p in sessions.iterdir() if p.is_dir()), reverse=True)
+        if not candidates:
+            QMessageBox.information(self, "گزارشی نیست", "گزارش جلسه‌ای برای ارسال وجود ندارد.")
+            return
+        session = candidates[0]
+        token, accepted = QInputDialog.getText(
+            self, "اتصال امن به GitHub",
+            "توکن Fine-grained با دسترسی Contents: Read and write برای مخزن خصوصی lexounwp-eng/video را وارد کنید.\nتوکن فقط در حافظه همین اجرا استفاده می‌شود و ذخیره نخواهد شد:",
+            QInputDialog.Password,
+        )
+        if not accepted or not token.strip():
+            return
+        archive_path = self.root / "Out" / f"{session.name}_diagnostics.zip"
+        try:
+            with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                for path in session.rglob("*"):
+                    if path.is_file():
+                        archive.write(path, path.relative_to(self.root))
+                analysis = self.root / "Out" / "Analysis"
+                if analysis.exists():
+                    for path in analysis.rglob("*"):
+                        if path.is_file() and path.suffix.lower() in {".json", ".txt", ".html", ".csv"}:
+                            archive.write(path, path.relative_to(self.root))
+            payload = archive_path.read_bytes()
+            if len(payload) > 25 * 1024 * 1024:
+                raise ValueError("بسته گزارش بزرگ‌تر از 25 مگابایت است؛ ابتدا گزارش‌های قدیمی را آرشیو کنید.")
+            remote_path = f"diagnostics/desktop/{session.name}.zip"
+            api_url = f"https://api.github.com/repos/lexounwp-eng/video/contents/{remote_path}"
+            request = urllib.request.Request(
+                api_url,
+                data=json.dumps({
+                    "message": f"Upload desktop diagnostics {session.name}",
+                    "content": base64.b64encode(payload).decode("ascii"),
+                }).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {token.strip()}",
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                    "Content-Type": "application/json",
+                    "User-Agent": "Kaveh-Video-Studio",
+                },
+                method="PUT",
+            )
+            with urllib.request.urlopen(request, timeout=60) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            self._log(f"بسته تشخیصی در GitHub ثبت شد: {remote_path}")
+            QMessageBox.information(self, "ارسال موفق", f"گزارش در مخزن ثبت شد.\n{result.get('content', {}).get('html_url', remote_path)}")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:1200]
+            QMessageBox.critical(self, "خطای GitHub", f"HTTP {exc.code}\n{detail}")
+            self._log(f"ارسال به GitHub ناموفق بود: HTTP {exc.code}")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا", str(exc))
+            self._log(f"ارسال گزارش ناموفق بود: {exc}")
+        finally:
+            token = ""
 
     def _open_path(self, path: Path) -> None:
         path.mkdir(parents=True, exist_ok=True)
