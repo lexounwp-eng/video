@@ -130,6 +130,9 @@ def build_manifest(
     add("Editable After Effects subtitle JSX", workspace / "Out" / "Delivery" / f"{stem}_after_effects_subtitles.jsx",
         "adobe", required=False,
         note="Run inside After Effects to create a native composition with individually editable subtitle text layers.")
+    add("After Effects native subtitle project", workspace / "Out" / "Delivery" / f"{stem}_AfterEffects_Subtitles.aep",
+        "adobe", required=False,
+        note="Created by running the generated JSX inside After Effects; contains the source footage/audio and editable subtitle layers.")
     add("Word-highlight subtitles", transcript / f"{stem}_word_highlight.ass",
         "transcript", required=False, note="Optional; the renderer falls back to clean SRT.")
 
