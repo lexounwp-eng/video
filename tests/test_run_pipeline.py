@@ -198,6 +198,16 @@ class PipelinePreflightOrderTests(unittest.TestCase):
         self.assertLess(reference_check, scenes)
 
 
+class PipelineAudioEnhancementTests(unittest.TestCase):
+    def test_pipeline_runs_deepfilternet_before_audio_mix_and_uses_override(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        denoise = source.index('"enhance_audio.py"')
+        mix = source.index('"mix_audio.py"', denoise)
+        self.assertLess(denoise, mix)
+        self.assertIn('mix_command.extend(["--voice-override", str(denoised_voice)])', source)
+        self.assertIn('DeepFilterNet3 speech denoising', source)
+
+
 class PipelinePhraseOverlayTests(unittest.TestCase):
     def test_pipeline_generates_and_prefers_selective_animated_phrase_overlays(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
