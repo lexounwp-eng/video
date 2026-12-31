@@ -1893,7 +1893,12 @@ class StudioWindow(QMainWindow):
                 try:
                     event = json.loads(line.split(":", 1)[1])
                     event_type = event.get("event")
-                    if event_type in {"stage_start", "stage_complete", "stage_failed"}:
+                    if event_type == "reference_progress" and self.current_mode == "reference_analysis":
+                        completed = max(0, int(event.get("completed", 0)))
+                        total = max(1, int(event.get("total", 1)))
+                        self.progress.setValue(round(completed * 100 / total))
+                        self.progress_label.setText(f"تحلیل رفرنس {completed} از {total}: {event.get('file', '')}")
+                    elif event_type in {"stage_start", "stage_complete", "stage_failed"} and self.current_mode != "reference_analysis":
                         stage = max(0, min(len(STAGES) - 1, int(event.get("stage", 0))))
                         label = str(event.get("label", STAGES[stage][1]))
                         if event_type == "stage_start":
