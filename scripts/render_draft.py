@@ -134,6 +134,19 @@ def build_subtitle_style(font="Arial", font_size=54, primary_color="&H00FFFFFF",
             f"Bold={1 if bold else 0},WrapStyle=2")
 
 
+def build_audio_filter(mode: str = "loudnorm", target_lufs: float = -16.0,
+                      true_peak: float = -1.5) -> str | None:
+    if mode not in {"off", "loudnorm"}:
+        raise ValueError("Audio normalization must be 'off' or 'loudnorm'.")
+    if not math.isfinite(target_lufs) or not -30 <= target_lufs <= -5:
+        raise ValueError("Target loudness must be between -30 and -5 LUFS.")
+    if not math.isfinite(true_peak) or not -9 <= true_peak <= 0:
+        raise ValueError("True peak must be between -9 and 0 dBTP.")
+    if mode == "off":
+        return None
+    return f"loudnorm=I={target_lufs:g}:TP={true_peak:g}:LRA=11"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
