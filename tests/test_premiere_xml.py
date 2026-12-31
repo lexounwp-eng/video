@@ -53,7 +53,8 @@ class PremiereXmemlTests(unittest.TestCase):
 
     def test_audio_output_channel_count_is_preserved(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
-        self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")\n        self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
+        self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
+        self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
 
     def test_export_without_audio_has_no_audio_track(self):
         media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
