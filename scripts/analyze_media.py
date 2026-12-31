@@ -89,6 +89,8 @@ def inspect_video(path: Path) -> dict[str, Any]:
 
 
 def _number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         return round(float(value), 3)
     except (TypeError, ValueError, OverflowError):
@@ -96,6 +98,8 @@ def _number(value: Any) -> float | None:
 
 
 def _integer(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
     try:
         return int(value)
     except (TypeError, ValueError, OverflowError):

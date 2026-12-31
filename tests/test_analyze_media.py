@@ -5,7 +5,20 @@ from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_media import inspect_video, list_video_files
+from analyze_media import inspect_video, list_video_files, _number, _integer, _rotation
+
+
+class NumericMetadataTests(unittest.TestCase):
+    def test_number_rejects_boolean_values(self):
+        self.assertIsNone(_number(True))
+        self.assertIsNone(_number(False))
+
+    def test_integer_rejects_boolean_values(self):
+        self.assertIsNone(_integer(True))
+        self.assertIsNone(_integer(False))
+
+    def test_rotation_rejects_boolean_values(self):
+        self.assertIsNone(_rotation({"side_data_list": [{"rotation": True}]}))
 
 
 class VideoInspectionTests(unittest.TestCase):
