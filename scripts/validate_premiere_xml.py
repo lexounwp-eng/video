@@ -243,6 +243,7 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
                 if (output_channels != 2 or group_channels != 2 or output_indices != [1, 2]
                         or audio_sample_rate <= 0):
                     raise ValueError("A2 sequence audio must route to a valid stereo output.")
+        a2_file_definitions = {}
         for lane_index, audio_track in enumerate(audio_tracks[source_channels:], 1):
             lane_clips = audio_track.findall("clipitem")
             if len(lane_clips) != 1:
@@ -263,19 +264,32 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
             a2_file = clip.find("file")
             if a2_file is None or not a2_file.get("id"):
                 raise ValueError("A2 clip has no linked source audio file.")
+            a2_file_id = a2_file.get("id")
             a2_uri = a2_file.findtext("pathurl", "")
-            parsed_a2 = urlparse(a2_uri)
-            if parsed_a2.scheme != "file":
-                raise ValueError("A2 source media must use a local file URL.")
-            a2_path = Path(url2pathname(parsed_a2.path))
-            if parsed_a2.netloc and parsed_a2.netloc not in ("", "localhost"):
-                a2_path = Path(f"//{parsed_a2.netloc}{url2pathname(parsed_a2.path)}")
-            if not a2_path.is_file():
-                raise ValueError(f"Referenced A2 audio source does not exist: {a2_path}")
-            if a2_file.find("media/audio") is None:
-                raise ValueError("A2 source file audio metadata is missing.")
-            if a2_file.findtext("media/video") is not None:
-                raise ValueError("A2 source file must be audio-only.")
+            if a2_uri:
+                parsed_a2 = urlparse(a2_uri)
+                if parsed_a2.scheme != "file":
+                    raise ValueError("A2 source media must use a local file URL.")
+                a2_path = Path(url2pathname(parsed_a2.path))
+                if parsed_a2.netloc and parsed_a2.netloc not in ("", "localhost"):
+                    a2_path = Path(f"//{parsed_a2.netloc}{url2pathname(parsed_a2.path)}")
+                if not a2_path.is_file():
+                    raise ValueError(f"Referenced A2 audio source does not exist: {a2_path}")
+                if a2_file.find("media/audio") is None or a2_file.find("media/video") is not None:
+                    raise ValueError("A2 source file must contain audio-only media metadata.")
+                try:
+                    a2_source_duration = int(a2_file.findtext("duration", "-1"))
+                    a2_channels = int(a2_file.findtext("media/audio/channelcount", "0"))
+                    a2_rate = int(a2_file.findtext("media/audio/samplecharacteristics/samplerate", "0"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("A2 source audio metadata is invalid.") from exc
+                if a2_source_duration <= 0 or a2_channels <= 0 or a2_rate <= 0:
+                    raise ValueError("A2 source audio metadata must be positive.")
+                a2_file_definitions[a2_file_id] = a2_source_duration
+            elif a2_file_id not in a2_file_definitions:
+                raise ValueError("A2 media reference has no preceding full source declaration.")
+            if source_out > a2_file_definitions[a2_file_id]:
+                raise ValueError("A2 clip exceeds its declared source media duration.")
             a2_clip_count += 1
             a2_track_count += 1
 
