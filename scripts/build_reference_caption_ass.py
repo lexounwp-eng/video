@@ -48,7 +48,7 @@ def escape_ass_text(text: str) -> str:
 def build_caption_ass(srt_content: str, width: int = 1080, height: int = 1920,
                       font: str = "DanaFaNum Bold", font_size: int = 62,
                       margin_v: int = 185) -> tuple[str, dict[str, Any]]:
-    if width < 640 or height < 960 or width % 2 or height % 2:
+    if width < 640 or height < 960 or width >= height or width % 2 or height % 2:
         raise ValueError("Caption canvas must be an even portrait frame of at least 640x960.")
     if not font or any(char in font for char in ",:{}\\\r\n"):
         raise ValueError("Invalid caption font.")
