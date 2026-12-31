@@ -21,9 +21,9 @@ Kaveh Video Studio is the Windows control center for the complete AI Video Editi
 Keep large runtimes, model weights, caches, and source media inside the workspace where practical. They are intentionally excluded from Git where appropriate.
 
 ## Build and launch
-The Windows executable is built by GitHub Actions workflow `.github/workflows/build-desktop.yml`. Place the downloaded executable in the project root's `dist/` folder (or run it from the project root) so it can locate the workspace.
+The Windows desktop application is published as `Kaveh-Video-Studio-Windows.zip` by GitHub Actions workflow `.github/workflows/build-desktop.yml`. Extract the ZIP into the project root's `dist/` folder, then launch `Kaveh Video Studio.exe` from that folder. The application searches the executable's parent folders for the workspace root, where `scripts/run_pipeline.py` is located.
 
-The executable contains the desktop interface, not the multi-gigabyte AI runtime or model weights. The existing project-local Python, FFmpeg, models, and other dependencies remain in their respective project folders.
+The ZIP contains the desktop application and its bundled Python GUI dependencies. It does not contain the multi-gigabyte AI runtime, Whisper model weights, or the workspace FFmpeg toolchain. Keep the existing project-local Python, FFmpeg, models, and other pipeline dependencies in their respective project folders.
 
 ## Diagnostics and privacy
 - Each run creates a session folder with a manifest and application log.
@@ -74,4 +74,4 @@ Selecting a V1 clip extracts an actual source frame through the workspace FFmpeg
 
 
 ### Full-sequence timeline preview
-The **پخش کل تایم‌لاین** control builds a cached, continuous H.264 preview from every V1 segment in timeline order. It uses the frame-accurate sequence resolver, keeps the project's rational frame rate, and concatenates linked A1 source audio with its gain and fade settings; segments without linked audio receive duration-matched silence when an A1 mix is present. The timeline frame slider seeks through the full sequence while this preview mode is active. The preview is a lightweight review proxy, not the final editable Premiere sequence: reserved A2 music/sound effects and T2 graphics are not yet mixed or composited. Cache entries are keyed to the timeline and source-file modification times.
+The **پخش کل تایم‌لاین** control builds a cached, continuous H.264 preview from every V1 segment in timeline order. It uses the frame-accurate sequence resolver, keeps the project's rational frame rate, and concatenates linked A1 source audio with its gain and fade settings; segments without linked audio receive duration-matched silence when an A1 mix is present. The timeline frame slider seeks through the full sequence while this preview mode is active. The preview is a lightweight review proxy, not the final editable Premiere sequence. It mixes A2 music and sound effects with the linked A1 audio; music ducking is applied when configured and speech audio is available. Reserved T2 graphics are not yet composited. Cache entries are keyed to the timeline and source-file modification times.
