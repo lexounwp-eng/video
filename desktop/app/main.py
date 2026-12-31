@@ -293,6 +293,7 @@ class StudioWindow(QMainWindow):
             ("RealESRGAN", (self.root / "models" / "image" / "RealESRGAN_x4plus.pth").is_file(), "models/image/RealESRGAN_x4plus.pth"),
             ("Remotion dependencies", (self.root / "motion" / "remotion" / "node_modules").is_dir(), "motion/remotion/node_modules"),
             ("Pipeline", (self.root / "scripts" / "run_pipeline.py").is_file(), "scripts/run_pipeline.py"),
+            ("After Effects subtitle generator", (self.root / "scripts" / "build_after_effects_subtitles.py").is_file(), "scripts/build_after_effects_subtitles.py"),
         ]
         self.tool_status.setPlainText("\n".join(
             ("آماده" if ok else "نیازمند بررسی") + " | " + name + " | " + detail
@@ -343,7 +344,8 @@ class StudioWindow(QMainWindow):
 
     def _run_after_effects_subtitles(self) -> None:
         delivery = self.root / "Out" / "Delivery"
-        scripts = sorted(delivery.glob("*_after_effects_subtitles.jsx"), reverse=True)
+        scripts = list(delivery.glob("*_after_effects_subtitles.jsx"))
+        scripts.sort(key=lambda item: item.stat().st_mtime if item.exists() else 0, reverse=True)
         if not scripts:
             QMessageBox.information(
                 self, "اسکریپت زیرنویس موجود نیست",
