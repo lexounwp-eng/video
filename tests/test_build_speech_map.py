@@ -40,6 +40,28 @@ class SpeechMapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_speech_map(bad, self.audio, 7)
 
+    def test_rejects_invalid_or_duplicate_transcript_segment_ids(self):
+        for invalid_id in (-1, True, [], "  "):
+            with self.subTest(invalid_id=invalid_id):
+                bad = {"segments": [{**self.transcript["segments"][0], "id": invalid_id}]}
+                with self.assertRaisesRegex(ValueError, "invalid segment ID"):
+                    build_speech_map(bad, self.audio, 7)
+        bad = {"segments": [
+            self.transcript["segments"][0],
+            {**self.transcript["segments"][1], "id": 1},
+        ]}
+        with self.assertRaisesRegex(ValueError, "must be unique"):
+            build_speech_map(bad, self.audio, 7)
+
+    def test_accepts_zero_based_and_string_transcript_ids(self):
+        transcript = {"segments": [
+            {**self.transcript["segments"][0], "id": 0},
+            {**self.transcript["segments"][1], "id": "custom-cue"},
+        ]}
+        report = build_speech_map(transcript, self.audio, 7)
+        self.assertEqual(report["speech_intervals"][0]["transcript_cue_ids"],
+                         [0, "custom-cue"])
+
     def test_rejects_overlapping_silence_intervals(self):
         audio = {**self.audio, "silence_intervals": [
             {"start": 1, "end": 2}, {"start": 1.5, "end": 3}

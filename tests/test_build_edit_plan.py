@@ -237,6 +237,20 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping timing"):
             build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
 
+    def test_rejects_non_string_speech_pause_metadata(self):
+        for field, value, message in (
+            ("kind", [], "invalid kind"),
+            ("kind", "  ", "invalid kind"),
+            ("review_hint", {}, "invalid review hint"),
+            ("review_hint", "", "invalid review hint"),
+        ):
+            with self.subTest(field=field, value=value):
+                speech_map = {"duration_seconds": 10, "pause_candidates": [
+                    {"start": 1, "end": 2, field: value}
+                ]}
+                with self.assertRaisesRegex(ValueError, message):
+                    build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
+
     def test_rejects_non_list_transcript_segments(self):
         transcript = {**self.transcript, "segments": {}}
         with self.assertRaises(ValueError):

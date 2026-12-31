@@ -62,9 +62,20 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
         raise ValueError("Audio silence_intervals must be a list.")
 
     normalized = []
+    seen_cue_ids = set()
     for index, cue in enumerate(cues, start=1):
         if not isinstance(cue, dict):
             raise ValueError(f"Transcript cue {index} must be an object.")
+        cue_id = cue.get("id", index)
+        if (isinstance(cue_id, bool)
+                or not isinstance(cue_id, (int, str))
+                or (isinstance(cue_id, int) and cue_id < 0)
+                or (isinstance(cue_id, str) and not cue_id.strip())):
+            raise ValueError(f"Transcript cue {index} has an invalid segment ID.")
+        id_key = (type(cue_id).__name__, cue_id)
+        if id_key in seen_cue_ids:
+            raise ValueError("Transcript segment IDs must be unique.")
+        seen_cue_ids.add(id_key)
         start = _finite_number(cue.get("start"))
         end = _finite_number(cue.get("end"))
         if start is None or end is None:
