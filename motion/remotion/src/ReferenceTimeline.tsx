@@ -21,6 +21,18 @@ export type RemotionTimelineClip = {
     visualSimilarity: number;
     requiresHumanReview: boolean;
   };
+  referenceTextStyle?: {
+    startSeconds: number;
+    endSeconds: number;
+    x: number;
+    y: number;
+    widthRatio: number;
+    heightRatio: number;
+    motion: "moves_up" | "moves_down" | "mostly_static";
+    confidence: number;
+    samples: number;
+    requiresHumanReview: boolean;
+  };
   referenceScene?: number | null;
   referenceSimilarity?: number | null;
   referenceTimestampSeconds?: number | null;
