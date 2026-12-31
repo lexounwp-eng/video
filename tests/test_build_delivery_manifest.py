@@ -35,6 +35,11 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertEqual(statuses["CMX 3600 review EDL"], "not_requested")
         self.assertEqual(statuses["Rendered draft MP4"], "not_requested")
         self.assertEqual(statuses["Word-highlight subtitles"], "missing")
+        timeline = next(item for item in manifest["artifacts"]
+                       if item["name"] == "Kaveh Video Studio multitrack timeline project")
+        self.assertEqual(timeline["path"],
+                         "Out/Analysis/edit_plan/source_timeline_project.json")
+        self.assertEqual(timeline["status"], "not_requested")
 
     def test_manifest_marks_present_artifacts_and_source_is_not_copied(self):
         self.touch("Out/Analysis/transcript/source.json")
