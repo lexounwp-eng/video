@@ -206,6 +206,17 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         sourcetrack = ET.SubElement(clip, "sourcetrack")
         ET.SubElement(sourcetrack, "mediatype").text = "video"
         ET.SubElement(sourcetrack, "trackindex").text = "1"
+        if media.get("has_audio"):
+            video_link = ET.SubElement(clip, "link")
+            ET.SubElement(video_link, "mediatype").text = "video"
+            ET.SubElement(video_link, "trackindex").text = "1"
+            ET.SubElement(video_link, "clipindex").text = str(item["number"])
+            for channel_index in range(1, int(media["audio_channels"]) + 1):
+                audio_link = ET.SubElement(clip, "link")
+                ET.SubElement(audio_link, "mediatype").text = "audio"
+                ET.SubElement(audio_link, "trackindex").text = str(channel_index)
+                ET.SubElement(audio_link, "clipindex").text = str(item["number"])
+                ET.SubElement(audio_link, "groupindex").text = "1"
         ET.SubElement(clip, "enabled").text = "TRUE"
 
     if media.get("has_audio"):
