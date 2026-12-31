@@ -103,6 +103,19 @@ class EditorialDecisionPacketTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alternate shots"):
             build_packet(report)
 
+    def test_rejects_unknown_or_duplicate_alternate_source_scenes(self):
+        row = dict(self.report["scenes"][1])
+        valid = {
+            "source_scene": 3, "visual_similarity": 0.9, "review_rank_score": 85,
+            "continuity_risk": "low", "requires_human_approval": True, "applied": False,
+        }
+        row["alternate_shot_proposals"] = [valid]
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            build_packet({**self.report, "scenes": [row]})
+        row["alternate_shot_proposals"] = [valid, dict(valid)]
+        with self.assertRaisesRegex(ValueError, "duplicate alternate"):
+            build_packet({**self.report, "scenes": [row]})
+
     def test_rejects_invalid_edit_and_alternate_proposals(self):
         row = dict(self.report["scenes"][1])
         row["edit_proposals"] = [{
