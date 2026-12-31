@@ -1,0 +1,62 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from export_review_edl import build_edl, frames_to_timecode, parse_rate
+
+
+class ReviewEdlTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {
+            "source_file": "source.mp4",
+            "source_duration": 4.0,
+            "segments": [
+                {"source_in": 0, "source_out": 2, "decision": "REVIEW",
+                 "requires_human_review": True},
+                {"source_in": 2, "source_out": 4, "decision": "REVIEW",
+                 "requires_human_review": True},
+            ],
+        }
+
+    def test_exports_contiguous_review_events(self):
+        edl = build_edl(self.plan, 25)
+        self.assertIn("FCM: NON-DROP FRAME", edl)
+        self.assertIn("001  AX       V     C", edl)
+        self.assertIn("00:00:00:00 00:00:02:00", edl)
+        self.assertIn("00:00:02:00 00:00:04:00", edl)
+        self.assertEqual(edl.count("* REVIEW REQUIRED: YES"), 2)
+
+    def test_formats_timecode(self):
+        self.assertEqual(frames_to_timecode(90061, 25), "01:00:00:01")
+
+    def test_parses_fractional_probe_rate(self):
+        self.assertAlmostEqual(parse_rate("30000/1001"), 29.97002997, places=5)
+
+    def test_rejects_fractional_rate_for_cmx(self):
+        with self.assertRaises(ValueError):
+            build_edl(self.plan, 29.97002997)
+
+    def test_rejects_source_gap(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.2},
+        ]}
+        with self.assertRaises(ValueError):
+            build_edl(plan, 25)
+
+    def test_rejects_unreviewed_segment(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "requires_human_review": False},
+        ]}
+        with self.assertRaises(ValueError):
+            build_edl(plan, 25)
+
+    def test_rejects_incomplete_source_coverage(self):
+        plan = {**self.plan, "segments": [self.plan["segments"][0]]}
+        with self.assertRaises(ValueError):
+            build_edl(plan, 25)
+
+
+if __name__ == "__main__":
+    unittest.main()
