@@ -93,24 +93,26 @@ def main() -> int:
             return 2
         source = candidates[0]
 
+    reference = None
+    if not args.skip_scenes:
+        try:
+            reference = find_reference(workspace / "رفرنس", args.reference)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+
     if not args.skip_analysis:
         analyze = [python, str(workspace / "scripts" / "analyze_media.py"), "--input", str(source)]
         code = run_step("Media inventory", analyze)
         if code:
             return code
 
-    reference = None
     if not args.skip_scenes:
         scene_analysis = [python, str(workspace / "scripts" / "analyze_scenes.py"), "--input", str(source)]
         code = run_step("Scene boundary analysis", scene_analysis)
         if code:
             return code
 
-        try:
-            reference = find_reference(workspace / "رفرنس", args.reference)
-        except ValueError as exc:
-            print(str(exc), file=sys.stderr)
-            return 2
         if reference is not None:
             reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
             reference_scene_analysis = [
