@@ -41,7 +41,10 @@ def main() -> int:
         return 2
 
     if not args.skip_analysis:
-        code = run_step("Media inventory", [python, str(workspace / "scripts" / "analyze_media.py")])
+        analyze = [python, str(workspace / "scripts" / "analyze_media.py")]
+        if source:
+            analyze.extend(["--input", str(source)])
+        code = run_step("Media inventory", analyze)
         if code:
             return code
 
