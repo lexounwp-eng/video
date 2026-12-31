@@ -72,18 +72,35 @@ def prepare_captions(content: str, max_chars: int = 34, max_lines: int = 2) -> t
             continue
         if len(chunks) > 1:
             split_count += 1
-        duration = cue["end"] - cue["start"]
-        weights = [max(1, len(re.sub(r"\s+", "", chunk))) for chunk in chunks]
+        start_ms = round(cue["start"] * 1000)
+        end_ms = round(cue["end"] * 1000)
+        duration_ms = end_ms - start_ms
+        if duration_ms < len(chunks):
+            raise ValueError(
+                "Subtitle cue is too short to split into distinct millisecond timestamps."
+            )
+        weights = [max(1, len(re.sub(r"\\s+", "", chunk))) for chunk in chunks]
         total_weight = sum(weights)
-        cursor = cue["start"]
+        cursor_ms = start_ms
+        remaining_ms = duration_ms
         for index, (chunk, weight) in enumerate(zip(chunks, weights)):
-            end = cue["end"] if index == len(chunks) - 1 else cursor + duration * weight / total_weight
+            remaining_chunks = len(chunks) - index - 1
+            if remaining_chunks == 0:
+                chunk_duration_ms = remaining_ms
+            else:
+                chunk_duration_ms = round(duration_ms * weight / total_weight)
+                chunk_duration_ms = min(
+                    max(1, chunk_duration_ms),
+                    remaining_ms - remaining_chunks,
+                )
+            next_ms = cursor_ms + chunk_duration_ms
             output_cues.append({
-                "start": cursor,
-                "end": end,
+                "start": cursor_ms / 1000,
+                "end": next_ms / 1000,
                 "text": chunk,
             })
-            cursor = end
+            cursor_ms = next_ms
+            remaining_ms -= chunk_duration_ms
 
     lines = []
     for index, cue in enumerate(output_cues, start=1):

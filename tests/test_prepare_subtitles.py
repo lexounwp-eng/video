@@ -36,6 +36,15 @@ class SubtitlePreparationTests(unittest.TestCase):
         output, _ = prepare_captions(source)
         self.assertIn("این متن با کاف عربی", output)
 
+    def test_rejects_split_that_cannot_fit_distinct_millisecond_cues(self):
+        source = """1
+00:00:00,000 --> 00:00:00,001
+این متن باید تقسیم شود چون طولانی است
+
+"""
+        with self.assertRaisesRegex(ValueError, "too short to split"):
+            prepare_captions(source, 10, 1)
+
     def test_rejects_invalid_width(self):
         with self.assertRaises(ValueError):
             wrap_caption("متن آزمایشی", 5, 2)
