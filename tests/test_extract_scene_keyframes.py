@@ -41,6 +41,15 @@ class SceneKeyframeTests(unittest.TestCase):
                 "scenes": [{"start": 1, "end": 6}],
             })
 
+    def test_rejects_non_finite_duration_and_scene_times(self):
+        for duration in (float("nan"), float("inf")):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                scene_midpoints({"duration_seconds": duration, "scenes": [{"start": 0, "end": 1}]})
+        for start, end in ((float("nan"), 2), (0, float("inf"))):
+            with self.subTest(start=start, end=end), self.assertRaises(ValueError):
+                scene_midpoints({"duration_seconds": 5, "scenes": [{"start": start, "end": end}]})
+
+
 
 if __name__ == "__main__":
     unittest.main()
