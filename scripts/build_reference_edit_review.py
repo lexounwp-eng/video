@@ -310,9 +310,9 @@ def build_html(report: dict, output_path: Path) -> str:
             f'<p><b>Sequence alignment:</b> ' + " · ".join(
                 f'reference scene {pair["reference_scene"]} · distance {pair["alignment_distance"]:.4f}'
                 for pair in scene["sequence_alignment"]
-            ) + '</p>'
-            f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>'
-            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul></section></div>'
+            ) + '</p>' + 
+            f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>' +
+            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul></section></div>' +
             '</article>'
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
