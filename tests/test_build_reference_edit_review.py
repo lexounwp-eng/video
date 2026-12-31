@@ -34,7 +34,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
             "matches": [
                 {"source_scene": 1, "closest_reference_scenes": [
                     {"reference_scene": 3, "reference_timestamp": 1.2, "distance": 0.1,
-                     "visual_similarity": 0.9, "reference_file": "ref.jpg"}]},
+                     "visual_similarity": 0.9, "distance_breakdown": {"histogram": 0.1, "brightness": 0.2}, "reference_file": "ref.jpg"}]},
                 {"source_scene": 2, "closest_reference_scenes": []},
             ],
             "sequence_alignment": {"path": [
@@ -63,6 +63,28 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn("Closest visual references", page)
         self.assertIn("Speech pauses for review", page)
         self.assertIn("no automatic cuts", page)
+
+
+    def test_rejects_out_of_range_visual_similarity(self):
+        visual = {**self.visual, "matches": [
+            {**self.visual["matches"][0], "closest_reference_scenes": [
+                {**self.visual["matches"][0]["closest_reference_scenes"][0], "visual_similarity": 1.2}
+            ]},
+            self.visual["matches"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "invalid similarity"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_invalid_visual_distance_breakdown(self):
+        visual = {**self.visual, "matches": [
+            {**self.visual["matches"][0], "closest_reference_scenes": [
+                {**self.visual["matches"][0]["closest_reference_scenes"][0],
+                 "distance_breakdown": {"histogram": float("nan")}}
+            ]},
+            self.visual["matches"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "invalid distance breakdown"):
+            build_review(self.plan, self.rhythm, visual)
 
     def test_rejects_missing_scene_coverage(self):
         visual = {**self.visual, "matches": self.visual["matches"][:1]}

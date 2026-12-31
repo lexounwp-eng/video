@@ -98,11 +98,29 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             if (not math.isfinite(distance) or distance < 0 or
                     not math.isfinite(timestamp) or timestamp < 0 or reference_scene < 1):
                 raise ValueError(f"Visual candidate for scene {scene} has invalid metadata.")
+            similarity = candidate.get("visual_similarity")
+            if similarity is not None:
+                if isinstance(similarity, bool) or not isinstance(similarity, (int, float)) or not math.isfinite(similarity) or not 0 <= similarity <= 1:
+                    raise ValueError(f"Visual candidate for scene {scene} has invalid similarity.")
+            breakdown = candidate.get("distance_breakdown")
+            if breakdown is not None:
+                if not isinstance(breakdown, dict):
+                    raise ValueError(f"Visual candidate for scene {scene} has invalid distance breakdown.")
+                normalized_breakdown = {}
+                for key, value in breakdown.items():
+                    if (key not in {"histogram", "brightness", "saturation", "warmth", "edge"}
+                            or isinstance(value, bool) or not isinstance(value, (int, float))
+                            or not math.isfinite(value) or not 0 <= value <= 1):
+                        raise ValueError(f"Visual candidate for scene {scene} has invalid distance breakdown.")
+                    normalized_breakdown[key] = round(value, 4)
+            else:
+                normalized_breakdown = None
             candidate_rows.append({
                 "reference_scene": reference_scene,
                 "reference_timestamp": round(timestamp, 3),
                 "distance": round(distance, 4),
-                "visual_similarity": candidate.get("visual_similarity"),
+                "visual_similarity": round(similarity, 4) if similarity is not None else None,
+                "distance_breakdown": normalized_breakdown,
                 "reference_file": str(candidate.get("reference_file", "")),
             })
         pauses = segment.get("speech_pause_candidates", [])
@@ -173,7 +191,10 @@ def build_html(report: dict, output_path: Path) -> str:
     for scene in report["scenes"]:
         candidates = "".join(
             f'<li>Reference scene {item["reference_scene"]} · {item["reference_timestamp"]:.2f}s'
-            f' · distance {item["distance"]:.4f}</li>'
+            f' · distance {item["distance"]:.4f}'
+            + (f' · similarity {item["visual_similarity"]:.1%}' if item.get("visual_similarity") is not None else '')
+            + (f'<small> · ' + html.escape(" / ".join(f"{key}: {value:.3f}" for key, value in item["distance_breakdown"].items())) + '</small>' if item.get("distance_breakdown") else '')
+            + '</li>'
             for item in scene["closest_reference_scenes"]
         ) or "<li>No visual candidates</li>"
         pauses = "".join(
