@@ -83,23 +83,28 @@ def main() -> int:
         print("FFmpeg render failed. Check that this FFmpeg build includes libass.", file=sys.stderr)
         return result.returncode
 
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration,size:stream=codec_type,width,height,codec_name",
-         "-of", "json", str(output)],
-        capture_output=True, text=True, encoding="utf-8",
-    )
-    if probe.returncode:
-        print("Draft rendered, but output verification failed.", file=sys.stderr)
-        return probe.returncode
+    try:
+        source_metadata = probe_media(source)
+        metadata = probe_media(output)
+    except (RuntimeError, json.JSONDecodeError) as error:
+        print(f"Draft rendered, but output verification failed: {error}", file=sys.stderr)
+        return 1
 
-    metadata = json.loads(probe.stdout)
+    errors = validate_render(source_metadata, metadata, args.width, args.height)
+    if errors:
+        print("Draft failed verification:", file=sys.stderr)
+        for error in errors:
+            print(f"- {error}", file=sys.stderr)
+        return 1
+
     report = output.with_suffix(".json")
     report.write_text(json.dumps({
         "source": str(source),
         "subtitle": str(subtitle),
         "output": str(output),
+        "source_probe": source_metadata,
         "render": metadata,
+        "validation": {"passed": True, "checks": ["video_stream", "dimensions", "duration", "audio_preservation", "non_empty_output"]},
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Draft: {output}")
     print(f"Report: {report}")
