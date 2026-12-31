@@ -1,0 +1,70 @@
+/*
+ * Convert an AI Video Editing FCPXML timeline into a native Premiere Pro project.
+ * Run inside Premiere Pro through a supported ExtendScript host/debugger or CEP panel.
+ * Requires Premiere Pro's app.openFCPXML(path, projPath) API.
+ */
+(function () {
+    function fail(message) {
+        alert("AI Video Editing - Premiere Import\n\n" + message);
+    }
+
+    try {
+        if (typeof app === "undefined" || !app.openFCPXML) {
+            fail("This script must run inside Premiere Pro with app.openFCPXML support.");
+            return;
+        }
+
+        var fcpxmlFile = File.openDialog(
+            "Select the generated Premiere FCPXML timeline",
+            function (file) {
+                return file instanceof Folder || /\.fcpxml$/i.test(file.name);
+            }
+        );
+        if (!fcpxmlFile) {
+            return;
+        }
+        if (!fcpxmlFile.exists || !fcpxmlFile.open("r")) {
+            fail("The selected FCPXML file cannot be read.");
+            return;
+        }
+        fcpxmlFile.close();
+
+        var projectFile = File.saveDialog(
+            "Save the native Premiere project as",
+            "*.prproj"
+        );
+        if (!projectFile) {
+            return;
+        }
+
+        var outputPath = projectFile.fsName;
+        if (!/\.prproj$/i.test(outputPath)) {
+            outputPath += ".prproj";
+            projectFile = new File(outputPath);
+        }
+
+        if (projectFile.exists) {
+            fail("The destination already exists. Choose a new filename; this tool never overwrites an existing project.");
+            return;
+        }
+
+        var opened = app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName);
+        if (opened !== true) {
+            fail("Premiere did not accept the FCPXML file. No success is reported. Check the XML and media path, then try importing manually.");
+            return;
+        }
+
+        if (!projectFile.exists || projectFile.length <= 0) {
+            fail("Premiere accepted the FCPXML, but the expected PRPROJ file was not verified. Check the destination in Premiere before continuing.");
+            return;
+        }
+
+        alert(
+            "Native Premiere project created and verified.\n\n" +
+            projectFile.fsName +
+            "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
+        );
+    } catch (error) {
+        fail("Import failed: " + error.toString());
+    }
+})();
