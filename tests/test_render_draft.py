@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import run_ffmpeg_with_progress, build_audio_filter, build_camera_motion_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+from render_draft import run_ffmpeg_with_progress, build_audio_filter, build_camera_motion_filter, build_video_filter, build_subtitle_style, build_subtitle_filter_chain, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
 
 
 class FfmpegProgressTests(unittest.TestCase):
@@ -51,6 +51,25 @@ class RenderDraftTests(unittest.TestCase):
     def test_filter_path_escapes_drive_colon(self):
         rendered = ffmpeg_filter_path(Path("D:/folder/file.srt"))
         self.assertIn("D" + chr(92) + ":", rendered)
+
+    def test_full_srt_captions_remain_enabled_with_animated_ass_overlay(self):
+        subtitle, overlay = build_subtitle_filter_chain(
+            Path("captions.srt"), "", "FontName=DanaFaNum",
+            Path("phrase_pop.ass")
+        )
+        self.assertIn("captions.srt", subtitle)
+        self.assertIn("force_style", subtitle)
+        self.assertIsNotNone(overlay)
+        self.assertIn("phrase_pop.ass", overlay)
+        self.assertNotIn("captions.srt", overlay)
+
+    def test_caption_filter_chain_supports_both_ass_overlay_layers(self):
+        subtitle, overlay = build_subtitle_filter_chain(
+            Path("captions.srt"), ":fontsdir='fonts'", "FontSize=54",
+            Path("phrases.ass"), Path("graphics.ass")
+        )
+        self.assertIn("captions.srt", subtitle)
+        self.assertLess(overlay.index("phrases.ass"), overlay.index("graphics.ass"))
 
 
 
