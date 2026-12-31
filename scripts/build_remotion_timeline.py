@@ -20,7 +20,8 @@ def finite_number(value, label: str) -> float:
 
 def build_props(plan: dict, source: Path, fps: int = 50,
                 width: int = 1920, height: int = 1080,
-                reference_review: dict | None = None) -> dict:
+                reference_review: dict | None = None,
+                visual_style: dict | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     if not source.is_file():
@@ -169,6 +170,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
         if not isinstance(transcript, str):
             raise ValueError(f"Segment {index} transcript_text must be a string.")
         reference_data = reference_by_scene.get(index, {})
+        color_adjustment = color_by_scene.get(index)
         for cue in reference_data.get("reviewCues", []):
             if (cue["startSeconds"] < source_in - 0.05
                     or cue["endSeconds"] > source_out + 0.05):
@@ -182,6 +184,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             "sourceInSeconds": round(source_in, 3),
             "sourceOutSeconds": round(source_out, 3),
             "transcriptText": transcript,
+            **({"colorAdjustment": color_adjustment} if color_adjustment is not None else {}),
             **reference_data,
         })
         source_cursor = source_out
@@ -217,6 +220,8 @@ def main() -> int:
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--reference-review", type=Path,
                         help="Optional consolidated source/reference review JSON")
+    parser.add_argument("--visual-style", type=Path,
+                        help="Optional visual-style comparison JSON for conservative per-scene color matching")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
