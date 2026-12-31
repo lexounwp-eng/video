@@ -60,8 +60,8 @@ def parse_srt(content: str, duration: float | None = None, max_cues: int = 2000)
 def build_after_effects_script(
     cues: list[dict],
     output_project: Path,
-    width: int = 1920,
-    height: int = 1080,
+    width: int = 1080,
+    height: int = 1920,
     fps: float = 50.0,
     font: str = "DanaFaNum Bold",
     font_size: int = 58,
@@ -235,8 +235,8 @@ def main() -> int:
     parser.add_argument("--output-aep", type=Path, required=True)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--duration", type=float)
-    parser.add_argument("--width", type=int, default=1920)
-    parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--width", type=int, default=1080)
+    parser.add_argument("--height", type=int, default=1920)
     parser.add_argument("--fps", type=float, default=50)
     parser.add_argument("--font", default="DanaFaNum Bold")
     parser.add_argument("--font-size", type=int, default=58)
