@@ -50,3 +50,7 @@ The tool center can install the pinned Node.js 22.24.0 Windows x64 portable arch
 
 
 The After Effects subtitle composition includes the original video/audio as a base footage layer and a separate editable text layer for each cleaned SRT cue. The script applies right-to-left paragraph direction, Farsi digits, and the Universal Type Engine where supported; final Persian shaping and typography still require visual review in the installed AE version.
+
+
+## Production controls
+The production screen exposes the pipeline's crop-or-pad fit mode and optional local background music selection. Music is passed to the existing voice-aware mix stage at a conservative default gain of 0.12; leaving the music field empty preserves the original soundtrack path. The desktop process prepends the bundled FFmpeg directory to its child-process PATH and consumes structured stage events emitted by the pipeline. Render progress remains tied to FFmpeg's actual output-time progress.
