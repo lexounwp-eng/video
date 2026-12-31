@@ -78,10 +78,9 @@ class KeyframeContactSheetTests(unittest.TestCase):
             manifest = folder / "keyframes.json"
             for field, value in (("scene", True), ("timestamp", False),
                                  ("timestamp", 10 ** 1000), ("scene", 10 ** 1000)):
-                manifest.write_text(json.dumps({
-                    "keyframes": [{"scene": 1, "timestamp": 1, "file": "frame.jpg"}]
-                    | {field: value},
-                }), encoding="utf-8")
+                entry = {"scene": 1, "timestamp": 1, "file": "frame.jpg"}
+                entry[field] = value
+                manifest.write_text(json.dumps({"keyframes": [entry]}), encoding="utf-8")
                 with self.subTest(field=field, value=str(value)[:20]), self.assertRaises(ValueError):
                     build_contact_sheet(manifest, folder / "out.html")
 
