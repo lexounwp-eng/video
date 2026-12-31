@@ -16,6 +16,20 @@ VIDEO_EXTENSIONS = {
 }
 
 
+def list_video_files(folder: Path, explicit_source: Path | None = None) -> list[Path]:
+    if explicit_source is not None:
+        source = explicit_source.resolve()
+        if not source.is_file() or source.suffix.lower() not in VIDEO_EXTENSIONS:
+            raise ValueError(f"Invalid source video: {source}")
+        return [source]
+    if not folder.exists():
+        return []
+    return sorted(
+        path for path in folder.iterdir()
+        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+    )
+
+
 def run_json(command: list[str]) -> dict[str, Any]:
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
@@ -113,19 +127,14 @@ def main() -> int:
 
     for group, folder in folders.items():
         items = []
-        if group == "source" and args.input is not None:
-            explicit_source = args.input.resolve()
-            if not explicit_source.is_file() or explicit_source.suffix.lower() not in VIDEO_EXTENSIONS:
-                print(f"Invalid source video: {explicit_source}", file=sys.stderr)
-                return 2
-            videos = [explicit_source]
-        elif folder.exists():
-            videos = sorted(
-                p for p in folder.iterdir()
-                if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
+        try:
+            videos = list_video_files(
+                folder,
+                explicit_source=args.input if group == "source" else None,
             )
-        else:
-            videos = []
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
         for video_path in videos:
             found += 1
