@@ -118,20 +118,19 @@ def _stage_index_for_label(label: str) -> int:
         return 1
     if "keyframe" in text or "contact sheet" in text:
         return 2
-    if "visual" in text or "reference" in text or "fcpxml" in text or "premiere" in text or "opentimeline" in text or "edl" in text or "pause-trim" in text:
-        return 3
+    if "remotion" in text or "motion" in text or "graphics" in text or "after effects" in text:
+        return 7
     if "audio" in text or "denois" in text or "music" in text or "sound-effect" in text or "speech" in text or "transcrib" in text or "whisper" in text:
         return 4
     if "subtitle" in text or "transcript" in text or "persian" in text:
         return 5
-    if "edit plan" in text or "decision packet" in text or "marker" in text:
+    if "edit plan" in text or "decision packet" in text or "marker" in text or "pause-trim" in text:
         return 6
-    if "graphics" in text or "motion" in text or "after effects" in text:
-        return 7
+    if "visual" in text or "reference" in text or "fcpxml" in text or "premiere" in text or "opentimeline" in text or "edl" in text:
+        return 3
     if "render" in text or "delivery" in text:
         return 8
     return 6
-
 
 def _emit_progress(event: str, *, stage: int, label: str) -> None:
     payload = {"event": event, "stage": stage, "label": label}
