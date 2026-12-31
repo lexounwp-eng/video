@@ -81,6 +81,11 @@ def main() -> int:
     if source is not None and not source.is_file():
         print(f"Input video not found: {source}", file=sys.stderr)
         return 2
+    graphics_config = args.graphics_config.resolve() if args.graphics_config is not None else None
+    if graphics_config is not None and not graphics_config.is_file():
+        print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
+        return 2
+
     if source is None:
         source_folder = workspace / "خام"
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -363,11 +368,7 @@ def main() -> int:
         ]
         if word_subtitle is not None:
             render.extend(["--ass", str(word_subtitle)])
-        if args.graphics_config is not None:
-            graphics_config = args.graphics_config.resolve()
-            if not graphics_config.is_file():
-                print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
-                return 2
+        if graphics_config is not None:
             try:
                 render_duration = get_media_duration(source, ffprobe)
             except ValueError as exc:
