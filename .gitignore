@@ -1,5 +1,6 @@
-# Python
+# Python and local runtime bundles
 /models/
+/tools/python310/
 __pycache__/
 *.py[cod]
 .pytest_cache/
