@@ -259,12 +259,24 @@ class StudioWindow(QMainWindow):
         actions = QHBoxLayout()
         refresh = QPushButton("بارگذاری آخرین تایم‌لاین")
         refresh.clicked.connect(self._refresh_timeline)
+        approve = QPushButton("تأیید بررسی آیتم")
+        approve.clicked.connect(lambda: self._set_timeline_review_status("approved"))
+        reject = QPushButton("رد آیتم")
+        reject.clicked.connect(lambda: self._set_timeline_review_status("rejected"))
+        reset_review = QPushButton("بازگردانی به بررسی")
+        reset_review.clicked.connect(lambda: self._set_timeline_review_status("pending"))
         open_folder = QPushButton("باز کردن پوشه پروژه‌های تدوین")
         open_folder.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "edit_plan"))
         actions.addWidget(refresh)
+        actions.addWidget(approve)
+        actions.addWidget(reject)
+        actions.addWidget(reset_review)
         actions.addWidget(open_folder)
         actions.addStretch()
         box.addLayout(actions)
+        self.timeline_project_path = None
+        self.timeline_project = None
+        self.timeline_row_refs = []
         self.timeline_summary = QLabel("هنوز تایم‌لاین ساخته نشده است.")
         self.timeline_summary.setObjectName("muted")
         self.timeline_summary.setWordWrap(True)
@@ -303,6 +315,8 @@ class StudioWindow(QMainWindow):
             if fps <= 0:
                 raise ValueError("فریم‌ریت تایم‌لاین نامعتبر است.")
             rows = []
+            row_refs = []
+            review_labels = {"pending": "در انتظار بررسی", "approved": "تأیید بررسی", "rejected": "رد شده"}
             for track in project.get("tracks", []):
                 track_name = str(track.get("name", track.get("id", "—")))
                 track_type = str(track.get("type", "—"))
@@ -312,15 +326,21 @@ class StudioWindow(QMainWindow):
                     if start < 0 or end <= start:
                         continue
                     if track_type == "subtitle":
-                        detail = str(clip.get("text", ""))[:500]
+                        detail = str(clip.get("text", ""))[:420]
                     elif track_type == "marker":
                         detail = str(clip.get("label", "نشانگر")) + " — " + str(clip.get("note", ""))
                     elif track_type == "audio":
                         detail = str(clip.get("role", "صدا")) + (" — لینک‌شده به تصویر" if clip.get("linked_video_id") else "")
                     else:
-                        detail = f"{clip.get('id', 'کلیپ')} — {'نیازمند تأیید' if clip.get('requires_human_review') else 'آماده'}"
+                        detail = str(clip.get("id", "کلیپ"))
+                    status = review_labels.get(clip.get("review_status", "pending"), "در انتظار بررسی")
+                    detail = f"{detail} | {status}"
                     rows.append((track_name, track_type, start / fps, end / fps, (end-start) / fps, detail))
+                    row_refs.append((track.get("id"), clip.get("id")) if clip.get("requires_human_review") else None)
             self.timeline_table.setRowCount(len(rows))
+            self.timeline_row_refs = row_refs
+            self.timeline_project_path = path
+            self.timeline_project = project
             for row_index, values in enumerate(rows):
                 for column, value in enumerate(values):
                     item = QTableWidgetItem(f"{value:.3f}" if isinstance(value, float) else str(value))
@@ -335,6 +355,40 @@ class StudioWindow(QMainWindow):
         except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
             self.timeline_table.setRowCount(0)
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
+
+    def _set_timeline_review_status(self, status: str) -> None:
+        if status not in {"pending", "approved", "rejected"}:
+            return
+        row = self.timeline_table.currentRow()
+        if row < 0 or row >= len(self.timeline_row_refs):
+            QMessageBox.information(self, "بازبینی تایم‌لاین", "ابتدا یک آیتم قابل بازبینی را انتخاب کنید.")
+            return
+        reference = self.timeline_row_refs[row]
+        if not reference or not self.timeline_project or not self.timeline_project_path:
+            QMessageBox.information(self, "بازبینی تایم‌لاین", "این آیتم برای بازبینی انسانی علامت‌گذاری نشده است.")
+            return
+        note = ""
+        if status == "rejected":
+            note, accepted = QInputDialog.getText(self, "رد آیتم", "دلیل رد (اختیاری):")
+            if not accepted:
+                return
+        try:
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from build_timeline_project import update_review_status
+            update_review_status(self.timeline_project, reference[0], reference[1], status, note)
+            target = self.timeline_project_path
+            temporary = target.with_name(target.name + ".tmp")
+            temporary.write_text(
+                json.dumps(self.timeline_project, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            temporary.replace(target)
+            self._refresh_timeline()
+            self.timeline_summary.setText(self.timeline_summary.text() + " | تصمیم بازبینی ذخیره شد.")
+        except (OSError, UnicodeError, ValueError, ImportError) as exc:
+            QMessageBox.warning(self, "ذخیره بازبینی ناموفق بود", str(exc))
 
     def _tools_tab(self) -> QWidget:
         page = QWidget()
