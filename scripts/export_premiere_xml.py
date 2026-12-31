@@ -91,10 +91,12 @@ def probe_media(source: Path) -> dict:
         if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
             raise ValueError("Source media metadata is invalid.")
         audio_channels = int(audio.get("channels", 2)) if audio else 0
-        if audio and audio_channels <= 0:
-            raise ValueError("Source audio channel count must be positive.")
+        audio_rate = int(audio.get("sample_rate", 48000)) if audio else 0
+        if audio and (audio_channels <= 0 or audio_rate <= 0):
+            raise ValueError("Source audio channel count and sample rate must be positive.")
         return {"rate": rate, "duration": duration, "width": width, "height": height,
-                "has_audio": audio is not None, "audio_channels": audio_channels}
+                "has_audio": audio is not None, "audio_channels": audio_channels,
+                "audio_rate": audio_rate}
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read source media metadata: {exc}") from exc
 
@@ -183,7 +185,7 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
             file_audio = ET.SubElement(file_media, "audio")
             audio_sample = ET.SubElement(file_audio, "samplecharacteristics")
             ET.SubElement(audio_sample, "depth").text = "16"
-            ET.SubElement(audio_sample, "samplerate").text = "48000"
+            ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
         sourcetrack = ET.SubElement(clip, "sourcetrack")
         ET.SubElement(sourcetrack, "mediatype").text = "video"
         ET.SubElement(sourcetrack, "trackindex").text = "1"
@@ -195,7 +197,7 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         audio_format = ET.SubElement(audio, "format")
         audio_sample = ET.SubElement(audio_format, "samplecharacteristics")
         ET.SubElement(audio_sample, "depth").text = "16"
-        ET.SubElement(audio_sample, "samplerate").text = "48000"
+        ET.SubElement(audio_sample, "samplerate").text = str(media.get("audio_rate", 48000))
         audio_track = ET.SubElement(audio, "track")
         for item in clips:
             clip = ET.SubElement(audio_track, "clipitem", {"id": f"clipitem-audio-{item['number']}"})
