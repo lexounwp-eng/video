@@ -1,0 +1,62 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_graphics_ass import ass_time, build_graphics_ass
+
+
+class GraphicsAssTests(unittest.TestCase):
+    def test_formats_ass_time(self):
+        self.assertEqual(ass_time(62.5), "0:01:02.50")
+
+    def test_builds_panel_rail_and_text_events(self):
+        result = build_graphics_ass({
+            "callouts": [{
+                "start": 1.0, "end": 3.5, "title": "نکته مهم",
+                "body": "توضیح کوتاه", "position": "top",
+            }]
+        }, 5.0)
+        self.assertIn("PlayResX: 1080", result)
+        self.assertIn("m 0 0 l 940 0 940 190 0 190", result)
+        self.assertIn("نکته مهم", result)
+        self.assertIn("توضیح کوتاه", result)
+        self.assertEqual(result.count("Dialogue:"), 4)
+
+    def test_supports_multiple_positions_and_accent(self):
+        result = build_graphics_ass({
+            "callouts": [{
+                "start": 0, "end": 2, "title": "Title", "body": "Body",
+                "position": "bottom", "accent_color": "&H0000FF00",
+            }]
+        }, 2)
+        self.assertIn(r"\pos(70,1450)", result)
+        self.assertIn("&H0000FF00", result)
+
+    def test_rejects_invalid_timing_and_positions(self):
+        base = {"start": 1, "end": 3, "title": "Title", "body": "Body"}
+        for item, duration in (
+            ({**base, "start": -1}, 5),
+            ({**base, "end": 6}, 5),
+            ({**base, "end": 1}, 5),
+            ({**base, "position": "left"}, 5),
+        ):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                build_graphics_ass({"callouts": [item]}, duration)
+
+    def test_rejects_unsafe_or_long_text(self):
+        for title in ("{\\an8}inject", "x" * 121):
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                build_graphics_ass({
+                    "callouts": [{"start": 0, "end": 1, "title": title, "body": "Body"}]
+                }, 1)
+
+    def test_rejects_invalid_config_and_too_many_callouts(self):
+        with self.assertRaises(ValueError):
+            build_graphics_ass([], 2)
+        with self.assertRaises(ValueError):
+            build_graphics_ass({"callouts": [{}] * 31}, 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
