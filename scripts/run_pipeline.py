@@ -277,6 +277,26 @@ def main() -> int:
         if code:
             return code
 
+        review_otio = [
+            python, str(workspace / "scripts" / "export_review_otio.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_review.otio"),
+        ]
+        code = run_step("Full-source OpenTimelineIO review timeline export", review_otio)
+        if code:
+            return code
+
+        review_edl = [
+            python, str(workspace / "scripts" / "export_review_edl.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_review.edl"),
+        ]
+        code = run_step("CMX 3600 review EDL export", review_edl)
+        if code:
+            print("WARNING: CMX 3600 EDL export is unavailable for this source frame rate; FCPXML and OTIO exports remain available.", file=sys.stderr)
+
         pause_proposal = [
             python, str(workspace / "scripts" / "export_pause_trim_otio.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
