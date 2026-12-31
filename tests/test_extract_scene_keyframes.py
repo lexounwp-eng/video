@@ -19,9 +19,10 @@ class SceneKeyframeTests(unittest.TestCase):
         self.assertEqual([item["timestamp"] for item in samples], [2.0, 7.0])
 
     def test_preserves_scene_bounds(self):
-        report = {"duration_seconds": 5, "scenes": [{"start": 1, "end": 3}]}
+        report = {"duration_seconds": 5, "scenes": [
+            {"start": 0, "end": 3}, {"start": 3, "end": 5}]}
         sample = scene_midpoints(report)[0]
-        self.assertEqual((sample["start"], sample["end"]), (1.0, 3.0))
+        self.assertEqual((sample["start"], sample["end"]), (0.0, 3.0))
 
     def test_rejects_empty_scenes(self):
         with self.assertRaises(ValueError):
