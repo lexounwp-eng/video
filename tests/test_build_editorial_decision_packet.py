@@ -88,6 +88,9 @@ class EditorialDecisionPacketTests(unittest.TestCase):
             build_packet({**self.report, "source_file": []})
         with self.assertRaisesRegex(ValueError, "Source duration"):
             build_packet({**self.report, "source_duration": 0})
+    def test_rejects_scene_outside_source_duration(self):
+        with self.assertRaisesRegex(ValueError, "beyond the source duration"):
+            build_packet({**self.report, "source_duration": 4.5})
     def test_rejects_malformed_proposal_lists(self):
         row = dict(self.report["scenes"][0], alternate_shot_proposals=[None])
         report = {**self.report, "scenes": [row]}
