@@ -29,7 +29,9 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
         raw_tsv = tsv_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read Premiere marker sidecars: {exc}") from exc
-    if not isinstance(report, dict) or report.get("schema_version") != 1:
+    if (not isinstance(report, dict)
+            or isinstance(report.get("schema_version"), bool)
+            or report.get("schema_version") != 1):
         raise ValueError("Premiere marker report has an unsupported schema.")
     duration = _finite_number(report.get("source_duration"))
     if duration is None or duration <= 0:
@@ -41,7 +43,8 @@ def validate_marker_sidecars(report_path: Path, tsv_path: Path,
         if abs(duration - expected_duration) > 0.05:
             raise ValueError("Marker duration does not match the source media duration.")
     automatic_edits = report.get("automatic_edits_applied")
-    if isinstance(automatic_edits, bool) or automatic_edits != 0:
+    if (isinstance(automatic_edits, bool)
+            or not isinstance(automatic_edits, int) or automatic_edits != 0):
         raise ValueError("Premiere markers must remain review-only; automatic edits are forbidden.")
     markers = report.get("markers")
     count = report.get("marker_count")
