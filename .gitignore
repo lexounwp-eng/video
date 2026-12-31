@@ -1,13 +1,39 @@
-﻿__pycache__/
+# Python
+__pycache__/
 *.py[cod]
-.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 venv/
 .venv/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Local media workspace (sibling folders may also be present here)
 Out/
 خام/
 رفرنس/
+
+# Video and audio media
 *.mp4
 *.mov
+*.m4v
 *.mxf
+*.avi
+*.mkv
+*.webm
+*.mpeg
+*.mpg
 *.wav
 *.mp3
+*.m4a
+*.aac
+*.flac
+
+# Adobe cache / generated files
+*.pek
+*.cfa
+*.ims
