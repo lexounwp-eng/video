@@ -104,7 +104,10 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     source_video = file_node.find("media/video")
     if sequence_video is None or source_video is None:
         raise ValueError("Sequence or source-file video metadata is missing.")
-    sequence_characteristics = validate_video_characteristics(sequence_video, "Sequence")
+    sequence_format = sequence_video.find("format")
+    if sequence_format is None:
+        raise ValueError("Sequence video format metadata is missing.")
+    sequence_characteristics = validate_video_characteristics(sequence_format, "Sequence")
     source_characteristics = validate_video_characteristics(source_video, "Source")
     if sequence_characteristics != source_characteristics:
         raise ValueError("Sequence video characteristics do not match linked source-file metadata.")
