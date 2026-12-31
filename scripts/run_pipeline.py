@@ -230,6 +230,16 @@ def main() -> int:
         if code:
             return code
 
+        pause_proposal = [
+            python, str(workspace / "scripts" / "export_pause_trim_otio.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_pause_trim_proposal.otio"),
+        ]
+        code = run_step("Separate human-reviewed pause-trim proposal export", pause_proposal)
+        if code:
+            return code
+
     if not args.skip_render:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
