@@ -22,7 +22,7 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertEqual(timestamp_seconds("01:02:03,450"), 3723.45)
 
     def test_parses_utf8_bom_and_multiline_cues(self):
-        cues = parse_srt("\\ufeff" + VALID.replace("\\n", "\\r\\n"))
+        cues = parse_srt("\ufeff" + VALID.replace("\n", "\r\n"))
         self.assertEqual(len(cues), 2)
         self.assertEqual(cues[0]["text"], "سلام")
 
@@ -31,7 +31,7 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertEqual(validate_srt(VALID, media_duration=3), [])
 
     def test_rejects_duplicate_cue_indices(self):
-        text = VALID.replace("\\n2\\n", "\\n1\\n")
+        text = VALID.replace("\n2\n", "\n1\n")
         errors = validate_srt(text)
         self.assertTrue(any("Duplicate subtitle cue index 1" in error for error in errors))
 

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 TIMESTAMP = re.compile(
-    r"^(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})$"
+    r"^(\d{2,}):(\d{2}):(\d{2}),(\d{3})$"
 )
 
 
@@ -30,8 +30,8 @@ def timestamp_seconds(value: str) -> float:
 
 
 def parse_srt(content: str) -> list[dict]:
-    normalized = content.lstrip("\\ufeff").replace("\\r\\n", "\\n").replace("\\r", "\\n")
-    blocks = re.split(r"\\n\\s*\\n", normalized.strip()) if normalized.strip() else []
+    normalized = content.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    blocks = re.split(r"\n\s*\n", normalized.strip()) if normalized.strip() else []
     cues = []
     for block_index, block in enumerate(blocks, start=1):
         lines = block.splitlines()
@@ -42,7 +42,7 @@ def parse_srt(content: str) -> list[dict]:
             raise ValueError(f"Malformed SRT block {block_index}: invalid timing line")
         start = timestamp_seconds(timing[0])
         end = timestamp_seconds(timing[1])
-        text = "\\n".join(lines[2:]).strip()
+        text = "\n".join(lines[2:]).strip()
         if end <= start:
             raise ValueError(f"Cue {lines[0].strip()} has a non-positive duration")
         if not text:
