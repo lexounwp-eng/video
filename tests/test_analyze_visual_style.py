@@ -27,6 +27,16 @@ class VisualStyleTests(unittest.TestCase):
         self.assertGreater(distance, 0)
         self.assertLessEqual(distance, 1)
 
+    def test_distance_breakdown_is_bounded_and_exposes_each_visual_dimension(self):
+        from analyze_visual_style import descriptor_distance_breakdown
+
+        warm = describe_rgb(bytes([220, 100, 40]) * PIXELS)
+        cool = describe_rgb(bytes([30, 100, 220]) * PIXELS)
+        breakdown = descriptor_distance_breakdown(warm, cool)
+        self.assertEqual(set(breakdown), {"histogram", "brightness", "saturation", "warmth", "edge"})
+        self.assertTrue(all(0 <= value <= 1 for value in breakdown.values()))
+        self.assertGreater(breakdown["histogram"], 0)
+
     def test_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
