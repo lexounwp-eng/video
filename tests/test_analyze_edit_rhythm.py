@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_edit_rhythm import compare_rhythm, summarize
+from analyze_edit_rhythm import compare_rhythm, percentile, summarize
 
 
 class EditRhythmTests(unittest.TestCase):
@@ -42,6 +42,23 @@ class EditRhythmTests(unittest.TestCase):
         self.assertEqual(result["reference"]["scene_count"], 4)
         self.assertEqual(result["difference"]["cuts_per_minute"], -15.0)
         self.assertIn("limitations", result)
+
+    def test_reference_pacing_guidance_is_review_only(self):
+        result = compare_rhythm(self.source, self.reference)["pacing_guidance"]
+        self.assertEqual(result["reference_shot_duration_seconds"]["q1"], 1.0)
+        self.assertEqual(result["reference_shot_duration_seconds"]["q3"], 2.0)
+        guidance = result["source_scene_guidance"]
+        self.assertEqual(guidance[2]["reference_duration_category"], "longer_than_reference_typical")
+        self.assertEqual(guidance[2]["decision"], "REVIEW")
+        self.assertTrue(guidance[2]["requires_human_review"])
+        self.assertEqual(result["automatic_cuts_applied"], 0)
+
+    def test_percentile_uses_linear_interpolation(self):
+        self.assertEqual(percentile([1, 2, 3, 4], 0.25), 1.75)
+        self.assertEqual(percentile([4], 0.75), 4)
+        with self.assertRaises(ValueError):
+            percentile([], 0.5)
+
 
     def test_rejects_gap(self):
         bad = {**self.source, "scenes": [
