@@ -80,6 +80,27 @@ def build_packet(report: dict) -> dict:
                     raise ValueError(f"Scene {scene} audio silence {silence_index} has invalid timing.")
                 if abs(silence_duration - (silence_end - silence_start)) > 0.05:
                     raise ValueError(f"Scene {scene} audio silence {silence_index} has inconsistent duration.")
+        for proposal_index, proposal in enumerate(trims, start=1):
+            if proposal.get("proposal_type") != "pause_trim_review" or proposal.get("applied") is not False:
+                raise ValueError(f"Scene {scene} edit proposal {proposal_index} must be an unapplied pause review.")
+            proposal_start = _number(proposal.get("source_in"), f"Scene {scene} edit proposal {proposal_index} source_in")
+            proposal_end = _number(proposal.get("source_out"), f"Scene {scene} edit proposal {proposal_index} source_out")
+            confidence = _number(proposal.get("confidence"), f"Scene {scene} edit proposal {proposal_index} confidence")
+            if proposal_start < start - 0.05 or proposal_end <= proposal_start or proposal_end > end + 0.05 or not 0 <= confidence <= 1:
+                raise ValueError(f"Scene {scene} edit proposal {proposal_index} has invalid timing or confidence.")
+            if proposal.get("requires_human_approval") is not True:
+                raise ValueError(f"Scene {scene} edit proposal {proposal_index} must require human approval.")
+        for alternate_index, alternate in enumerate(alternates, start=1):
+            alternate_scene = alternate.get("source_scene")
+            similarity = _number(alternate.get("visual_similarity"), f"Scene {scene} alternate {alternate_index} similarity")
+            rank = _number(alternate.get("review_rank_score"), f"Scene {scene} alternate {alternate_index} rank")
+            risk = alternate.get("continuity_risk")
+            if isinstance(alternate_scene, bool) or not isinstance(alternate_scene, int) or alternate_scene < 1 or alternate_scene == scene:
+                raise ValueError(f"Scene {scene} alternate {alternate_index} has an invalid source scene.")
+            if not 0 <= similarity <= 1 or not 0 <= rank <= 100 or risk not in {"low", "medium", "high"}:
+                raise ValueError(f"Scene {scene} alternate {alternate_index} has invalid ranking metadata.")
+            if alternate.get("requires_human_approval") is not True or alternate.get("applied") is not False:
+                raise ValueError(f"Scene {scene} alternate {alternate_index} must remain unapplied and require human approval.")
         references = row.get("closest_reference_scenes", [])
         if not isinstance(references, list) or any(not isinstance(item, dict) for item in references):
             raise ValueError(f"Scene {scene} reference candidates must be a list of objects.")
