@@ -20,7 +20,7 @@ from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit,
 )
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -452,7 +452,7 @@ class StudioWindow(QMainWindow):
         token, accepted = QInputDialog.getText(
             self, "اتصال امن به GitHub",
             "توکن Fine-grained با دسترسی Contents: Read and write برای مخزن خصوصی lexounwp-eng/video را وارد کنید.\nتوکن فقط در حافظه همین اجرا استفاده می‌شود و ذخیره نخواهد شد:",
-            QInputDialog.Password,
+            QLineEdit.Password,
         )
         if not accepted or not token.strip():
             return
