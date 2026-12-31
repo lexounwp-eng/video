@@ -1,0 +1,83 @@
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from export_premiere_fcpxml import build_fcpxml, frame_time, parse_rate
+
+
+class PremiereFcpXmlTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {
+            "source_file": "source.mp4",
+            "source_duration": 4.0,
+            "segments": [
+                {"source_in": 0, "source_out": 2, "decision": "REVIEW", "requires_human_review": True},
+                {"source_in": 2, "source_out": 4, "decision": "REVIEW", "requires_human_review": True},
+            ],
+        }
+        self.source = Path("source.mp4")
+        self.media = {
+            "rate": Fraction(25, 1), "duration": 4.0, "width": 1920, "height": 1080,
+            "has_audio": True, "audio_rate": 48000, "audio_channels": 2,
+        }
+
+    def test_frame_time_is_exact_rational_seconds(self):
+        self.assertEqual(frame_time(30, Fraction(30000, 1001)), "1001/1000s")
+
+    def test_exports_xml_with_two_review_clips_and_external_media(self):
+        xml = build_fcpxml(self.plan, self.source, self.media)
+        root = ET.fromstring(xml)
+        self.assertEqual(root.attrib["version"], "1.10")
+        asset = root.find("./resources/asset")
+        self.assertTrue(asset.attrib["src"].startswith("file:"))
+        self.assertEqual(asset.attrib["hasAudio"], "1")
+        clips = root.findall(".//spine/asset-clip")
+        self.assertEqual(len(clips), 2)
+        self.assertEqual(clips[0].attrib["start"], "0/1s")
+        self.assertEqual(clips[1].attrib["start"], "2/1s")
+        self.assertEqual(clips[1].attrib["offset"], "2/1s")
+        self.assertEqual(root.find(".//sequence").attrib["duration"], "4/1s")
+
+    def test_supports_fractional_frame_rate(self):
+        media = {**self.media, "rate": Fraction(30000, 1001), "duration": 4.004}
+        plan = {**self.plan, "source_duration": 4.004, "segments": [
+            {"source_in": 0, "source_out": 4.004, "decision": "REVIEW", "requires_human_review": True}
+        ]}
+        root = ET.fromstring(build_fcpxml(plan, self.source, media))
+        fmt = root.find("./resources/format")
+        self.assertEqual(fmt.attrib["frameDuration"], "1001/30000s")
+
+    def test_rejects_frame_gap(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.04},
+        ]}
+        with self.assertRaises(ValueError):
+            build_fcpxml(plan, self.source, self.media)
+
+    def test_rejects_incomplete_coverage(self):
+        with self.assertRaises(ValueError):
+            build_fcpxml({**self.plan, "segments": [self.plan["segments"][0]]}, self.source, self.media)
+
+    def test_rejects_clip_without_review_flag(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "requires_human_review": False},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaises(ValueError):
+            build_fcpxml(plan, self.source, self.media)
+
+    def test_rejects_media_duration_mismatch(self):
+        with self.assertRaises(ValueError):
+            build_fcpxml({**self.plan, "source_duration": 3.9}, self.source, self.media)
+
+    def test_rejects_invalid_dimensions(self):
+        with self.assertRaises(ValueError):
+            build_fcpxml(self.plan, self.source, {**self.media, "width": 0})
+
+
+if __name__ == "__main__":
+    unittest.main()
