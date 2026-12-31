@@ -1,0 +1,33 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from analyze_scenes import build_scenes, parse_scene_timestamps
+
+
+class SceneAnalysisTests(unittest.TestCase):
+    def test_parses_and_filters_scene_timestamps(self):
+        log = "pts_time:1.000 pts_time:1.400 pts_time:3.250 pts_time:9.000"
+        self.assertEqual(parse_scene_timestamps(log, duration=8.0, min_gap=0.8), [1.0, 3.25])
+
+    def test_ignores_zero_negative_and_out_of_range_timestamps(self):
+        log = "pts_time:0.000 pts_time:-1.000 pts_time:4.000 pts_time:12.000"
+        self.assertEqual(parse_scene_timestamps(log, duration=10.0), [4.0])
+
+    def test_builds_contiguous_scene_ranges(self):
+        scenes = build_scenes(10.0, [2.5, 6.0])
+        self.assertEqual(
+            [(scene["start"], scene["end"]) for scene in scenes],
+            [(0.0, 2.5), (2.5, 6.0), (6.0, 10.0)],
+        )
+        self.assertEqual([scene["duration"] for scene in scenes], [2.5, 3.5, 4.0])
+
+    def test_no_detected_cuts_returns_one_full_length_scene(self):
+        self.assertEqual(build_scenes(5.0, []), [
+            {"scene": 1, "start": 0.0, "end": 5.0, "duration": 5.0}
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()
