@@ -1,9 +1,44 @@
+import json
 import unittest
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_camera_motion_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+from render_draft import run_ffmpeg_with_progress, build_audio_filter, build_camera_motion_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+
+
+class FfmpegProgressTests(unittest.TestCase):
+    @unittest.mock.patch("render_draft.subprocess.Popen")
+    def test_emits_monotonic_render_progress_and_uses_ffmpeg_progress_pipe(self, popen):
+        import io
+        from contextlib import redirect_stdout
+
+        process = unittest.mock.Mock()
+        process.stdout = iter([
+            "out_time_us=2500000\\n",
+            "out_time_us=7500000\\n",
+            "progress=end\\n",
+        ])
+        process.wait.return_value = 0
+        popen.return_value = process
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = run_ffmpeg_with_progress(["ffmpeg", "-i", "source.mp4", "out.mp4"], 10)
+        self.assertEqual(result, 0)
+        command = popen.call_args.args[0]
+        self.assertIn("-progress", command)
+        self.assertIn("pipe:1", command)
+        self.assertIn("-nostats", command)
+        lines = [line for line in output.getvalue().splitlines() if line.startswith("KAVEH_PROGRESS:")]
+        self.assertEqual(len(lines), 3)
+        values = [json.loads(line.split(":", 1)[1])["percent"] for line in lines]
+        self.assertEqual(values, [25, 75, 100])
+
+    def test_rejects_invalid_render_duration_before_launch(self):
+        with unittest.mock.patch("render_draft.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(ValueError, "finite and positive"):
+                run_ffmpeg_with_progress(["ffmpeg"], 0)
+            popen.assert_not_called()
 
 
 class RenderDraftTests(unittest.TestCase):
