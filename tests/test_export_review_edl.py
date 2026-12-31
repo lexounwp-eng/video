@@ -53,6 +53,42 @@ class ReviewEdlTests(unittest.TestCase):
         self.assertIn("FCM: DROP FRAME", edl)
         self.assertIn("00:01:00:02", edl)
 
+
+    def test_rejects_frame_precision_gap_smaller_than_old_tolerance(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.021},
+        ]}
+        with self.assertRaisesRegex(ValueError, "frame precision"):
+            build_edl(plan, 25)
+
+    def test_rejects_nonzero_first_source_frame(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_in": 0.021},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "frame zero"):
+            build_edl(plan, 25)
+
+    def test_requires_finite_source_duration(self):
+        for duration in (None, float("nan"), float("inf"), 0):
+            plan = {**self.plan, "source_duration": duration}
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                build_edl(plan, 25)
+
+    def test_rejects_segment_beyond_source_duration(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_out": 4.2},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaises(ValueError):
+            build_edl(plan, 25)
+
+    def test_rejects_sub_frame_duration_mismatch(self):
+        plan = {**self.plan, "source_duration": 4.04}
+        with self.assertRaisesRegex(ValueError, "complete source duration"):
+            build_edl(plan, 25)
+
     def test_rejects_unsupported_fractional_rate(self):
         with self.assertRaises(ValueError):
             build_edl(self.plan, 25.5)
