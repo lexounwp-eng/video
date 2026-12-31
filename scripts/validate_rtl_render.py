@@ -41,6 +41,13 @@ def supports_subtitles(ffmpeg: str = "ffmpeg") -> bool:
     )
     return result.returncode == 0 and " subtitles " in result.stdout
 
+def resolve_smoke_font(workspace: Path) -> tuple[str, Path | None]:
+    font_folder = workspace / "assets" / "fonts"
+    dana_font = font_folder / "DanaFaNum-Bold.ttf"
+    if dana_font.is_file():
+        return "DanaFaNum Bold", font_folder
+    return "Arial", font_folder if font_folder.is_dir() else None
+
 
 def raw_frame_md5(ffmpeg: str, input_args: list[str]) -> str:
     result = subprocess.run(
@@ -67,7 +74,7 @@ def red_pixel_centroid_x(frame: bytes, width: int, height: int) -> float | None:
     return total_x / count if count else None
 
 
-def verify_rtl_word_order(ffmpeg: str, ass_path: Path) -> bool:
+def verify_rtl_word_order(ffmpeg: str, ass_path: Path, fonts_option: str = "") -> bool:
     width, height, fps, frame_count = 640, 360, 10, 10
     rtl_ass_path = ass_path.with_name("rtl_direction_test.ass")
     ass_content = ass_path.read_text(encoding="utf-8-sig")
@@ -77,7 +84,7 @@ def verify_rtl_word_order(ffmpeg: str, ass_path: Path) -> bool:
     result = subprocess.run(
         [ffmpeg, "-hide_banner", "-loglevel", "error",
          "-f", "lavfi", "-i", f"color=c=black:s={width}x{height}:r={fps}:d=1",
-         "-vf", f"subtitles='{filter_path(rtl_ass_path)}'",
+         "-vf", f"subtitles='{filter_path(rtl_ass_path)}'{fonts_option}",
          "-frames:v", str(frame_count), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         capture_output=True,
     )
@@ -112,6 +119,9 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         folder = Path(temporary)
         ass_path = folder / "persian_test.ass"
         png_path = folder / "persian_test.png"
+        workspace = Path(__file__).resolve().parents[1]
+        font_name, font_folder = resolve_smoke_font(workspace)
+        fonts_option = f":fontsdir='{filter_path(font_folder)}'" if font_folder else ""
         payload = {"segments": [{"words": [
             {"start": 0.00, "end": 0.25, "word": " آزمایش"},
             {"start": 0.25, "end": 0.50, "word": " نمایش"},
@@ -119,10 +129,10 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
             {"start": 0.75, "end": 1.00, "word": " فارسی"},
         ]}]}
         ass_path.write_text(
-            build_ass(payload, font="Arial", font_size=36, margin_v=20),
+            build_ass(payload, font=font_name, font_size=36, margin_v=20),
             encoding="utf-8",
         )
-        filter_value = f"subtitles='{filter_path(ass_path)}'"
+        filter_value = f"subtitles='{filter_path(ass_path)}'{fonts_option}"
         render = subprocess.run(
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", "color=c=black:s=640x360:d=1:r=1",
@@ -139,7 +149,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         )
         if rendered_hash == blank_hash:
             raise RuntimeError("Subtitle render produced no visible pixels over the black test frame.")
-        rtl_word_order_verified = verify_rtl_word_order(ffmpeg, ass_path)
+        rtl_word_order_verified = verify_rtl_word_order(ffmpeg, ass_path, fonts_option)
 
         graphics_path = folder / "graphics_fade_test.ass"
         graphics_png = folder / "graphics_fade_test.png"
@@ -210,6 +220,8 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
     return {
         "status": "passed",
         "filter": "subtitles/libass",
+        "font": font_name,
+        "local_dana_font_found": font_name == "DanaFaNum Bold",
         "sample_text": SAMPLE_TEXT,
         "visible_glyph_pixels": True,
         "rtl_word_order_verified": rtl_word_order_verified,

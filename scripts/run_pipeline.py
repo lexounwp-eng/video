@@ -402,6 +402,12 @@ def main() -> int:
             return code
 
     if not args.skip_render:
+        rtl_validation = [
+            python, str(workspace / "scripts" / "validate_rtl_render.py"),
+        ]
+        code = run_step("Persian RTL and local subtitle-font render validation", rtl_validation)
+        if code:
+            return code
         mixed_audio = workspace / "Out" / "Audio" / f"{source.stem}_mix.wav"
         mix_command = [
             python, str(workspace / "scripts" / "mix_audio.py"),
