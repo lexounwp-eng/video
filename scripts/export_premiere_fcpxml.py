@@ -12,7 +12,6 @@ import sys
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
-from urllib.parse import quote
 
 
 def parse_rate(value: str) -> Fraction:
