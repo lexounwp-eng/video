@@ -123,6 +123,10 @@ def empty_audio_report(duration: float) -> dict:
 def analyze_audio(source: Path, duration: float, noise_db: float, min_silence: float) -> dict:
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Audio analysis duration must be finite and positive.")
+    if not math.isfinite(noise_db) or noise_db > 0:
+        raise ValueError("noise_db must be finite and at most 0 dB.")
+    if not math.isfinite(min_silence) or min_silence <= 0:
+        raise ValueError("min_silence must be finite and positive.")
     if not has_audio_stream(source):
         return empty_audio_report(duration)
     command = [
@@ -148,8 +152,9 @@ def main() -> int:
     parser.add_argument("--min-silence", type=float, default=0.35)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.noise_db > 0 or args.min_silence <= 0:
-        print("noise-db must be <= 0 and min-silence must be positive.", file=sys.stderr)
+    if (not math.isfinite(args.noise_db) or args.noise_db > 0
+            or not math.isfinite(args.min_silence) or args.min_silence <= 0):
+        print("noise-db must be finite and <= 0; min-silence must be finite and positive.", file=sys.stderr)
         return 2
     missing = [tool for tool in ("ffmpeg", "ffprobe") if not shutil.which(tool)]
     if missing:
