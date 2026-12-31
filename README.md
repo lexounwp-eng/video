@@ -1,51 +1,50 @@
 # AI Video Editing
 
-A local-first video editing automation project that studies a reference video and helps build an editable edit from source footage.
+A local-first video-editing automation project. Source videos stay on the local computer; GitHub stores code, documentation, and selected visual analysis images.
 
-## Local workspace
+## Workspace
 
-Keep media outside this repository in the parent folder:
+The repository root is `E:\\AI Video Editing`:
 
 ```text
 AI Video Editing/
-├── خام/          # Source footage
-├── رفرنس/        # Reference videos
-├── Out/           # Analysis and rendered outputs
-└── video/         # This Git repository
+├── .git/
+├── scripts/
+├── docs/
+├── خام/                 # Original source video (local only)
+├── رفرنس/              # Reference video (local only)
+└── Out/Analysis/        # JSON + contact-sheet images
 ```
 
-Media files are intentionally excluded from Git.
-
-## Project status
-
-The repository currently provides the initial project structure and a media-inspection tool. It does not yet claim to automatically reproduce a reference edit. The workflow will be developed and validated in stages.
+Video and audio formats are ignored by Git. Analysis images can be committed so they can be reviewed remotely.
 
 ## Requirements
 
 - Python 3.10+
-- FFmpeg (both `ffmpeg` and `ffprobe`) available on PATH
-- Optional: OpenAI Whisper CLI for speech transcription
-- Adobe Premiere Pro / After Effects for editable project generation (integration is planned, not yet implemented)
+- FFmpeg and ffprobe available on PATH
+- Python package `openai-whisper` for transcription
+- Adobe Premiere Pro / After Effects for manual refinement (automated project generation is not implemented yet)
 
-## First analysis
+## Run analysis
 
-From PowerShell:
+From CMD:
 
-```powershell
-cd "E:\AI Video Editing\video"
-python scripts\analyze_media.py
+```cmd
+cd /d "E:\\AI Video Editing"
+python scripts\\analyze_media.py
 ```
 
-The script reads videos from the sibling `خام` and `رفرنس` folders and writes metadata and contact sheets to `Out\Analysis`.
+## Run Persian transcription
 
-## Planned workflow
+```cmd
+cd /d "E:\\AI Video Editing"
+python scripts\\transcribe_media.py
+```
 
-1. Inspect source and reference media.
-2. Extract video metadata, representative frames, and audio.
-3. Transcribe speech and align text to the timeline.
-4. Derive an edit decision list from the reference.
-5. Build and render a first draft with FFmpeg.
-6. Generate an editable Adobe project where supported.
-7. Review and refine against the reference.
+The default Whisper model is `small`; the first run may download model weights. Outputs are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Use `--model base` for a quicker preliminary run.
+
+## Current status
+
+Media metadata and contact-sheet generation are implemented. Local Whisper transcription is implemented. Automatic reference matching, edit-decision-list generation, draft rendering, and Adobe project generation are still future stages and must be tested before being described as automatic.
 
 See [docs/WORKFLOW.md](docs/WORKFLOW.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
