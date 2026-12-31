@@ -64,6 +64,16 @@ class EditorialDecisionPacketTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 build_packet(report)
 
+    def test_rejects_unhashable_priority_and_non_string_pacing_fields(self):
+        row = dict(self.report["scenes"][0], review_priority_level=[])
+        with self.assertRaisesRegex(ValueError, "priority level"):
+            build_packet({**self.report, "scenes": [row]})
+        row = dict(self.report["scenes"][0], pacing_category={})
+        with self.assertRaisesRegex(ValueError, "pacing category"):
+            build_packet({**self.report, "scenes": [row]})
+        row = dict(self.report["scenes"][0], pacing_review_hint=[])
+        with self.assertRaisesRegex(ValueError, "pacing review hint"):
+            build_packet({**self.report, "scenes": [row]})
     def test_rejects_malformed_proposal_lists(self):
         row = dict(self.report["scenes"][0], alternate_shot_proposals=[None])
         report = {**self.report, "scenes": [row]}
