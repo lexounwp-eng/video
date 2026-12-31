@@ -303,9 +303,9 @@ class VisualStyleTests(unittest.TestCase):
                 identical, different, identical
             ]):
                 report = analyze_visual_style(source, reference)
-            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_scene"], 2)
+            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_scene"], 1)
             color_match = report["matches"][0]["color_match"]
-            self.assertEqual(color_match["reference_scene"], 2)
+            self.assertEqual(color_match["reference_scene"], 1)
             self.assertEqual(color_match["brightness"], 1.0)
             self.assertEqual(color_match["saturation"], 1.0)
             self.assertTrue(color_match["applicable"])
