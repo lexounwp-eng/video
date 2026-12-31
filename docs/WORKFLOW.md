@@ -18,9 +18,9 @@ Run the complete test with:
 python scripts/run_pipeline.py
 ```
 
-The runner performs inventory, Whisper transcription, and draft rendering. The default model is `small`; first use may download model weights. Use `--model base` for a faster preliminary test, `--skip-analysis` to reuse the current inventory, `--skip-render` to produce transcript files only, or `--input "full\\path\\to\\video.mp4"` to select a source explicitly.
+The runner performs inventory, FFmpeg scene-boundary analysis, Whisper transcription, and draft rendering. The default model is `small`; first use may download model weights. Use `--model base` for a faster preliminary test, `--skip-analysis` to reuse the current inventory, `--skip-scenes` to skip scene analysis, `--skip-render` to produce transcript files only, or `--input "full\\path\\to\\video.mp4"` to select a source explicitly.
 
-Transcript outputs are written to `Out/Analysis/transcript` as timestamped JSON, SRT, and TXT. Review the Persian text manually; automatic speech recognition is not authoritative.
+Scene boundary reports are written to `Out/Analysis/scenes`. These are candidate visual transitions, not automatic editorial cut decisions. Transcript outputs are written to `Out/Analysis/transcript` as timestamped JSON, SRT, and TXT. Review the Persian text manually; automatic speech recognition is not authoritative.
 
 ## Stage 4 — First-pass draft
 
