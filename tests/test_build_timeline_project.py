@@ -254,5 +254,28 @@ class TimelineProjectTests(unittest.TestCase):
             adjust_timeline_cut(project, "scene-0001", "end", 0)
 
 
+    def test_cut_adjustment_rejects_invalid_global_timeline_coverage_atomically(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        project["tracks"][0]["clips"][1]["source_in_frame"] = 51
+        before = __import__("copy").deepcopy(project)
+        with self.assertRaisesRegex(ValueError, "source coverage"):
+            adjust_timeline_cut(project, "scene-0002", "start", 1)
+        self.assertEqual(project, before)
+
+    def test_cut_adjustment_rejects_unlinked_original_audio_atomically(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        project["tracks"][1]["clips"].pop()
+        before = __import__("copy").deepcopy(project)
+        with self.assertRaisesRegex(ValueError, "exactly one linked clip"):
+            adjust_timeline_cut(project, "scene-0002", "start", 1)
+        self.assertEqual(project, before)
+
+    def test_cut_adjustment_rejects_future_graphics_or_music_tracks(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        project["tracks"][4]["clips"].append({"id": "title"})
+        with self.assertRaisesRegex(ValueError, "T2"):
+            adjust_timeline_cut(project, "scene-0002", "start", 1)
+
+
 if __name__ == "__main__":
     unittest.main()
