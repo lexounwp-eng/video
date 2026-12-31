@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_visual_style import PIXELS, analyze_visual_style, build_html_report, descriptor_distance, describe_rgb, read_manifest
+from analyze_visual_style import PIXELS, align_visual_sequences, analyze_visual_style, build_html_report, descriptor_distance, describe_rgb, read_manifest
 
 
 class VisualStyleTests(unittest.TestCase):
@@ -36,6 +36,34 @@ class VisualStyleTests(unittest.TestCase):
         self.assertEqual(set(breakdown), {"histogram", "brightness", "saturation", "warmth", "edge"})
         self.assertTrue(all(0 <= value <= 1 for value in breakdown.values()))
         self.assertGreater(breakdown["histogram"], 0)
+
+    def test_sequence_alignment_is_monotonic_and_review_only(self):
+        items_source = [
+            {"scene": 1, "timestamp": 1.0},
+            {"scene": 2, "timestamp": 2.0},
+        ]
+        items_reference = [
+            {"scene": 4, "timestamp": 1.0},
+            {"scene": 5, "timestamp": 2.0},
+            {"scene": 6, "timestamp": 3.0},
+        ]
+        first = describe_rgb(bytes([40, 80, 120]) * PIXELS)
+        second = describe_rgb(bytes([180, 120, 60]) * PIXELS)
+        result = align_visual_sequences(
+            items_source, items_reference, [first, second], [first, second, first]
+        )
+        path = result["path"]
+        self.assertEqual(path[0]["source_scene"], 1)
+        self.assertEqual(path[-1]["source_scene"], 2)
+        self.assertEqual(path[0]["reference_scene"], 4)
+        self.assertEqual(path[-1]["reference_scene"], 6)
+        self.assertTrue(all(
+            later["source_scene"] >= earlier["source_scene"]
+            and later["reference_scene"] >= earlier["reference_scene"]
+            for earlier, later in zip(path, path[1:])
+        ))
+        self.assertTrue(result["requires_human_review"])
+        self.assertEqual(result["automatic_edits_applied"], 0)
 
     def test_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
