@@ -170,6 +170,17 @@ def main() -> int:
     if code:
         return code
 
+    word_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_word_highlight.ass"
+    build_word_subtitles = [
+        python, str(workspace / "scripts" / "build_word_highlight_ass.py"),
+        "--input", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.json"),
+        "--output", str(word_subtitle),
+    ]
+    code = run_step("Word-level highlighted subtitle generation", build_word_subtitles)
+    if code:
+        print("Word-highlight generation failed; use the reviewed SRT as a fallback.", file=sys.stderr)
+        return code
+
     if not args.skip_scenes:
         stem = source.stem
         edit_plan = [
@@ -186,7 +197,7 @@ def main() -> int:
     if not args.skip_render:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
-            "--input", str(source), "--subtitle", str(prepared_subtitle),
+            "--input", str(source), "--subtitle", str(prepared_subtitle), "--ass", str(word_subtitle),
         ]
         code = run_step("Vertical draft render", render)
         if code:
