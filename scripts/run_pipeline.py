@@ -395,6 +395,17 @@ def main() -> int:
         if code:
             return code
 
+        internal_timeline = [
+            python, str(workspace / "scripts" / "build_timeline_project.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--subtitles", str(prepared_subtitle),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_timeline_project.json"),
+        ]
+        code = run_step("Internal editable multitrack timeline project", internal_timeline)
+        if code:
+            return code
+
         if reference is not None:
             reference_review = [
                 python, str(workspace / "scripts" / "build_reference_edit_review.py"),
