@@ -53,7 +53,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
     if speech_pause_review_min is None or speech_pause_review_min <= 0:
         raise ValueError("speech_pause_review_min must be finite and positive.")
     if silence_overlap_ratio is None or silence_overlap_ratio < 0 or silence_overlap_ratio > 1:
-        raise ValueError("silence_overlap_ratio must be between 0 and 1.");
+        raise ValueError("silence_overlap_ratio must be between 0 and 1.")
 
     normalized_audio_silences = []
     if audio_data is not None:
@@ -80,8 +80,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                 silence_end = _finite_number(silence.get("end"))
                 if silence_start is None or silence_end is None:
                     raise ValueError(f"Audio silence interval {index} has invalid timing.")
-                if (
-                        or silence_start < 0 or silence_end <= silence_start
+                if (silence_start < 0 or silence_end <= silence_start
                         or silence_end > duration + 0.05
                         or silence_start < previous_silence_end - 0.001):
                     raise ValueError(f"Audio silence interval {index} has invalid or overlapping timing.")
@@ -111,8 +110,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             pause_end = _finite_number(pause.get("end"))
             if pause_start is None or pause_end is None:
                 raise ValueError(f"Speech map pause {index} has invalid timing.")
-            if (
-                    or pause_start < 0 or pause_end <= pause_start
+            if (pause_start < 0 or pause_end <= pause_start
                     or pause_end > duration + 0.05
                     or pause_start < previous_pause_end - 0.001):
                 raise ValueError(f"Speech map pause {index} has invalid or overlapping timing.")
@@ -139,8 +137,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         if start is None or end is None:
             raise ValueError("Transcript contains an invalid segment.")
         text = str(cue.get("text", "")).strip()
-        if (
-                or start < 0 or end <= start or end > duration + 0.05):
+        if start < 0 or end <= start or end > duration + 0.05:
             raise ValueError("Transcript contains a segment outside the source duration.")
         normalized_cues.append({**cue, "start": start, "end": end, "text": text})
 
@@ -153,8 +150,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         source_out = _finite_number(scene.get("end"))
         if source_in is None or source_out is None:
             raise ValueError(f"Scene {index} has invalid in/out points.")
-        if (
-                or source_in < 0 or source_out <= source_in or source_out > duration + 0.05):
+        if source_in < 0 or source_out <= source_in or source_out > duration + 0.05:
             raise ValueError(f"Scene {index} has invalid timing.")
         expected_start = 0.0 if index == 1 else _finite_number(scenes[index - 2].get("end"))
         if expected_start is None or abs(source_in - expected_start) > 0.05:
