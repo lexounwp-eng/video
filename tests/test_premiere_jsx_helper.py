@@ -43,6 +43,7 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('marker.comments = markerData.comments', self.source)
         self.assertIn('marker.end = markerData.time + markerData.duration', self.source)
         self.assertIn('Review markers imported: ', self.source)
+        self.assertIn('sequence.markers.numMarkers - markerCountBefore !== markerCount', self.source)
 
     def test_marker_import_can_be_skipped(self):
         self.assertIn('if (markerFile)', self.source)
