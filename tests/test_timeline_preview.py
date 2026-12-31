@@ -1,0 +1,61 @@
+import sys
+import unittest
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from timeline_preview import resolve_preview_frame
+
+
+class TimelinePreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.project = {
+            "schema": "kaveh-video-timeline",
+            "schema_version": 1,
+            "project": {
+                "duration_frames": 250,
+                "frame_rate": {"numerator": 25, "denominator": 1},
+            },
+            "tracks": [{
+                "id": "V1",
+                "clips": [{
+                    "id": "scene-1",
+                    "source_in_frame": 100,
+                    "source_out_frame": 150,
+                    "timeline_in_frame": 0,
+                    "timeline_out_frame": 50,
+                    "duration_frames": 50,
+                }],
+            }],
+        }
+
+    def test_resolves_clip_offset_to_exact_source_and_timeline_frame(self):
+        result = resolve_preview_frame(self.project, "scene-1", 24)
+        self.assertEqual(result["source_frame"], 124)
+        self.assertEqual(result["timeline_frame"], 24)
+        self.assertEqual(result["timestamp_seconds"], Fraction(124, 25))
+        self.assertEqual(result["frame_rate"], Fraction(25, 1))
+
+    def test_rejects_offset_outside_clip(self):
+        with self.assertRaisesRegex(ValueError, "outside"):
+            resolve_preview_frame(self.project, "scene-1", 50)
+
+    def test_rejects_invalid_frame_rate_and_duplicate_clip_ids(self):
+        invalid = __import__("copy").deepcopy(self.project)
+        invalid["project"]["frame_rate"]["numerator"] = 0
+        with self.assertRaisesRegex(ValueError, "frame rate"):
+            resolve_preview_frame(invalid, "scene-1", 0)
+        duplicate = __import__("copy").deepcopy(self.project)
+        duplicate["tracks"][0]["clips"].append(dict(duplicate["tracks"][0]["clips"][0]))
+        with self.assertRaisesRegex(ValueError, "missing or duplicated"):
+            resolve_preview_frame(duplicate, "scene-1", 0)
+
+    def test_rejects_inconsistent_clip_duration(self):
+        invalid = __import__("copy").deepcopy(self.project)
+        invalid["tracks"][0]["clips"][0]["duration_frames"] = 49
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            resolve_preview_frame(invalid, "scene-1", 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
