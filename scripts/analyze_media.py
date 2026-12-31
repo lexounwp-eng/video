@@ -89,8 +89,7 @@ def create_contact_sheet(source: Path, destination: Path, duration: float) -> No
 
 
 def main() -> int:
-    root = Path(__file__).resolve().parents[1]
-    workspace = root.parent
+    workspace = Path(__file__).resolve().parents[1]
     output = workspace / "Out" / "Analysis"
     output.mkdir(parents=True, exist_ok=True)
 
