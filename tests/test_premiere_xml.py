@@ -1,13 +1,16 @@
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_xml import build_xmeml, xmeml_rate
-from validate_premiere_xml import validate_xmeml
+from validate_premiere_xml import (probe_source_has_audio, validate_audio_presence,
+                                   validate_xmeml)
 
 
 class PremiereXmemlTests(unittest.TestCase):
@@ -86,6 +89,31 @@ class PremiereXmemlTests(unittest.TestCase):
         tree.write(self.output, encoding="utf-8", xml_declaration=True)
         with self.assertRaisesRegex(ValueError, "channel count must be positive"):
             validate_xmeml(self.output)
+
+    def test_preflight_rejects_missing_xml_audio_track_when_source_has_audio(self):
+        with self.assertRaisesRegex(ValueError, "Source media contains audio"):
+            validate_audio_presence({"has_audio_track": False}, True)
+
+    def test_preflight_rejects_xml_audio_track_when_source_has_no_audio(self):
+        with self.assertRaisesRegex(ValueError, "source media has no audio"):
+            validate_audio_presence({"has_audio_track": True}, False)
+
+    def test_audio_presence_matches_source_when_consistent(self):
+        validate_audio_presence({"has_audio_track": True}, True)
+        validate_audio_presence({"has_audio_track": False}, False)
+
+    def test_probe_source_audio_uses_ffprobe_audio_stream_selection(self):
+        result = SimpleNamespace(returncode=0, stdout="0\\n", stderr="")
+        with patch("validate_premiere_xml.subprocess.run", return_value=result) as run:
+            self.assertTrue(probe_source_has_audio(self.source))
+        self.assertIn("-select_streams", run.call_args.args[0])
+        self.assertIn("a:0", run.call_args.args[0])
+
+    def test_probe_source_audio_reports_ffprobe_failure(self):
+        result = SimpleNamespace(returncode=1, stdout="", stderr="probe failed")
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "probe failed"):
+                probe_source_has_audio(self.source)
 
     def test_export_without_audio_has_no_audio_track(self):
         media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
