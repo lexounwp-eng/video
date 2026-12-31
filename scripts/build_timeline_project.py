@@ -209,6 +209,36 @@ def build_timeline_project(plan: dict, source: Path, media: dict,
     }
 
 
+
+def update_review_status(project: dict, track_id: str, clip_id: str,
+                         status: str, note: str = "") -> dict:
+    """Record a human review decision without applying edits or changing source timing."""
+    if status not in {"pending", "approved", "rejected"}:
+        raise ValueError("Review status must be pending, approved, or rejected.")
+    if not isinstance(note, str) or len(note) > 2000:
+        raise ValueError("Review note must be text no longer than 2000 characters.")
+    if not isinstance(project, dict) or project.get("schema") != "kaveh-video-timeline":
+        raise ValueError("Unsupported timeline project.")
+    for track in project.get("tracks", []):
+        if not isinstance(track, dict) or track.get("id") != track_id:
+            continue
+        for clip in track.get("clips", []):
+            if isinstance(clip, dict) and clip.get("id") == clip_id:
+                if clip.get("requires_human_review") is not True:
+                    raise ValueError("This timeline item is not marked for human review.")
+                clip["review_status"] = status
+                clip["reviewed_at"] = (
+                    __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+                    if status != "pending" else None
+                )
+                clip["review_note"] = note.strip()
+                # Approval is a review decision only; it never applies a cut.
+                clip["applied"] = False
+                return project
+        raise ValueError("Timeline item was not found in the selected track.")
+    raise ValueError("Timeline track was not found.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", type=Path, required=True)
