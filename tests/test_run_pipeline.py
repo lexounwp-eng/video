@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import run_pipeline
 from run_pipeline import find_reference, get_media_duration, validate_graphics_config
 
 
@@ -73,6 +74,28 @@ class PipelinePreflightOrderTests(unittest.TestCase):
         source_selection = source.index("source = candidates[0]")
         graphics_duration_check = source.index("validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))")
         self.assertLess(source_selection, graphics_duration_check)
+
+    def test_auto_discovered_source_is_used_for_graphics_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            scripts = workspace / "scripts"
+            scripts.mkdir()
+            source_folder = workspace / "خام"
+            source_folder.mkdir()
+            source = source_folder / "source.mp4"
+            source.write_bytes(b"video")
+            config = workspace / "graphics.json"
+            config.write_text(
+                '{"callouts":[{"start":8,"end":12,"title":"عنوان","body":"توضیح"}]}',
+                encoding="utf-8",
+            )
+            with patch("run_pipeline.__file__", str(scripts / "run_pipeline.py")), \\
+                 patch("run_pipeline.sys.argv", ["run_pipeline.py", "--graphics-config", str(config)]), \\
+                 patch("run_pipeline.shutil.which", side_effect=["ffmpeg", "ffprobe"]), \\
+                 patch("run_pipeline.get_media_duration", return_value=10), \\
+                 patch("run_pipeline.run_step") as run_step:
+                self.assertEqual(run_pipeline.main(), 2)
+                run_step.assert_not_called()
 
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
