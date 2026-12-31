@@ -5,11 +5,27 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from mix_audio import build_mix_filter, discover_music, load_effects
+from unittest.mock import patch
+from mix_audio import build_mix_filter, discover_music, load_effects, probe_source, finite_number
 from fetch_openverse_audio import allowed_license, asset_extension, safe_slug
 
 
 class AudioMixTests(unittest.TestCase):
+    def test_probe_source_parses_ffprobe_duration_string(self):
+        result = type("Result", (), {
+            "returncode": 0,
+            "stdout": json.dumps({"format": {"duration": "37.43"},
+                                  "streams": [{"codec_type": "audio"}]}),
+            "stderr": "",
+        })()
+        with patch("mix_audio.subprocess.run", return_value=result):
+            self.assertEqual(probe_source(Path("source.mp4")), (37.43, True))
+
+    def test_finite_number_accepts_ffprobe_strings_and_rejects_nan(self):
+        self.assertEqual(finite_number("12.5", "duration"), 12.5)
+        with self.assertRaises(ValueError):
+            finite_number("nan", "duration")
+
     def test_discovers_single_selected_music_track(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
