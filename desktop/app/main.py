@@ -511,6 +511,18 @@ class StudioWindow(QMainWindow):
         data = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
         for line in data.splitlines():
             self._log(line)
+            if line.startswith("KAVEH_PROGRESS:"):
+                try:
+                    event = json.loads(line.split(":", 1)[1])
+                    if event.get("event") == "render_progress":
+                        percent = max(0, min(100, int(event.get("percent", 0))))
+                        self._set_stage(8)
+                        overall = 89 + round(11 * percent / 100)
+                        self.progress.setValue(overall)
+                        self.progress_label.setText(f"رندر واقعی FFmpeg: {percent}%")
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    pass
+                continue
             lowered = line.lower()
             if "media inventory" in lowered:
                 self._set_stage(0)
