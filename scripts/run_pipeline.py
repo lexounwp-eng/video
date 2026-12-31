@@ -250,6 +250,16 @@ def main() -> int:
             code = run_step("Reference typography and motion analysis", reference_motion)
             if code:
                 print("Reference motion analysis is optional; continuing without OCR-derived layout.")
+            reference_motion_available = False
+            if reference_motion_report.is_file():
+                try:
+                    motion_payload = json.loads(reference_motion_report.read_text(encoding="utf-8-sig"))
+                    reference_motion_available = (
+                        motion_payload.get("status") == "completed"
+                        and isinstance(motion_payload.get("visual"), dict)
+                    )
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    reference_motion_available = False
 
             reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
             reference_scene_analysis = [
@@ -455,7 +465,7 @@ def main() -> int:
                 "--visual-style",
                 str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_visual_style_comparison.json"),
             ])
-            if reference_motion_report.is_file():
+            if reference_motion_available:
                 remotion_props.extend(["--reference-motion", str(reference_motion_report)])
         code = run_step("Reference-aware Remotion timeline export", remotion_props)
         if code:
