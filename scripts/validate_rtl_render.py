@@ -53,6 +53,46 @@ def raw_frame_md5(ffmpeg: str, input_args: list[str]) -> str:
         raise RuntimeError(detail or "FFmpeg did not produce a decoded test frame.")
     return hashlib.md5(result.stdout).hexdigest()
 
+def red_pixel_centroid_x(frame: bytes, width: int, height: int) -> float | None:
+    if len(frame) != width * height * 3:
+        raise ValueError("Unexpected RGB frame size.")
+    total_x = 0
+    count = 0
+    for pixel_index in range(width * height):
+        offset = pixel_index * 3
+        red, green, blue = frame[offset:offset + 3]
+        if red > 160 and green < 100 and blue < 100:
+            total_x += pixel_index % width
+            count += 1
+    return total_x / count if count else None
+
+
+def verify_rtl_word_order(ffmpeg: str, ass_path: Path) -> bool:
+    width, height, fps, frame_count = 640, 360, 10, 10
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", f"color=c=black:s={width}x{height}:r={fps}:d=1",
+         "-vf", f"subtitles='{filter_path(ass_path)}'",
+         "-frames:v", str(frame_count), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True,
+    )
+    frame_size = width * height * 3
+    if result.returncode or len(result.stdout) != frame_size * frame_count:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(detail or "FFmpeg did not produce all RTL verification frames.")
+    first_word_x = red_pixel_centroid_x(result.stdout[frame_size:2 * frame_size], width, height)
+    last_word_offset = 7 * frame_size
+    last_word_x = red_pixel_centroid_x(
+        result.stdout[last_word_offset:last_word_offset + frame_size], width, height
+    )
+    if first_word_x is None or last_word_x is None:
+        raise RuntimeError("Could not locate highlighted Persian words in the RTL verification frames.")
+    if first_word_x <= last_word_x + 10:
+        raise RuntimeError(
+            "Persian word order is not right-to-left: the first word should render to the right of the last word."
+        )
+    return True
+
 
 def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
     if not shutil.which(ffmpeg):
@@ -94,6 +134,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         )
         if rendered_hash == blank_hash:
             raise RuntimeError("Subtitle render produced no visible pixels over the black test frame.")
+        rtl_word_order_verified = verify_rtl_word_order(ffmpeg, ass_path)
 
         graphics_path = folder / "graphics_fade_test.ass"
         graphics_png = folder / "graphics_fade_test.png"
@@ -166,12 +207,13 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         "filter": "subtitles/libass",
         "sample_text": SAMPLE_TEXT,
         "visible_glyph_pixels": True,
+        "rtl_word_order_verified": rtl_word_order_verified,
         "graphics_fade_rendered": True,
         "graphics_animation_rendered": True,
         "graphics_exit_animation_rendered": True,
         "graphics_scale_animation_rendered": True,
         "bidi_and_shaping_visually_verified": False,
-        "note": "Inspect the normal draft render to confirm Persian word order, glyph shaping, and graphics appearance.",
+        "note": "RTL word placement is pixel-verified; inspect connected glyph shaping, the DanaFaNum font, and graphics appearance in the local draft.",
     }
 
 
@@ -185,7 +227,7 @@ def main() -> int:
         print(f"Persian subtitle smoke test failed: {exc}", file=sys.stderr)
         return 2
     print("Persian subtitle rasterization smoke test passed.")
-    print("Visible glyph pixels were produced; bidi/shaping still needs visual review.")
+    print("Visible glyphs and right-to-left word placement were verified; inspect connected glyph shaping and the local font visually.")
     return 0
 
 

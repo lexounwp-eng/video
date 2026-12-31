@@ -22,6 +22,7 @@ class PersianSubtitleSmokeTests(unittest.TestCase):
         result = run_rtl_smoke_test()
         self.assertEqual(result["status"], "passed")
         self.assertTrue(result["visible_glyph_pixels"])
+        self.assertTrue(result["rtl_word_order_verified"])
         self.assertTrue(result["graphics_fade_rendered"])
         self.assertTrue(result["graphics_animation_rendered"])
         self.assertTrue(result["graphics_exit_animation_rendered"])
