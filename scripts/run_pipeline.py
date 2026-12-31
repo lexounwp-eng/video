@@ -176,7 +176,7 @@ def main() -> int:
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
-                        default="subtle", help="Digital camera movement applied to the rendered draft")
+                        default="off", help="Digital camera movement applied to the rendered draft")
     parser.add_argument("--music", type=Path, help="Optional local background music file")
     parser.add_argument("--sfx-config", type=Path, help="Optional JSON file defining timed sound effects")
     parser.add_argument("--music-gain", type=float, default=0.12, help="Background music gain (0.0–1.0)")
@@ -385,6 +385,18 @@ def main() -> int:
         "--output", str(prepared_subtitle),
     ]
     code = run_step("Persian subtitle cleanup and formatting", prepare)
+    if code:
+        return code
+
+    reference_caption_ass = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_reference_style.ass"
+    reference_caption_build = [
+        python, str(workspace / "scripts" / "build_reference_caption_ass.py"),
+        "--input", str(prepared_subtitle),
+        "--output", str(reference_caption_ass),
+        "--width", str(args.width), "--height", str(args.height),
+        "--font-size", "62", "--margin-v", "185",
+    ]
+    code = run_step("Build complete reference-style Persian captions", reference_caption_build)
     if code:
         return code
 
@@ -624,6 +636,7 @@ def main() -> int:
             "--input", str(source), "--subtitle", str(prepared_subtitle),
             "--width", str(args.width), "--height", str(args.height),
             "--fit-mode", args.fit_mode, "--camera-motion", args.camera_motion,
+            "--caption-ass", str(reference_caption_ass),
             "--font-size", str({"industrial_documentary": 52, "clinic": 50, "advertising": 58}[args.profile]),
             "--outline", str({"industrial_documentary": 2.5, "clinic": 2.0, "advertising": 3.0}[args.profile]),
             "--shadow", str({"industrial_documentary": 1.0, "clinic": 0.5, "advertising": 1.2}[args.profile]),
@@ -631,9 +644,8 @@ def main() -> int:
         ]
         if mixed_audio.is_file():
             render.extend(["--audio-override", str(mixed_audio)])
-        if (phrase_subtitle is not None and phrase_subtitle.is_file()
-                and "Dialogue:" in phrase_subtitle.read_text(encoding="utf-8-sig")):
-            render.extend(["--ass", str(phrase_subtitle)])
+        # The reference-style caption track already contains every subtitle cue.
+        # Do not stack the older decorative phrase-pop overlay on top of it.
         if graphics_config is not None:
             try:
                 render_duration = get_media_duration(source, ffprobe)
