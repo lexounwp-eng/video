@@ -38,6 +38,7 @@ def enhance_audio(source: Path, output: Path, model_dir: Path) -> dict:
     if not ffmpeg or not ffprobe:
         raise RuntimeError("FFmpeg and ffprobe are required for DeepFilterNet audio enhancement.")
 
+    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="deepfilternet-", dir=str(output.parent)) as temp_dir:
         wav_path = Path(temp_dir) / "source_voice.wav"
         command = [
