@@ -14,54 +14,45 @@ if (!(Test-Path -LiteralPath $EntryPoint)) {
 if (!(Test-Path -LiteralPath (Join-Path $InternalDir "PySide6"))) {
     throw "Existing PySide6 folder not found: $(Join-Path $InternalDir 'PySide6')"
 }
+if (!(Test-Path -LiteralPath (Join-Path $InternalDir "shiboken6"))) {
+    throw "Existing shiboken6 folder not found: $(Join-Path $InternalDir 'shiboken6')"
+}
 
 Set-Location -LiteralPath $ProjectRoot
 $env:PYTHONUTF8 = "1"
 
-# Reuse the locally stored PySide6 distribution. This folder is intentionally
-# excluded from Git, so Git pulls will not replace or download these files.
-if ([string]::IsNullOrWhiteSpace($env:PYTHONPATH)) {
-    $env:PYTHONPATH = $InternalDir
-}
-else {
-    $env:PYTHONPATH = $InternalDir + [IO.Path]::PathSeparator + $env:PYTHONPATH
-}
+# PySide6 in _internal was collected by PyInstaller. Recreate the two
+# PyInstaller runtime markers before importing it from the regular Python.
+$InternalForPython = $InternalDir.Replace("\", "\\").Replace("'", "\'")
+$Bootstrap = "import sys, os; sys._MEIPASS = r'$InternalForPython'; sys.frozen = True; sys.path.insert(0, sys._MEIPASS); _dll = os.add_dll_directory(sys._MEIPASS)"
 
 function Invoke-Python {
     param(
-        [string[]]$Arguments,
-        [switch]$SuppressStderr
+        [string[]]$Arguments
     )
 
     # Windows PowerShell 5.1 can treat native stderr as a terminating error.
     $PreviousPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-
-    if ($SuppressStderr) {
-        & $Python @Arguments 2>$null
-    }
-    else {
-        & $Python @Arguments
-    }
-
+    & $Python @Arguments
     $ExitCode = $LASTEXITCODE
     $ErrorActionPreference = $PreviousPreference
     return $ExitCode
 }
 
-Write-Host "Checking local desktop dependencies..." -ForegroundColor Cyan
+Write-Host "Checking bundled local PySide6..." -ForegroundColor Cyan
 
-$DependenciesReady = (Invoke-Python -Arguments @(
-    "-c",
-    "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets; print(PySide6.__file__)"
-)) -eq 0
+$CheckCode = $Bootstrap + "; import PySide6.QtWidgets, PySide6.QtMultimediaWidgets; print(PySide6.__file__)"
+$CheckExitCode = Invoke-Python -Arguments @("-c", $CheckCode)
 
-if (!$DependenciesReady) {
-    throw "The local PySide6 files exist but cannot be loaded by the project Python. No download was started. Check the PySide6 folder contents and Python compatibility."
+if ($CheckExitCode -ne 0) {
+    throw "The bundled PySide6 could not be initialized. No download or installation was attempted."
 }
 
 Write-Host "Starting Kaveh Video Studio..." -ForegroundColor Green
-$RunExitCode = Invoke-Python -Arguments @($EntryPoint)
+
+$RunCode = $Bootstrap + "; import runpy; runpy.run_path(r'$($EntryPoint.Replace("\", "\\").Replace("'", "\'"))', run_name='__main__')"
+$RunExitCode = Invoke-Python -Arguments @("-c", $RunCode)
 
 if ($RunExitCode -ne 0) {
     throw "Kaveh Video Studio exited with code $RunExitCode."
