@@ -22,8 +22,8 @@ class TimelinePreviewTests(unittest.TestCase):
                     "id": "scene-1",
                     "source_in_frame": 100,
                     "source_out_frame": 150,
-                    "timeline_in_frame": 0,
-                    "timeline_out_frame": 50,
+                    "timeline_in_frame": 80,
+                    "timeline_out_frame": 130,
                     "duration_frames": 50,
                 }],
             }],
@@ -32,7 +32,7 @@ class TimelinePreviewTests(unittest.TestCase):
     def test_resolves_clip_offset_to_exact_source_and_timeline_frame(self):
         result = resolve_preview_frame(self.project, "scene-1", 24)
         self.assertEqual(result["source_frame"], 124)
-        self.assertEqual(result["timeline_frame"], 24)
+        self.assertEqual(result["timeline_frame"], 104)
         self.assertEqual(result["timestamp_seconds"], Fraction(124, 25))
         self.assertEqual(result["frame_rate"], Fraction(25, 1))
 
