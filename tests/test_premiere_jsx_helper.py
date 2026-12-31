@@ -61,6 +61,12 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('Review markers imported: ', self.source)
         self.assertIn('sequence.markers.numMarkers - markerCountBefore !== markerCount', self.source)
 
+    def test_rolls_back_partially_created_markers_on_import_failure(self):
+        self.assertIn("var createdMarkers = []", self.source)
+        self.assertIn("sequence.markers.deleteMarker(createdMarkers[rollbackIndex])", self.source)
+        self.assertIn("markerCount = 0", self.source)
+        self.assertIn("created markers were rolled back where possible", self.source)
+
     def test_marker_import_can_be_skipped(self):
         self.assertIn('if (markerFile)', self.source)
         self.assertIn('Review markers imported: " + markerCount', self.source)
