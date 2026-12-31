@@ -266,6 +266,15 @@ def main() -> int:
         if code:
             return code
 
+        premiere_validation = [
+            python, str(workspace / "scripts" / "validate_premiere_fcpxml.py"),
+            "--fcpxml", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere.fcpxml"),
+            "--input", str(source),
+        ]
+        code = run_step("Premiere FCPXML structure and media-link validation", premiere_validation)
+        if code:
+            return code
+
         pause_proposal = [
             python, str(workspace / "scripts" / "export_pause_trim_otio.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
