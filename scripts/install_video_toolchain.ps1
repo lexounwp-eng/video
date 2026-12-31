@@ -16,7 +16,11 @@ $motionRoot = Join-Path $workspace "motion"
 $remotionRoot = Join-Path $motionRoot "remotion"
 $hyperframesRoot = Join-Path $motionRoot "hyperframes"
 $ytDlpRoot = Join-Path $tools "yt-dlp"
+$workspaceFolders = @("raw", "reference", "خام", "رفرنس", "Out", "Out\Analysis", "Out\Drafts", "Out\Delivery")
 New-Item -ItemType Directory -Force -Path $tools,$cache,$downloadCache,$motionRoot,$ytDlpRoot | Out-Null
+foreach ($folder in $workspaceFolders) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $workspace $folder) | Out-Null
+}
 $env:npm_config_cache = Join-Path $cache "npm"
 New-Item -ItemType Directory -Force -Path $env:npm_config_cache | Out-Null
 Write-Host "=== AI Video Editing local toolchain ===" -ForegroundColor Cyan

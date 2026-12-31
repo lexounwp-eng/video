@@ -19,6 +19,22 @@ from runtime_paths import configure_project_runtime, resolve_project_python
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
 
 
+def find_media_folder(workspace: Path, names: tuple[str, ...]) -> Path:
+    """Choose the first media folder containing supported videos, with English/Persian aliases."""
+    for name in names:
+        folder = workspace / name
+        if folder.is_dir() and any(
+            path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+            for path in folder.iterdir()
+        ):
+            return folder
+    for name in names:
+        folder = workspace / name
+        if folder.is_dir():
+            return folder
+    return workspace / names[0]
+
+
 def find_reference(folder: Path, explicit_reference: Path | None = None) -> Path | None:
     if explicit_reference is not None:
         reference = explicit_reference.resolve()
@@ -84,7 +100,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
-    parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in reference")
+    parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in reference/رفرنس")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
@@ -122,7 +138,7 @@ def main() -> int:
         return 2
 
     if source is None:
-        source_folder = workspace / "raw"
+        source_folder = find_media_folder(workspace, ("raw", "خام"))
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
         candidates = sorted(
             path for path in source_folder.iterdir()
@@ -143,7 +159,8 @@ def main() -> int:
     reference = None
     if not args.skip_scenes:
         try:
-            reference = find_reference(workspace / "reference", args.reference)
+            reference_folder = find_media_folder(workspace, ("reference", "رفرنس"))
+            reference = find_reference(reference_folder, args.reference)
             validate_distinct_media(source, reference)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
