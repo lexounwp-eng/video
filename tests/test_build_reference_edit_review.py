@@ -24,7 +24,9 @@ class ReferenceEditReviewTests(unittest.TestCase):
                  "decision": "REVIEW", "requires_human_review": True},
             ],
         }
-        self.rhythm = {"pacing_guidance": {"source_scene_guidance": [
+        self.rhythm = {"difference": {"cuts_per_minute": 1.25, "average_shot_seconds": -0.2, "median_shot_seconds": 0.1},
+            "pacing_guidance": {"reference_shot_duration_seconds": {"q1": 1.0, "median": 2.0, "q3": 3.0},
+                "source_scene_guidance": [
             {"source_scene": 1, "reference_duration_category": "within_reference_middle_range",
              "review_hint": "Review the shot."},
             {"source_scene": 2, "reference_duration_category": "longer_than_reference_typical",
@@ -51,6 +53,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertEqual(report["summary"]["average_best_visual_similarity"], 0.9)
         self.assertEqual(report["summary"]["mean_sequence_alignment_distance"], 0.16)
         self.assertEqual(report["summary"]["speech_pause_candidate_count"], 1)
+        self.assertEqual(report["summary"]["rhythm_difference"]["cuts_per_minute_delta"], 1.25)
+        self.assertEqual(report["summary"]["reference_shot_duration_benchmark"]["median_seconds"], 2.0)
         first = report["scenes"][0]
         self.assertEqual(first["transcript_text"], "متن فارسی <script>")
         self.assertEqual(first["closest_reference_scenes"][0]["reference_scene"], 3)
@@ -67,10 +71,26 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertNotIn("<script>", page)
         self.assertIn("Review summary", page)
         self.assertIn("Average best-match similarity", page)
+        self.assertIn("Reference shot-duration range", page)
+        self.assertIn("+1.250", page)
         self.assertIn("Closest visual references", page)
         self.assertIn("Speech pauses for review", page)
         self.assertIn("no automatic cuts", page)
 
+
+
+    def test_rejects_non_finite_rhythm_summary_metric(self):
+        rhythm = {**self.rhythm, "difference": {"cuts_per_minute": float("nan")}}
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            build_review(self.plan, rhythm, self.visual)
+
+    def test_rejects_negative_reference_duration_benchmark(self):
+        rhythm = {**self.rhythm, "pacing_guidance": {
+            **self.rhythm["pacing_guidance"],
+            "reference_shot_duration_seconds": {"q1": -1, "median": 2, "q3": 3},
+        }}
+        with self.assertRaisesRegex(ValueError, "cannot be negative"):
+            build_review(self.plan, rhythm, self.visual)
 
     def test_rejects_out_of_range_visual_similarity(self):
         visual = {**self.visual, "matches": [

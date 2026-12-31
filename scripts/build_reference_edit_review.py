@@ -177,6 +177,27 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     expected = set(range(1, len(segments) + 1))
     if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
         raise ValueError("Review report scene coverage does not exactly match the edit plan.")
+    rhythm_difference = rhythm.get("difference", {})
+    reference_stats = rhythm.get("pacing_guidance", {}).get("reference_shot_duration_seconds", {})
+    def optional_metric(container: dict, key: str, label: str):
+        value = container.get(key)
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{label} must be a finite number.")
+        return round(float(value), 3)
+    rhythm_summary = {
+        "cuts_per_minute_delta": optional_metric(rhythm_difference, "cuts_per_minute", "Cuts-per-minute difference"),
+        "average_shot_seconds_delta": optional_metric(rhythm_difference, "average_shot_seconds", "Average-shot difference"),
+        "median_shot_seconds_delta": optional_metric(rhythm_difference, "median_shot_seconds", "Median-shot difference"),
+    }
+    reference_benchmark = {
+        "q1_seconds": optional_metric(reference_stats, "q1", "Reference Q1"),
+        "median_seconds": optional_metric(reference_stats, "median", "Reference median"),
+        "q3_seconds": optional_metric(reference_stats, "q3", "Reference Q3"),
+    }
+    if any(value is not None and value < 0 for value in reference_benchmark.values()):
+        raise ValueError("Reference shot-duration benchmarks cannot be negative.")
     similarities = [
         row["closest_reference_scenes"][0]["visual_similarity"]
         for row in rows
@@ -193,6 +214,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         "mean_sequence_alignment_distance": round(sum(alignment_distances) / len(alignment_distances), 4),
         "speech_pause_candidate_count": sum(len(row["speech_pause_candidates"]) for row in rows),
         "human_review_required": True,
+        "rhythm_difference": rhythm_summary,
+        "reference_shot_duration_benchmark": reference_benchmark,
     }
     return {
         "schema_version": 1,
@@ -261,6 +284,8 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 <li>Average best-match similarity: {f'{report["summary"]["average_best_visual_similarity"]:.1%}' if report["summary"]["average_best_visual_similarity"] is not None else 'Not available'}</li>
 <li>Mean sequence-alignment distance: {report["summary"]["mean_sequence_alignment_distance"]:.4f}</li>
 <li>Speech-pause candidates: {report["summary"]["speech_pause_candidate_count"]}</li>
+<li>Difference in cuts/minute (source − reference): {f'{report["summary"]["rhythm_difference"]["cuts_per_minute_delta"]:+.3f}' if report["summary"]["rhythm_difference"]["cuts_per_minute_delta"] is not None else 'Not available'}</li>
+<li>Reference shot-duration range (Q1–median–Q3): {" – ".join(f'{report["summary"]["reference_shot_duration_benchmark"][key]:.2f}s' for key in ("q1_seconds", "median_seconds", "q3_seconds")) if all(report["summary"]["reference_shot_duration_benchmark"][key] is not None for key in ("q1_seconds", "median_seconds", "q3_seconds")) else 'Not available'}</li>
 </ul></section>
 {"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
 
