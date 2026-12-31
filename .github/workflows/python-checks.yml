@@ -21,13 +21,11 @@ jobs:
       - name: Ensure FFmpeg is available for media integration checks
         timeout-minutes: 5
         run: |
-          if command -v ffmpeg >/dev/null 2>&1; then
-            ffmpeg -version
-          else
-            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
-            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y ffmpeg
-            ffmpeg -version
-          fi
+          python -m pip install --disable-pip-version-check imageio-ffmpeg
+          mkdir -p "$RUNNER_TEMP/ffmpeg-bin"
+          ln -sf "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg-bin/ffmpeg"
+          echo "$RUNNER_TEMP/ffmpeg-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ffmpeg-bin/ffmpeg" -version
       - name: Validate PowerShell script syntax
         shell: pwsh
         run: |
