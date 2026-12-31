@@ -22,6 +22,23 @@ def find_reference(folder: Path) -> Path | None:
     return candidates[0] if candidates else None
 
 
+def get_media_duration(source: Path, ffprobe: str) -> float:
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(source)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode:
+        raise ValueError(f"Could not read source duration: {result.stderr.strip()}")
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as exc:
+        raise ValueError("ffprobe returned an invalid source duration.") from exc
+    if not duration > 0:
+        raise ValueError("Source duration must be positive.")
+    return duration
+
+
 def run_step(label: str, command: list[str]) -> int:
     print(f"\n=== {label} ===", flush=True)
     result = subprocess.run(command)
@@ -150,10 +167,16 @@ def main() -> int:
         return code
 
     if not args.skip_scenes:
+        try:
+            source_duration = get_media_duration(source, ffprobe)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
         speech_map = [
             python, str(workspace / "scripts" / "build_speech_map.py"),
             "--transcript", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.json"),
             "--audio", str(workspace / "Out" / "Analysis" / "audio" / f"{source.stem}_audio.json"),
+            "--duration", str(source_duration),
             "--output", str(workspace / "Out" / "Analysis" / "audio" / f"{source.stem}_speech_map.json"),
         ]
         code = run_step("Transcript-aligned speech and pause map", speech_map)
