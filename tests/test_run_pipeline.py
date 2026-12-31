@@ -157,6 +157,8 @@ class PipelineReferenceColorHandoffTests(unittest.TestCase):
         remotion_block = source[source.index("remotion_props = ["):source.index('code = run_step("Reference-aware Remotion timeline export"')]
         self.assertIn('"--visual-style"', remotion_block)
         self.assertIn('f"{stem}_visual_style_comparison.json"', remotion_block)
+        self.assertIn('"--reference-motion"', remotion_block)
+        self.assertIn('f"{reference.stem}_motion_analysis.json"', remotion_block)
         self.assertIn('"--reference-review"', remotion_block)
 
 
