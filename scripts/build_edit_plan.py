@@ -184,9 +184,10 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                     "end": round(pause_end, 3),
                     "duration": round(pause_end - pause_start, 3),
                     "kind": pause["kind"],
-                    "silence_overlap_seconds": round(min(
-                        pause["silence_overlap_seconds"], pause_end - pause_start
-                    ), 3),
+                    "silence_overlap_seconds": round(
+                        pause["silence_overlap_seconds"]
+                        * (pause_end - pause_start) / (pause["end"] - pause["start"]), 3
+                    ),
                     "review_hint": pause["review_hint"],
                     "requires_human_review": True,
                 })
