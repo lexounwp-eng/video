@@ -56,3 +56,7 @@ The HyperFrames route runs its project check before rendering. Remotion requires
 ## Codex skills
 
 The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. Chromium browser runtimes and HyperFrames font cache are also stored under `tools/browsers/` and `cache/hyperframes/`, not in the Windows user cache. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.
+
+## Licensing note
+
+Remotion is governed by its own license, not a permissive open-source license. Its current v4 terms allow free use by individuals and for-profit organizations with up to three people; larger organizations may need a Company License. Remotion distinguishes low-volume creator use from automated rendering, so confirm the correct category before production use. See the [official pricing](https://www.remotion.dev/docs/license/pricing) and [license FAQ](https://www.remotion.dev/docs/license/faq). Installing the package does not grant a commercial license.
