@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render a conservative first-pass vertical draft with burned-in Persian subtitles."""
+"""Render a conservative first-pass video draft with burned-in Persian subtitles."""
 
 from __future__ import annotations
 
@@ -407,7 +407,7 @@ def main() -> int:
     if audio_filter and any(stream.get("codec_type") == "audio" for stream in source_metadata.get("streams", [])):
         command.extend(["-af", audio_filter])
     command.extend(["-movflags", "+faststart", str(output)])
-    print("Rendering a full-length vertical draft. Source media will not be changed.")
+    print(f"Rendering a full-length {args.width}x{args.height} draft ({args.fit_mode} fit). Source media will not be changed.")
     result = subprocess.run(command)
     if result.returncode:
         print("FFmpeg render failed. Check that this FFmpeg build includes libass.", file=sys.stderr)
