@@ -10,6 +10,18 @@ class GraphicsAssTests(unittest.TestCase):
     def test_formats_ass_time(self):
         self.assertEqual(ass_time(62.5), "0:01:02.50")
 
+    def test_ass_time_rejects_invalid_and_overflow_values(self):
+        for value in (True, -1, float("inf"), float("nan"), 10 ** 1000, 1e308):
+            with self.subTest(value_type=type(value).__name__), self.assertRaises(ValueError):
+                ass_time(value)
+
+    def test_rejects_finite_callout_times_that_overflow_ass_centiseconds(self):
+        with self.assertRaisesRegex(ValueError, "supported ASS time range"):
+            build_graphics_ass({"callouts": [{
+                "start": 1e308 - 1e292, "end": 1e308,
+                "title": "Title", "body": "Body",
+            }]}, 1e308)
+
     def test_builds_panel_rail_and_text_events(self):
         result = build_graphics_ass({
             "callouts": [{

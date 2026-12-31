@@ -20,7 +20,16 @@ COLOR_RE = re.compile(r"^&H[0-9A-Fa-f]{8}$")
 
 
 def ass_time(seconds: float) -> str:
-    centiseconds = round(seconds * 100)
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise ValueError("ASS time must be finite and non-negative.")
+    try:
+        seconds = float(seconds)
+    except (OverflowError, ValueError):
+        raise ValueError("ASS time must be finite and non-negative.") from None
+    scaled = seconds * 100
+    if seconds < 0 or not math.isfinite(seconds) or not math.isfinite(scaled):
+        raise ValueError("ASS time exceeds the supported centisecond range.")
+    centiseconds = round(scaled)
     hours, remainder = divmod(centiseconds, 360000)
     minutes, remainder = divmod(remainder, 6000)
     whole, fraction = divmod(remainder, 100)
@@ -194,6 +203,8 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             raise ValueError(f"Callout {index} has invalid start/end timing.") from None
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.001:
             raise ValueError(f"Callout {index} timing is outside the source duration.")
+        if not math.isfinite(start * 100) or not math.isfinite(end * 100):
+            raise ValueError(f"Callout {index} timing exceeds the supported ASS time range.")
         if round(end * 100) <= round(start * 100):
             raise ValueError(f"Callout {index} duration is below ASS centisecond precision.")
         fade_in_ms = _fade_value(item, "fade_in_ms", index)
