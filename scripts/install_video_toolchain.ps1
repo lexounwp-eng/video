@@ -16,8 +16,15 @@ $motionRoot = Join-Path $workspace "motion"
 $remotionRoot = Join-Path $motionRoot "remotion"
 $hyperframesRoot = Join-Path $motionRoot "hyperframes"
 $ytDlpRoot = Join-Path $tools "yt-dlp"
+$browserRoot = Join-Path $tools "browsers"
+$remotionBrowserRoot = Join-Path $browserRoot "remotion"
+$hyperframesCacheRoot = Join-Path $cache "hyperframes"
 $workspaceFolders = @("raw", "reference", "خام", "رفرنس", "Out", "Out\Analysis", "Out\Drafts", "Out\Delivery")
-New-Item -ItemType Directory -Force -Path $tools,$cache,$downloadCache,$motionRoot,$ytDlpRoot | Out-Null
+New-Item -ItemType Directory -Force -Path $tools,$cache,$downloadCache,$motionRoot,$ytDlpRoot,$browserRoot,$remotionBrowserRoot,$hyperframesCacheRoot | Out-Null
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $browserRoot "playwright"
+$env:HYPERFRAMES_CACHE_DIR = $hyperframesCacheRoot
+$env:HYPERFRAMES_FONT_CACHE_DIR = Join-Path $hyperframesCacheRoot "fonts"
+New-Item -ItemType Directory -Force -Path $env:PLAYWRIGHT_BROWSERS_PATH,$env:HYPERFRAMES_FONT_CACHE_DIR | Out-Null
 foreach ($folder in $workspaceFolders) {
     New-Item -ItemType Directory -Force -Path (Join-Path $workspace $folder) | Out-Null
 }
@@ -106,6 +113,9 @@ if (-not $SkipRemotion) {
         & $npmCmd install
         if ($LASTEXITCODE -ne 0) { throw "Remotion npm install failed." }
     } finally { Pop-Location }
+    $remotionCli = Join-Path $remotionRoot "node_modules\.bin\remotion.cmd"
+    & $remotionCli browser ensure --binaries-directory $remotionBrowserRoot
+    if ($LASTEXITCODE -ne 0) { throw "Remotion browser provisioning failed." }
 }
 if (-not $SkipHyperFrames) {
     Write-Host "[4/4] Preparing HyperFrames..." -ForegroundColor Cyan
@@ -123,6 +133,9 @@ if (-not $SkipHyperFrames) {
         & $npmCmd install --save-dev hyperframes
         if ($LASTEXITCODE -ne 0) { throw "HyperFrames npm install failed." }
     } finally { Pop-Location }
+    $hyperframesCli = Join-Path $hyperframesRoot "node_modules\.bin\hyperframes.cmd"
+    & $hyperframesCli browser ensure
+    if ($LASTEXITCODE -ne 0) { throw "HyperFrames browser provisioning failed." }
 }
 # Install project-scoped Agent Skills at the repository root so Codex discovers both toolchains
 # when the workspace itself is opened. Copies are kept local and .agents/skills is git-ignored.

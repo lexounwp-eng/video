@@ -5,7 +5,7 @@ The two motion engines are isolated so their JavaScript dependencies cannot conf
 - `remotion/`: React-based programmatic video and motion graphics.
 - `hyperframes/`: HTML/CSS/GSAP compositions rendered to video.
 
-The setup script installs project-local Node.js LTS (>=22.20), yt-dlp's official Windows standalone executable, and each engine's own npm dependencies. Node, npm cache, and dependencies stay inside this repository; system Python and system Node are not modified.
+The setup script installs project-local Node.js LTS (>=22.20), yt-dlp's official Windows standalone executable, and each engine's own npm dependencies. Node, npm cache, browser runtimes, and dependencies stay inside this repository; system Python and system Node are not modified.
 
 ## Install
 
@@ -55,4 +55,4 @@ The HyperFrames route runs its project check before rendering. Remotion requires
 
 ## Codex skills
 
-The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.
+The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. Chromium browser runtimes and HyperFrames font cache are also stored under `tools/browsers/` and `cache/hyperframes/`, not in the Windows user cache. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.

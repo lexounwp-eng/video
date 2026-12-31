@@ -57,3 +57,4 @@ assets/audio/sfx/sfx_config.json
 /motion/**/.cache/
 npm-debug.log*
 /.agents/skills/
+/tools/browsers/
