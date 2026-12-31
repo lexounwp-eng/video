@@ -13,6 +13,16 @@ from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def build_manifest(
     workspace: Path,
     source: Path,
@@ -30,9 +40,8 @@ def build_manifest(
     if not source.is_file():
         raise ValueError(f"Source media does not exist: {source}")
     if run_started_at is not None:
-        if isinstance(run_started_at, bool) or not isinstance(run_started_at, (int, float)):
-            raise ValueError("Run start timestamp must be a number.")
-        if not math.isfinite(run_started_at) or run_started_at <= 0:
+        run_started_at = _finite_number(run_started_at)
+        if run_started_at is None or run_started_at <= 0:
             raise ValueError("Run start timestamp must be finite and positive.")
     if has_reference and reference is None:
         raise ValueError("A reference path is required when reference artifacts are requested.")

@@ -176,7 +176,7 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertFalse(manifest["ready"])
 
     def test_rejects_invalid_run_start_timestamp(self):
-        for value in (float("nan"), float("inf"), 0, True, "123"):
+        for value in (float("nan"), float("inf"), 0, True, "123", 10 ** 1000):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(ValueError, "Run start timestamp"):
                     build_manifest(self.workspace, self.source, run_started_at=value)
