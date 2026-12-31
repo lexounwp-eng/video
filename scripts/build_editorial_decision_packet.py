@@ -38,7 +38,7 @@ def build_packet(report: dict) -> dict:
         if start < 0 or end <= start or not 0 <= score <= 100:
             raise ValueError(f"Scene {scene} has invalid source timing or priority score.")
         level = row.get("review_priority_level", "low")
-        if level not in {"low", "medium", "high"}:
+        if not isinstance(level, str) or level not in {"low", "medium", "high"}:
             raise ValueError(f"Scene {scene} has an invalid priority level.")
         reasons = row.get("review_priority_reasons", [])
         if not isinstance(reasons, list) or any(not isinstance(x, str) or not x.strip() for x in reasons):
@@ -46,6 +46,12 @@ def build_packet(report: dict) -> dict:
         transcript = row.get("transcript_text", "")
         if not isinstance(transcript, str):
             raise ValueError(f"Scene {scene} transcript must be a string.")
+        pacing_category = row.get("pacing_category")
+        pacing_hint = row.get("pacing_review_hint", "")
+        if pacing_category is not None and not isinstance(pacing_category, str):
+            raise ValueError(f"Scene {scene} pacing category must be a string.")
+        if not isinstance(pacing_hint, str):
+            raise ValueError(f"Scene {scene} pacing review hint must be a string.")
         pauses = row.get("speech_pause_candidates", [])
         silences = row.get("audio_silence_intervals", [])
         trims = row.get("edit_proposals", [])
@@ -66,8 +72,8 @@ def build_packet(report: dict) -> dict:
             "priority": {"level": level, "score": round(score, 1), "reasons": reasons},
             "transcript": transcript,
             "pacing": {
-                "category": row.get("pacing_category"),
-                "review_hint": row.get("pacing_review_hint", ""),
+                "category": pacing_category,
+                "review_hint": pacing_hint,
             },
             "best_reference": ({
                 "reference_scene": best_reference.get("reference_scene"),
