@@ -1,0 +1,36 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import subprocess
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from run_pipeline import get_media_duration
+
+
+class PipelineDurationTests(unittest.TestCase):
+    @patch("run_pipeline.subprocess.run")
+    def test_reads_duration_from_ffprobe(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="37.431\n", stderr="")
+        self.assertEqual(get_media_duration(Path("source.mp4"), "ffprobe"), 37.431)
+        command = run.call_args.args[0]
+        self.assertIn("format=duration", command)
+        self.assertEqual(command[-1], "source.mp4")
+
+    @patch("run_pipeline.subprocess.run")
+    def test_rejects_ffprobe_failure(self, run):
+        run.return_value = subprocess.CompletedProcess([], 1, stdout="", stderr="probe failed")
+        with self.assertRaisesRegex(ValueError, "Could not read source duration"):
+            get_media_duration(Path("source.mp4"), "ffprobe")
+
+    @patch("run_pipeline.subprocess.run")
+    def test_rejects_invalid_or_non_positive_duration(self, run):
+        for value in ("unknown", "0", "-2", "nan"):
+            with self.subTest(value=value):
+                run.return_value = subprocess.CompletedProcess([], 0, stdout=value, stderr="")
+                with self.assertRaises(ValueError):
+                    get_media_duration(Path("source.mp4"), "ffprobe")
+
+
+if __name__ == "__main__":
+    unittest.main()
