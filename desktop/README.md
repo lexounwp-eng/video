@@ -1,21 +1,39 @@
 # Kaveh Video Studio
 
-Windows desktop control center for the AI Video Editing workspace.
+Kaveh Video Studio is the Windows control center for the complete AI Video Editing workspace.
 
-## Current milestone
-- Add/copy reference and source videos into project-local folders.
-- Run local reference-motion analysis from the GUI.
-- Start the existing video pipeline without opening a terminal.
-- Track process output, stage hints, and progress in the GUI.
-- Keep per-run session manifests and logs under `Out/Sessions`.
-- Export a diagnostic ZIP containing session logs and machine-readable analysis reports.
+## Project-wide control center
+- One interface for the reference library, source footage, analysis, editing pipeline, reports, project folders, AI models, local runtimes, Remotion, and configured Adobe applications.
+- Workspace discovery supports the executable inside the project root or its `dist` folder.
+- Local Adobe executable paths are stored in `config/desktop_apps.json`; this file is machine-specific and must not be committed.
+- Tool health checks inspect project-local Python, FFmpeg, models, Remotion dependencies, and pipeline files.
+- Remotion Studio can be launched from the tool center when the project-local Node/npm runtime and dependencies are installed.
 
-## Launch
-Run `desktop\\Kaveh Video Studio.bat`. The app prefers `tools\\python310\\python.exe`.
-Install the desktop dependency once with `python -m pip install -r desktop\\requirements-desktop.txt` if PySide6 is not present. A later packaging milestone will provide a standalone Windows executable.
+## Media and project storage
+- References: `رفرنس/`
+- Source footage: `خام/`
+- Models: `models/`
+- Local runtimes and tools: `tools/`
+- Analysis and renders: `Out/`
+- Session logs and manifests: `Out/Sessions/`
+- Application settings: `config/`
 
-## Important limitations in this milestone
-- The progress bar is based on pipeline stage output, not a fabricated percentage of completed render frames.
-- The GUI does not claim OCR text is perfect; OCR observations are evidence for editorial review.
-- GitHub upload/sync is not enabled yet. The diagnostic ZIP is created locally; a later authenticated sync action will publish a privacy-filtered diagnostic bundle.
-- The GUI does not upload source videos. Session bundles contain logs, JSON, HTML, and text reports only.
+Keep large runtimes, model weights, caches, and source media inside the workspace where practical. They are intentionally excluded from Git where appropriate.
+
+## Build and launch
+The Windows executable is built by GitHub Actions workflow `.github/workflows/build-desktop.yml`. Place the downloaded executable in the project root's `dist/` folder (or run it from the project root) so it can locate the workspace.
+
+The executable contains the desktop interface, not the multi-gigabyte AI runtime or model weights. The existing project-local Python, FFmpeg, models, and other dependencies remain in their respective project folders.
+
+## Diagnostics and privacy
+- Each run creates a session folder with a manifest and application log.
+- Diagnostic ZIPs include reports and logs, not raw source videos.
+- Before uploading, review the bundle. Absolute workspace paths are replaced with `<PROJECT_ROOT>` in supported text and JSON report content.
+- GitHub upload requires a Fine-grained token with Contents read/write permission for the private `lexounwp-eng/video` repository. The token is used only in memory and is not saved.
+- Never include credentials, private source footage, or unrelated personal files in diagnostic reports.
+
+## Current limitations
+- Pipeline progress is based on recognized processing stages, not exact frame-level render progress.
+- Reference OCR and motion measurements are analytical evidence and may need visual confirmation.
+- Adobe applications are launched through their configured executable paths; direct timeline/project automation is a separate integration milestone.
+- The tool center only launches Remotion when project-local Node/npm and its dependencies are present.
