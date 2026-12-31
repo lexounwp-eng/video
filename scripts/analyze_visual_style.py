@@ -118,15 +118,51 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
     for index, descriptor in enumerate(reference_descriptors, 1):
         validate_descriptor(descriptor, f"Reference descriptor {index}")
 
+    def duration_profile(items: list[dict]) -> list[float] | None:
+        if not all("start" in item and "end" in item for item in items):
+            return None
+        durations = []
+        for index, item in enumerate(items, 1):
+            try:
+                start, end = float(item["start"]), float(item["end"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Shot {index} has invalid duration metadata.") from exc
+            if (not math.isfinite(start) or not math.isfinite(end)
+                    or start < 0 or end <= start):
+                raise ValueError(f"Shot {index} has invalid finite duration metadata.")
+            if abs((start + end) / 2 - float(item["timestamp"])) > 0.06:
+                raise ValueError(f"Shot {index} timestamp does not match its interval midpoint.")
+            durations.append(end - start)
+        median_duration = sorted(durations)[len(durations) // 2]
+        if len(durations) % 2 == 0:
+            median_duration = (sorted(durations)[len(durations) // 2 - 1] + median_duration) / 2
+        return [value / median_duration for value in durations]
+
+    source_duration_profile = duration_profile(source_items)
+    reference_duration_profile = duration_profile(reference_items)
+    use_duration = source_duration_profile is not None and reference_duration_profile is not None
+
     rows, columns = len(source_items), len(reference_items)
     costs = []
+    visual_costs = []
+    duration_costs = []
     for i in range(rows):
         row = []
+        visual_row = []
+        duration_row = []
         for j in range(columns):
             visual = descriptor_distance(source_descriptors[i], reference_descriptors[j])
-            # Duration is not available in the keyframe manifest; keep this alignment strictly visual.
-            row.append(visual)
+            duration = (
+                min(1.0, abs(math.log(source_duration_profile[i] / reference_duration_profile[j])) / math.log(8))
+                if use_duration else 0.0
+            )
+            combined = 0.85 * visual + 0.15 * duration if use_duration else visual
+            row.append(combined)
+            visual_row.append(visual)
+            duration_row.append(duration)
         costs.append(row)
+        visual_costs.append(visual_row)
+        duration_costs.append(duration_row)
 
     dp = [[float("inf")] * columns for _ in range(rows)]
     previous = [[None] * columns for _ in range(rows)]
@@ -152,16 +188,22 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         path.append({
             "source_scene": source_items[i]["scene"],
             "reference_scene": reference_items[j]["scene"],
-            "visual_distance": round(costs[i][j], 4),
+            "alignment_distance": round(costs[i][j], 4),
+            "visual_distance": round(visual_costs[i][j], 4),
+            "relative_duration_distance": round(duration_costs[i][j], 4) if use_duration else None,
         })
         if i == 0 and j == 0:
             break
         i, j = previous[i][j]
     path.reverse()
     return {
-        "method": "Monotonic dynamic time warping over per-shot visual descriptors; sequence order is preserved.",
+        "method": ("Monotonic dynamic time warping over visual descriptors (85%) and within-video relative shot duration (15%); sequence order is preserved."
+                   if use_duration else
+                   "Monotonic dynamic time warping over per-shot visual descriptors; duration metadata unavailable, so alignment is visual-only."),
         "path": path,
+        "mean_alignment_distance": round(sum(item["alignment_distance"] for item in path) / len(path), 4),
         "mean_visual_distance": round(sum(item["visual_distance"] for item in path) / len(path), 4),
+        "duration_aware": use_duration,
         "path_length": len(path),
         "source_scene_coverage": round(len({item["source_scene"] for item in path}) / rows, 4),
         "reference_scene_coverage": round(len({item["reference_scene"] for item in path}) / columns, 4),
@@ -203,7 +245,18 @@ def read_manifest(path: Path) -> list[dict]:
         if scene < 1 or scene in seen_scenes or not math.isfinite(timestamp) or timestamp < 0:
             raise ValueError(f"Manifest entry {index} has invalid or duplicate scene metadata.")
         seen_scenes.add(scene)
-        result.append({"scene": scene, "timestamp": timestamp, "file": filename, "path": image})
+        entry = {"scene": scene, "timestamp": timestamp, "file": filename, "path": image}
+        if "start" in item or "end" in item:
+            try:
+                start, end = float(item["start"]), float(item["end"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Manifest entry {index} has invalid scene interval.") from exc
+            if (not math.isfinite(start) or not math.isfinite(end)
+                    or start < 0 or end <= start
+                    or abs((start + end) / 2 - timestamp) > 0.06):
+                raise ValueError(f"Manifest entry {index} has invalid scene interval.")
+            entry.update({"start": start, "end": end})
+        result.append(entry)
     return result
 
 
