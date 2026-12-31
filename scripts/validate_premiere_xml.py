@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -91,6 +92,9 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
 
     audio_node = media.find("audio")
     audio_clip_count = 0
+    audio_output_channels = 0
+    audio_sample_rate = 0
+    file_audio_sample_rate = 0
     if audio_node is not None:
         try:
             output_channels = int(audio_node.findtext("numOutputChannels", "0"))
@@ -98,6 +102,16 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
             raise ValueError("Audio output channel count is invalid.") from exc
         if output_channels <= 0:
             raise ValueError("Audio output channel count must be positive.")
+        try:
+            audio_sample_rate = int(audio_node.findtext("format/samplecharacteristics/samplerate", "0"))
+            file_audio_sample_rate = int(file_node.findtext("media/audio/samplecharacteristics/samplerate", "0"))
+        except ValueError as exc:
+            raise ValueError("Audio sample rate metadata is invalid.") from exc
+        if audio_sample_rate <= 0 or file_audio_sample_rate <= 0:
+            raise ValueError("Audio and source-file sample rates must be positive.")
+        if audio_sample_rate != file_audio_sample_rate:
+            raise ValueError("Sequence audio sample rate does not match the linked source-file metadata.")
+        audio_output_channels = output_channels
         audio_tracks = audio_node.findall("track")
         if len(audio_tracks) != 1:
             raise ValueError("Review timeline must contain exactly one audio track when audio is declared.")
@@ -124,21 +138,44 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     return {"valid": True, "version": root.get("version"), "clip_count": len(clips),
             "audio_clip_count": audio_clip_count,
             "has_audio_track": audio_node is not None,
+            "audio_output_channels": audio_output_channels,
+            "audio_sample_rate": audio_sample_rate,
             "sequence_duration_frames": sequence_duration,
             "sequence_duration_seconds": float(Fraction(sequence_duration, 1) / rate),
             "frame_rate": str(rate), "media_path": str(media_path.resolve())}
 
 
 
-def probe_source_has_audio(source: Path) -> bool:
+def probe_source_audio_info(source: Path) -> dict | None:
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "a:0",
-         "-show_entries", "stream=index", "-of", "csv=p=0", str(source)],
+         "-show_entries", "stream=index,channels,sample_rate",
+         "-of", "json", str(source)],
         capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode:
         raise ValueError(result.stderr.strip() or "Could not inspect source audio streams.")
-    return bool(result.stdout.strip())
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams")
+        if not isinstance(streams, list):
+            raise ValueError("ffprobe returned an invalid audio stream list.")
+        if not streams:
+            return None
+        stream = streams[0]
+        if not isinstance(stream, dict):
+            raise ValueError("ffprobe returned malformed audio stream metadata.")
+        channels = int(stream.get("channels", 0))
+        sample_rate = int(stream.get("sample_rate", 0))
+        if channels <= 0 or sample_rate <= 0:
+            raise ValueError("Source audio channel count and sample rate must be positive.")
+        return {"channels": channels, "sample_rate": sample_rate}
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise ValueError(f"Could not read source audio metadata: {exc}") from exc
+
+
+def probe_source_has_audio(source: Path) -> bool:
+    return probe_source_audio_info(source) is not None
 
 
 def validate_audio_presence(report: dict, source_has_audio: bool) -> None:
@@ -146,6 +183,15 @@ def validate_audio_presence(report: dict, source_has_audio: bool) -> None:
         if source_has_audio:
             raise ValueError("Source media contains audio, but the Premiere XML has no audio track.")
         raise ValueError("Premiere XML declares an audio track, but the source media has no audio stream.")
+
+
+def validate_audio_format(report: dict, source_audio: dict | None) -> None:
+    if source_audio is None:
+        return
+    if report.get("audio_output_channels") != source_audio["channels"]:
+        raise ValueError("Premiere XML audio output channel count does not match the source media.")
+    if report.get("audio_sample_rate") != source_audio["sample_rate"]:
+        raise ValueError("Premiere XML audio sample rate does not match the source media.")
 
 
 def main() -> int:
@@ -156,7 +202,9 @@ def main() -> int:
     try:
         report = validate_xmeml(args.xml, args.input)
         if args.input is not None:
-            validate_audio_presence(report, probe_source_has_audio(args.input))
+            source_audio = probe_source_audio_info(args.input)
+            validate_audio_presence(report, source_audio is not None)
+            validate_audio_format(report, source_audio)
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
