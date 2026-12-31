@@ -34,9 +34,17 @@ def build_manifest(
     skip_render: bool = False,
     has_graphics: bool = False,
     run_started_at: float | None = None,
+    profile: str = "industrial_documentary",
+    width: int = 1920,
+    height: int = 1080,
 ) -> dict:
     workspace = workspace.resolve()
     source = source.resolve()
+    if profile not in {"industrial_documentary", "clinic", "advertising"}:
+        raise ValueError("Unknown editorial profile.")
+    for label, dimension in (("width", width), ("height", height)):
+        if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension <= 0 or dimension % 2:
+            raise ValueError(f"Output {label} must be a positive even integer.")
     if not source.is_file():
         raise ValueError(f"Source media does not exist: {source}")
     if run_started_at is not None:
@@ -192,6 +200,7 @@ def build_manifest(
             "copied_into_delivery": False,
         },
         "workspace": str(workspace),
+        "output": {"profile": profile, "width": width, "height": height},
         "run_started_at": run_started_at,
         "ready": not missing,
         "required_missing": missing,
@@ -315,6 +324,10 @@ def main() -> int:
     parser.add_argument("--skip-scenes", action="store_true")
     parser.add_argument("--skip-render", action="store_true")
     parser.add_argument("--has-graphics", action="store_true")
+    parser.add_argument("--profile", choices=("industrial_documentary", "clinic", "advertising"),
+                        default="industrial_documentary")
+    parser.add_argument("--width", type=int, default=1920)
+    parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--run-started-at", type=float,
                         help="Unix timestamp captured before the pipeline started")
     args = parser.parse_args()
@@ -330,6 +343,7 @@ def main() -> int:
             skip_render=args.skip_render,
             has_graphics=args.has_graphics,
             run_started_at=args.run_started_at,
+            profile=args.profile, width=args.width, height=args.height,
         )
         output = workspace / "Out" / "Delivery"
         output.mkdir(parents=True, exist_ok=True)
