@@ -207,6 +207,46 @@ class PremiereXmemlTests(unittest.TestCase):
                 self.assertEqual(report["audio_output_channels"], channels)
                 self.assertEqual(report["audio_track_count"], channels)
 
+    def test_export_preserves_anamorphic_pixel_aspect_and_interlacing(self):
+        media = {
+            **self.media,
+            "pixel_aspect_ratio": "NTSC-CCIR-601",
+            "anamorphic": True,
+            "field_dominance": "upper",
+        }
+        root = ET.fromstring(build_xmeml(self.plan, self.source, media))
+        sequence_sample = root.find("./sequence/media/video/format/samplecharacteristics")
+        source_sample = root.find("./sequence/media/video/track/clipitem[1]/file/media/video/samplecharacteristics")
+        for sample in (sequence_sample, source_sample):
+            self.assertEqual(sample.findtext("pixelaspectratio"), "NTSC-CCIR-601")
+            self.assertEqual(sample.findtext("anamorphic"), "TRUE")
+            self.assertEqual(sample.findtext("fielddominance"), "upper")
+        self.output.write_text(ET.tostring(root, encoding="unicode"), encoding="utf-8")
+        report = validate_xmeml(self.output, self.source)
+        self.assertEqual(report["video_characteristics"]["field_dominance"], "upper")
+        self.assertTrue(report["video_characteristics"]["anamorphic"])
+
+    def test_export_rejects_unsupported_pixel_aspect_and_field_dominance(self):
+        for changes in (
+            {"pixel_aspect_ratio": "custom-1.23", "anamorphic": True},
+            {"field_dominance": "diagonal"},
+            {"anamorphic": "yes"},
+        ):
+            with self.subTest(changes=changes):
+                with self.assertRaisesRegex(ValueError, "pixel|field|anamorphic"):
+                    build_xmeml(self.plan, self.source, {**self.media, **changes})
+
+    def test_preflight_rejects_sequence_source_pixel_aspect_mismatch(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, {
+            **self.media, "pixel_aspect_ratio": "NTSC-CCIR-601", "anamorphic": True,
+        }), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/video/format/samplecharacteristics/pixelaspectratio").text = "square"
+        tree.find("./sequence/media/video/format/samplecharacteristics/anamorphic").text = "FALSE"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "do not match linked source-file metadata"):
+            validate_xmeml(self.output)
+
     def test_export_records_source_audio_channel_layout(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/file/media/audio/channelcount"), "2")
