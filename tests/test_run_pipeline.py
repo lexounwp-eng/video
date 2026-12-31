@@ -25,6 +25,29 @@ class PipelineProgressClassificationTests(unittest.TestCase):
         self.assertEqual(run_pipeline._stage_index_for_label("Draft render"), 8)
 
 
+class PipelineProgressEventTests(unittest.TestCase):
+    def test_run_step_emits_stage_start_and_completion_events(self):
+        completed = subprocess.CompletedProcess(args=["fake"], returncode=0)
+        with patch("run_pipeline.subprocess.run", return_value=completed):
+            with patch("sys.stdout") as output:
+                result = run_pipeline.run_step("Persian subtitle cleanup and formatting", ["fake"])
+        self.assertEqual(result, 0)
+        emitted = "".join(call.args[0] for call in output.write.call_args_list)
+        self.assertIn('"event": "stage_start"', emitted)
+        self.assertIn('"event": "stage_complete"', emitted)
+        self.assertIn('"stage": 5', emitted)
+
+    def test_failed_step_emits_failure_event(self):
+        completed = subprocess.CompletedProcess(args=["fake"], returncode=7)
+        with patch("run_pipeline.subprocess.run", return_value=completed):
+            with patch("sys.stdout") as output, patch("sys.stderr"):
+                result = run_pipeline.run_step("Draft render", ["fake"])
+        self.assertEqual(result, 7)
+        emitted = "".join(call.args[0] for call in output.write.call_args_list)
+        self.assertIn('"event": "stage_failed"', emitted)
+        self.assertIn('"stage": 8', emitted)
+
+
 class PipelineGraphicsPreflightTests(unittest.TestCase):
     def test_validates_graphics_config_before_render(self):
         with tempfile.TemporaryDirectory() as directory:
