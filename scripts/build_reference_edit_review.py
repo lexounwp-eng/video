@@ -253,6 +253,28 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             previous_pause_end = pause_end
         if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
             raise ValueError(f"Edit-plan segment {scene} must remain marked for human review.")
+        # Convert only explicitly flagged pauses into review-only trim proposals.
+        # The source interval is preserved; confidence is a heuristic, not approval.
+        trim_proposals = []
+        for pause in normalized_pauses:
+            if pause.get("suggested_action") != "REVIEW_POSSIBLE_TRIM":
+                continue
+            overlap = pause.get("silence_overlap_ratio")
+            confidence = round(min(0.95, max(0.25, 0.35 + 0.6 * overlap)), 2) if (
+                isinstance(overlap, (int, float)) and not isinstance(overlap, bool)
+                and math.isfinite(overlap) and 0 <= overlap <= 1
+            ) else 0.35
+            trim_proposals.append({
+                "proposal_type": "pause_trim_review",
+                "source_in": round(pause["start"], 3),
+                "source_out": round(pause["end"], 3),
+                "duration_seconds": round(pause["end"] - pause["start"], 3),
+                "confidence": confidence,
+                "confidence_basis": "Measured silence overlap; heuristic only.",
+                "reason": pause.get("review_hint") or "Potential pause; verify speech, breath, and visual continuity.",
+                "requires_human_approval": True,
+                "applied": False,
+            })
         # Transparent review prioritization: this never changes source order or applies an edit.
         best_similarity = candidate_rows[0]["visual_similarity"] if candidate_rows else None
         priority_score = 0.0
@@ -298,6 +320,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "review_priority_score": priority_score,
             "review_priority_level": priority_level,
             "review_priority_reasons": priority_reasons,
+            "edit_proposals": trim_proposals,
             "decision": "REVIEW",
             "requires_human_review": True,
         })
@@ -408,6 +431,12 @@ def build_html(report: dict, output_path: Path) -> str:
             + '</li>'
             for item in scene["closest_reference_scenes"]
         ) or "<li>No visual candidates</li>"
+        proposals = "".join(
+            f'<li>Candidate removal {item["source_in"]:.2f}–{item["source_out"]:.2f}s'
+            f' · {item["duration_seconds"]:.2f}s · confidence {item["confidence"]:.0%}'
+            f' · {html.escape(item["reason"])}</li>'
+            for item in scene.get("edit_proposals", [])
+        ) or "<li>No trim proposals; retain source interval.</li>"
         pauses = "".join(
             f'<li>{float(pause["start"]):.2f}–{float(pause["end"]):.2f}s'
             f' · {html.escape(str(pause.get("suggested_action", "REVIEW")))}</li>'
@@ -430,7 +459,7 @@ def build_html(report: dict, output_path: Path) -> str:
                 for pair in scene["sequence_alignment"]
             ) + '</p>' + 
             f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>' +
-            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul></section></div>' +
+            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul><b>Non-destructive edit proposals</b><ul>{proposals}</ul></section></div>' +
             '</article>'
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])

@@ -75,6 +75,30 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertEqual(report["automatic_edits_applied"], 0)
         self.assertTrue(report["requires_human_review"])
 
+    def test_emits_unapplied_trim_proposal_only_for_explicit_review_pause(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "speech_pause_candidates": [
+                {"start": 1.0, "end": 1.5, "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                 "silence_overlap_ratio": 0.8, "review_hint": "Check the pause."}
+            ]},
+            self.plan["segments"][1],
+        ]}
+        report = build_review(plan, self.rhythm, self.visual)
+        proposal = report["scenes"][0]["edit_proposals"][0]
+        self.assertEqual((proposal["source_in"], proposal["source_out"]), (1.0, 1.5))
+        self.assertEqual(proposal["duration_seconds"], 0.5)
+        self.assertGreaterEqual(proposal["confidence"], 0.25)
+        self.assertTrue(proposal["requires_human_approval"])
+        self.assertFalse(proposal["applied"])
+        self.assertEqual(report["automatic_edits_applied"], 0)
+        rendered = build_html(report, Path("review.html"))
+        self.assertIn("Non-destructive edit proposals", rendered)
+        self.assertIn("Candidate removal", rendered)
+
+    def test_does_not_propose_trim_for_keep_or_review_pause(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        self.assertEqual(report["scenes"][0]["edit_proposals"], [])
+
     def test_summary_exposes_deterministic_priority_queue(self):
         report = build_review(self.plan, self.rhythm, self.visual)
         queue = report["summary"]["review_queue"]
