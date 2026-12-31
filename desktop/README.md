@@ -47,3 +47,6 @@ The executable contains the desktop interface, not the multi-gigabyte AI runtime
 
 ## Project-local Node.js and Remotion
 The tool center can install the pinned Node.js 22.24.0 Windows x64 portable archive into `tools/node/22.24.0`. The installer verifies the official archive SHA-256 before extraction. Node, npm's runtime, npm cache, and Remotion's `node_modules` stay inside the workspace; no system-wide Node installation is modified. The Remotion launcher installs dependencies into `motion/remotion/node_modules` on first use, then starts the development studio from the same central interface.
+
+
+The After Effects subtitle composition includes the original video/audio as a base footage layer and a separate editable text layer for each cleaned SRT cue. The script applies right-to-left paragraph direction, Farsi digits, and the Universal Type Engine where supported; final Persian shaping and typography still require visual review in the installed AE version.
