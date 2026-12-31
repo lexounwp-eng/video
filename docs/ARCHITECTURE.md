@@ -40,7 +40,7 @@ Local Whisper transcript ─────────────────> Re
 - FFmpeg scene-boundary detection with configurable threshold and minimum gap for source and first reference video: implemented; results are candidate boundaries, not edit decisions.\n- Source/reference shot-rhythm comparison (cuts per minute, average/median shot length, and duration buckets): implemented as descriptive review data only. 
 - One representative midpoint thumbnail per detected scene for both source and reference, each with a local JSON manifest and HTML contact sheet: implemented. 
 - FFmpeg silence interval and audio volume analysis with local JSON report: implemented; intervals are review cues, not automatic edit decisions.
-- Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.
+- Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.\n- CMX 3600 review EDL export with full-timeline and review-flag validation: implemented for integer, non-drop frame rates; fractional rates are not supported yet.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
 - One-command runner for inventory, scene analysis, transcription, and draft render: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
