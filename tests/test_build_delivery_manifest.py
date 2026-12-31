@@ -22,7 +22,7 @@ class DeliveryManifestTests(unittest.TestCase):
     def touch(self, relative):
         path = self.workspace / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("{}" if path.suffix.lower() == ".json" else "artifact", encoding="utf-8")
+        path.write_text('{"ok":0}' if path.suffix.lower() == ".json" else "artifact", encoding="utf-8")
         return path
 
     def test_manifest_reports_missing_required_and_optional_artifacts(self):
