@@ -40,6 +40,20 @@ class PremiereXmemlTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             xmeml_rate(Fraction(25000, 1001))
 
+    def test_timecode_uses_drop_frame_only_for_2997_and_5994(self):
+        for rate, expected_format, expected_string in (
+            (Fraction(30000, 1001), "DF", "00:00:00;00"),
+            (Fraction(60000, 1001), "DF", "00:00:00;00"),
+            (Fraction(24000, 1001), "NDF", "00:00:00:00"),
+            (Fraction(25, 1), "NDF", "00:00:00:00"),
+        ):
+            with self.subTest(rate=rate):
+                root = ET.fromstring(build_xmeml(
+                    self.plan, self.source, {**self.media, "rate": rate}
+                ))
+                self.assertEqual(root.findtext("./sequence/timecode/displayformat"), expected_format)
+                self.assertEqual(root.findtext("./sequence/timecode/string"), expected_string)
+
     def test_exports_fcp7_xmeml_video_audio_tracks(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         self.assertEqual(root.tag, "xmeml")
