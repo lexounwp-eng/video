@@ -1,0 +1,56 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_speech_map import build_speech_map
+
+
+class SpeechMapTests(unittest.TestCase):
+    def setUp(self):
+        self.transcript = {"source_file": "source.mp4", "segments": [
+            {"id": 1, "start": 1.0, "end": 2.0, "text": "سلام"},
+            {"id": 2, "start": 2.1, "end": 3.0, "text": "دنیا"},
+            {"id": 3, "start": 4.0, "end": 5.0, "text": "خوبی"},
+        ]}
+        self.audio = {"duration_seconds": 7.0, "silence_intervals": [
+            {"start": 0.0, "end": 0.8},
+            {"start": 3.1, "end": 3.8},
+            {"start": 5.2, "end": 7.0},
+        ]}
+
+    def test_merges_adjacent_transcript_cues_and_finds_pauses(self):
+        report = build_speech_map(self.transcript, self.audio, 7.0)
+        self.assertEqual(len(report["speech_intervals"]), 2)
+        self.assertEqual(report["speech_intervals"][0]["transcript_cue_ids"], [1, 2])
+        self.assertEqual(len(report["pause_candidates"]), 3)
+        self.assertEqual(report["pause_candidates"][1]["silence_overlap_seconds"], 0.7)
+        self.assertIn("not a neural VAD", report["method"])
+
+    def test_keeps_separate_cues_when_gap_exceeds_merge_threshold(self):
+        report = build_speech_map(self.transcript, self.audio, 7.0, merge_gap=0.05)
+        self.assertEqual(len(report["speech_intervals"]), 3)
+
+    def test_rejects_mismatched_audio_duration(self):
+        with self.assertRaises(ValueError):
+            build_speech_map(self.transcript, {**self.audio, "duration_seconds": 8}, 7)
+
+    def test_rejects_invalid_cue_timing(self):
+        bad = {"segments": [{"start": 2, "end": 1}]}
+        with self.assertRaises(ValueError):
+            build_speech_map(bad, self.audio, 7)
+
+    def test_rejects_overlapping_silence_intervals(self):
+        audio = {**self.audio, "silence_intervals": [
+            {"start": 1, "end": 2}, {"start": 1.5, "end": 3}
+        ]}
+        with self.assertRaises(ValueError):
+            build_speech_map(self.transcript, audio, 7)
+
+    def test_rejects_non_finite_duration(self):
+        with self.assertRaises(ValueError):
+            build_speech_map(self.transcript, self.audio, float("nan"))
+
+
+if __name__ == "__main__":
+    unittest.main()
