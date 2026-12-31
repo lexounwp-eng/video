@@ -25,6 +25,12 @@ def build_manifest(
     source = source.resolve()
     if not source.is_file():
         raise ValueError(f"Source media does not exist: {source}")
+    if has_reference and reference is None:
+        raise ValueError("A reference path is required when reference artifacts are requested.")
+    if reference is not None:
+        reference = reference.resolve()
+        if not reference.is_file():
+            raise ValueError(f"Reference media does not exist: {reference}")
 
     stem = source.stem
     analysis = workspace / "Out" / "Analysis"
