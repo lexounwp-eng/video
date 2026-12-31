@@ -57,7 +57,24 @@ def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict 
             alternates = row.get("alternate_shot_proposals", [])
             if not isinstance(alternates, list) or any(not isinstance(item, dict) for item in alternates):
                 raise ValueError(f"Reference alternate shots for scene {scene_id} are invalid.")
-            review_by_scene[scene_id] = {"score": score, "level": level, "reasons": reasons, "alternates": alternates}
+            normalized_alternates = []
+            for alternate in alternates:
+                alternate_scene = alternate.get("source_scene")
+                risk = alternate.get("continuity_risk")
+                rank = _finite_number(alternate.get("review_rank_score"))
+                similarity = _finite_number(alternate.get("visual_similarity"))
+                if (isinstance(alternate_scene, bool) or not isinstance(alternate_scene, int)
+                        or alternate_scene < 1 or alternate_scene > len(segments)
+                        or alternate_scene == scene_id or risk not in {"low", "medium", "high"}
+                        or rank is None or not 0 <= rank <= 100
+                        or similarity is None or not 0 <= similarity <= 1
+                        or alternate.get("requires_human_approval") is not True
+                        or alternate.get("applied") is not False):
+                    raise ValueError(f"Reference alternate shot for scene {scene_id} has invalid review metadata.")
+                normalized_alternates.append({"source_scene": alternate_scene, "continuity_risk": risk,
+                                               "review_rank_score": rank, "visual_similarity": similarity})
+            normalized_alternates.sort(key=lambda item: (-item["review_rank_score"], -item["visual_similarity"], item["source_scene"]))
+            review_by_scene[scene_id] = {"score": score, "level": level, "reasons": reasons, "alternates": normalized_alternates}
 
     markers = []
     previous_out = 0.0
