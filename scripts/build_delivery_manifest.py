@@ -152,6 +152,10 @@ def build_manifest(
         note="Machine-readable source for the Premiere marker sidecar.")
     add("OpenTimelineIO review timeline", edit / f"{stem}_review.otio", "adobe",
         requested=not skip_scenes)
+    add("Kaveh Video Studio multitrack timeline project",
+        edit / f"{stem}_timeline_project.json", "edit",
+        requested=not skip_scenes,
+        note="Versioned internal timeline with frame-accurate video/audio/subtitle/marker tracks; all proposed edits require human approval.")
     add("CMX 3600 review EDL", edit / f"{stem}_review.edl", "adobe",
         required=False, requested=not skip_scenes,
         note="Optional when the source frame rate is unsupported by CMX 3600.")
