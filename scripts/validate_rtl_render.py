@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Run a local FFmpeg/libass Persian subtitle rasterization smoke test.
+"""Run a local FFmpeg/libass Persian subtitle and local-font smoke test.
 
-This verifies that the subtitles filter produces visible glyph pixels. It does
-not certify Persian bidi order or shaping quality; inspect the generated output
-visually in the normal draft render for that.
+This verifies visible glyphs and first/last highlighted word placement in
+right-to-left order. It does not certify every glyph connection or visual quality.
 """
 
 from __future__ import annotations
@@ -243,8 +242,9 @@ def main() -> int:
     except (OSError, RuntimeError) as exc:
         print(f"Persian subtitle smoke test failed: {exc}", file=sys.stderr)
         return 2
-    print("Persian subtitle rasterization smoke test passed.")
-    print("Visible glyphs and right-to-left word placement were verified; inspect connected glyph shaping and the local font visually.")
+    print("Persian subtitle rasterization and right-to-left word-order smoke test passed.")
+    print(f"Font selected: {result['font']}")
+    print("Inspect connected glyph shaping and final readability in the rendered draft.")
     return 0
 
 
