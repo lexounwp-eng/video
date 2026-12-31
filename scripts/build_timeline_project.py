@@ -8,6 +8,7 @@ import json
 import math
 import subprocess
 import sys
+from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
 
@@ -228,7 +229,7 @@ def update_review_status(project: dict, track_id: str, clip_id: str,
                     raise ValueError("This timeline item is not marked for human review.")
                 clip["review_status"] = status
                 clip["reviewed_at"] = (
-                    __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+                    datetime.now(timezone.utc).isoformat()
                     if status != "pending" else None
                 )
                 clip["review_note"] = note.strip()
