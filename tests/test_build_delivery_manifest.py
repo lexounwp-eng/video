@@ -85,6 +85,12 @@ class DeliveryManifestTests(unittest.TestCase):
         )
         self.assertEqual(artifacts["Reference scene boundaries"]["status"], "missing")
 
+    def test_rejects_reference_inventory_without_valid_reference(self):
+        with self.assertRaisesRegex(ValueError, "reference path is required"):
+            build_manifest(self.workspace, self.source, has_reference=True)
+        with self.assertRaisesRegex(ValueError, "Reference media does not exist"):
+            build_manifest(self.workspace, self.source, reference=self.root / "missing.mov")
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
