@@ -274,10 +274,11 @@ def read_manifest(path: Path) -> list[dict]:
         previous_scene, previous_timestamp = scene, timestamp
         entry = {"scene": scene, "timestamp": timestamp, "file": filename, "path": image}
         if "start" in item or "end" in item:
-            try:
-                start, end = float(item["start"]), float(item["end"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"Manifest entry {index} has invalid scene interval.") from exc
+            start_value, end_value = item.get("start"), item.get("end")
+            if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
+                    or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
+                raise ValueError(f"Manifest entry {index} scene interval values must be numeric.")
+            start, end = float(start_value), float(end_value)
             if (not math.isfinite(start) or not math.isfinite(end)
                     or start < 0 or end <= start
                     or abs((start + end) / 2 - timestamp) > 0.06):
@@ -291,10 +292,9 @@ def read_manifest(path: Path) -> list[dict]:
         raise ValueError("Keyframe scene intervals must start at zero.")
     manifest_duration = manifest.get("duration_seconds")
     if interval_mode and manifest_duration is not None:
-        try:
-            manifest_duration = float(manifest_duration)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Keyframe manifest duration must be finite and positive.") from exc
+        if isinstance(manifest_duration, bool) or not isinstance(manifest_duration, (int, float)):
+            raise ValueError("Keyframe manifest duration must be numeric, finite, and positive.")
+        manifest_duration = float(manifest_duration)
         if (not math.isfinite(manifest_duration) or manifest_duration <= 0
                 or abs(result[-1]["end"] - manifest_duration) > 0.06):
             raise ValueError("Keyframe scene intervals must cover the manifest duration.")

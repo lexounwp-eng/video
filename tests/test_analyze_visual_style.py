@@ -197,6 +197,33 @@ class VisualStyleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cover the manifest duration"):
                 read_manifest(manifest)
 
+    def test_manifest_rejects_boolean_or_string_interval_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            invalid_intervals = ((False, 1.0), (0.0, "1.0"))
+            for start, end in invalid_intervals:
+                with self.subTest(start=start, end=end):
+                    manifest.write_text(json.dumps({"keyframes": [
+                        {"scene": 1, "timestamp": 0.5, "start": start, "end": end, "file": "a.jpg"}
+                    ]}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                        read_manifest(manifest)
+
+    def test_manifest_rejects_boolean_or_string_duration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            for duration in (True, "1.0"):
+                with self.subTest(duration=duration):
+                    manifest.write_text(json.dumps({"duration_seconds": duration, "keyframes": [
+                        {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0, "file": "a.jpg"}
+                    ]}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                        read_manifest(manifest)
+
     def test_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
