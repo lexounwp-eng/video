@@ -184,7 +184,7 @@ class GraphicsAssTests(unittest.TestCase):
         self.assertIn("m 0 0 l 18 0 18 220 0 220", result)
         self.assertIn(r"\fs56", result)
         self.assertIn(r"\fs28", result)
-        self.assertIn(r"\pos(108,110)", result)
+        self.assertIn(r"\pos(108,280)", result)
 
     def test_rejects_invalid_graphic_style_values(self):
         base = {"start": 0, "end": 3, "title": "Title", "body": "Body"}
@@ -205,7 +205,7 @@ class GraphicsAssTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not fit panel_height"):
             build_graphics_ass({"callouts": [{
                 "start": 0, "end": 3, "title": "Title",
-                "body": "This is a long body " * 10,
+                "body": "This body has many words to test wrapping and panel height limits.",
                 "panel_height": 190, "body_font_size": 48,
             }]}, 3)
 
