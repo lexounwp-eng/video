@@ -510,8 +510,15 @@ class StudioWindow(QMainWindow):
             numerator, denominator = int(rate["numerator"]), int(rate["denominator"])
             if numerator <= 0 or denominator <= 0:
                 raise ValueError("فریم‌ریت پروژه نامعتبر است.")
-            source_frame = int(clip["source_in_frame"]) + self.timeline_preview_slider.value()
-            timestamp = source_frame * denominator / numerator
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from timeline_preview import resolve_preview_frame
+            preview = resolve_preview_frame(
+                project, str(clip.get("id", "")), self.timeline_preview_slider.value()
+            )
+            source_frame = preview["source_frame"]
+            timestamp = float(preview["timestamp_seconds"])
             source_entry = next((item for item in project.get("sources", [])
                                  if isinstance(item, dict) and item.get("kind") == "video"), None)
             source_path = Path(source_entry.get("path", "")) if source_entry else None
@@ -581,6 +588,7 @@ class StudioWindow(QMainWindow):
 
     def _timeline_preview_process_error(self, process, error: QProcess.ProcessError) -> None:
         if process is not self.timeline_preview_process:
+            process.deleteLater()
             return
         self.timeline_preview_process = None
         self.timeline_preview_info.setText(f"اجرای FFmpeg ناموفق بود: {error}")
