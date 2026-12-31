@@ -165,9 +165,10 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
     add_rate(sequence, rate)
     timecode = ET.SubElement(sequence, "timecode")
     add_rate(timecode, rate)
-    ET.SubElement(timecode, "string").text = "00:00:00:00"
+    drop_frame = rate in (Fraction(30000, 1001), Fraction(60000, 1001))
+    ET.SubElement(timecode, "string").text = "00:00:00;00" if drop_frame else "00:00:00:00"
     ET.SubElement(timecode, "frame").text = "0"
-    ET.SubElement(timecode, "displayformat").text = "NDF"
+    ET.SubElement(timecode, "displayformat").text = "DF" if drop_frame else "NDF"
 
     media_node = ET.SubElement(sequence, "media")
     video = ET.SubElement(media_node, "video")
