@@ -14,22 +14,22 @@
             return;
         }
 
-        var fcpxmlFile = File.openDialog(
+        var fcp7XmlFile = File.openDialog(
             "Select the generated Premiere FCP7 XML timeline",
             function (file) {
                 return file instanceof Folder || /\.xml$/i.test(file.name);
             }
         );
-        if (!fcpxmlFile) {
+        if (!fcp7XmlFile) {
             return;
         }
-        fcpxmlFile.encoding = "UTF-8";
-        if (!fcpxmlFile.exists || !fcpxmlFile.open("r")) {
+        fcp7XmlFile.encoding = "UTF-8";
+        if (!fcp7XmlFile.exists || !fcp7XmlFile.open("r")) {
             fail("The selected FCP7 XML file cannot be read.");
             return;
         }
-        var xmlText = fcpxmlFile.read();
-        fcpxmlFile.close();
+        var xmlText = fcp7XmlFile.read();
+        fcp7XmlFile.close();
         if (!/<xmeml\b[^>]*\bversion\s*=\s*["']5["'][^>]*>/i.test(xmlText)) {
             fail("The selected file is not a valid Final Cut Pro 7 XML (XMEML version 5) timeline. Modern FCPXML and unrelated XML files are not accepted.");
             return;
@@ -54,7 +54,7 @@
             return;
         }
 
-        var opened = app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName);
+        var opened = app.openFCPXML(fcp7XmlFile.fsName, projectFile.fsName);
         if (opened !== true) {
             fail("Premiere did not accept the FCP7 XML file. No success is reported. Check the XML and media path, then try importing manually.");
             return;
