@@ -278,9 +278,11 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 r"&\1a&H" + accent[2:4] + r"&}" +
                 f"m 0 0 l {accent_width} 0 {accent_width} {panel_height} 0 {panel_height}")
         title_text = (r"{\an7" + title_static +
-                      rf"\fnVazirmatn\fs{title_font_size}\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title)
+                      r"\fnVazirmatn\fs" + str(title_font_size) +
+                      r"\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title)
         body_text = (r"{\an7" + body_static +
-                     rf"\fnVazirmatn\fs{body_font_size}\bold0\bord1\shad0\1c&H00E8E8E8&}" + body)
+                     r"\fnVazirmatn\fs" + str(body_font_size) +
+                     r"\bold0\bord1\shad0\1c&H00E8E8E8&}" + body)
         for segment_start, segment_end, phase in segments:
             segment_fade_in = fade_in_ms if segment_start == start else 0
             segment_fade_out = fade_out_ms if segment_end == end else 0
