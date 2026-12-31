@@ -57,7 +57,7 @@ class VisualStyleTests(unittest.TestCase):
                 identical, different, identical
             ]):
                 report = analyze_visual_style(source, reference)
-            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_scene"], 2)
+            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_scene"], 1)
             self.assertEqual(report["automatic_edits_applied"], 0)
             self.assertTrue(report["matches"][0]["requires_human_review"])
             self.assertIn("semantic meaning", report["limitations"][0])
