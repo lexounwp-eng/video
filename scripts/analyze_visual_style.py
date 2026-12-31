@@ -58,16 +58,20 @@ def describe_rgb(data: bytes) -> dict:
     }
 
 
-def descriptor_distance(left: dict, right: dict) -> float:
+def descriptor_distance_breakdown(left: dict, right: dict) -> dict:
     histogram = sum(abs(a - b) for a, b in zip(left["histogram"], right["histogram"])) / 6
-    distances = {
-        "histogram": histogram,
-        "brightness": abs(left["brightness"] - right["brightness"]),
-        "saturation": abs(left["saturation"] - right["saturation"]),
-        "warmth": abs(left["warmth"] - right["warmth"]),
-        "edge": abs(left["edge"] - right["edge"]),
+    return {
+        "histogram": min(1.0, histogram),
+        "brightness": min(1.0, abs(left["brightness"] - right["brightness"])),
+        "saturation": min(1.0, abs(left["saturation"] - right["saturation"])),
+        "warmth": min(1.0, abs(left["warmth"] - right["warmth"])),
+        "edge": min(1.0, abs(left["edge"] - right["edge"])),
     }
-    return sum(WEIGHTS[key] * min(1.0, value) for key, value in distances.items())
+
+
+def descriptor_distance(left: dict, right: dict) -> float:
+    distances = descriptor_distance_breakdown(left, right)
+    return sum(WEIGHTS[key] * value for key, value in distances.items())
 
 
 def read_manifest(path: Path) -> list[dict]:
@@ -125,12 +129,14 @@ def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg
         descriptor = extract_descriptor(source["path"], ffmpeg)
         matches = []
         for reference, reference_descriptor in reference_descriptors:
-            distance = descriptor_distance(descriptor, reference_descriptor)
+            breakdown = descriptor_distance_breakdown(descriptor, reference_descriptor)
+            distance = sum(WEIGHTS[key] * value for key, value in breakdown.items())
             matches.append({
                 "reference_scene": reference["scene"],
                 "reference_timestamp": round(reference["timestamp"], 3),
                 "visual_similarity": round(max(0.0, 1.0 - distance), 4),
                 "distance": round(distance, 4),
+                "distance_breakdown": {key: round(value, 4) for key, value in breakdown.items()},
             })
         matches.sort(key=lambda item: (item["distance"], item["reference_scene"]))
         source_results.append({
@@ -180,7 +186,10 @@ def build_html_report(report: dict, source_manifest: Path, reference_manifest: P
                 f'<img src="{html.escape(reference_url, quote=True)}" alt="Reference scene {candidate["reference_scene"]}">'
                 f'<div><strong>Reference scene {candidate["reference_scene"]}</strong>'
                 f'<br>{candidate["visual_similarity"]:.1%} broad visual similarity'
-                f'<br><small>{candidate["reference_timestamp"]:.2f}s</small></div></div>'
+                f'<br><small>{candidate["reference_timestamp"]:.2f}s</small>'
+                f'<br><small>Color {candidate["distance_breakdown"]["histogram"]:.2f} · '
+                f'Light {candidate["distance_breakdown"]["brightness"]:.2f} · '
+                f'Saturation {candidate["distance_breakdown"]["saturation"]:.2f}</small></div></div>'
             )
         rows.append(
             '<section class="match">'
