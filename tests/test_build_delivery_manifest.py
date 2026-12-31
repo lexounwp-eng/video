@@ -220,6 +220,32 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertIn('href="../Analysis/keyframes/source/contact_sheet.html"', page)
         self.assertIn('target="_blank" rel="noopener noreferrer"', page)
 
+    def test_html_report_skips_external_absolute_html_paths_on_all_platforms(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        item = next(item for item in manifest["artifacts"]
+                    if item["name"] == "Source contact sheet")
+        item["status"] = "available"
+        item["path"] = r"C:\\external\\reports\\contact.html"
+        page = render_html(manifest)
+        self.assertNotIn("Open report", page)
+        self.assertNotIn("Quick review links", page)
+
+    def test_html_report_skips_posix_absolute_html_paths(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        item = next(item for item in manifest["artifacts"]
+                    if item["name"] == "Source contact sheet")
+        item["status"] = "available"
+        item["path"] = "/external/reports/contact.html"
+        page = render_html(manifest)
+        self.assertNotIn("Open report", page)
+        self.assertNotIn("Quick review links", page)
+
     def test_html_report_does_not_link_missing_html_artifacts(self):
         manifest = build_manifest(
             self.workspace, self.source, skip_analysis=True,

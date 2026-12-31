@@ -9,7 +9,7 @@ import json
 import sys
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
 
@@ -208,6 +208,16 @@ def build_manifest(
     }
 
 
+def _relative_html_url(artifact_path: str) -> str | None:
+    """Return a report-relative URL only for workspace-relative artifact paths."""
+    normalized = artifact_path.replace("\\\\", "/")
+    if Path(normalized).is_absolute() or PureWindowsPath(artifact_path).is_absolute():
+        return None
+    return quote(os.path.relpath(
+        Path(normalized), Path("Out") / "Delivery"
+    ).replace(os.sep, "/"), safe="/._-")
+
+
 def render_html(manifest: dict) -> str:
     rows = []
     for item in manifest["artifacts"]:
@@ -215,15 +225,14 @@ def render_html(manifest: dict) -> str:
         note = html.escape(item["note"])
         artifact_path = item["path"]
         path_cell = f"<code>{html.escape(artifact_path)}</code>"
-        if item["status"] == "available" and Path(artifact_path).suffix.lower() == ".html":
-            relative_url = os.path.relpath(
-                Path(artifact_path), Path("Out") / "Delivery"
-            ).replace(os.sep, "/")
-            path_cell = (
-                f'<a href="{html.escape(quote(relative_url, safe="/._-"))}" '
-                f'target="_blank" rel="noopener noreferrer">Open report</a>'
-                f'<div><code>{html.escape(artifact_path)}</code></div>'
-            )
+        if item["status"] == "available" and Path(artifact_path.replace("\\\\", "/")).suffix.lower() == ".html":
+            relative_url = _relative_html_url(artifact_path)
+            if relative_url is not None:
+                path_cell = (
+                    f'<a href="{html.escape(relative_url)}" '
+                    f'target="_blank" rel="noopener noreferrer">Open report</a>'
+                    f'<div><code>{html.escape(artifact_path)}</code></div>'
+                )
         rows.append(
             "<tr>"
             f"<td>{html.escape(item['name'])}</td>"
@@ -243,14 +252,11 @@ def render_html(manifest: dict) -> str:
     for item in manifest["artifacts"]:
         if item["name"] not in quick_link_names or item["status"] != "available":
             continue
-        artifact_path = Path(item["path"])
-        if artifact_path.is_absolute():
+        relative_url = _relative_html_url(item["path"])
+        if relative_url is None:
             continue
-        relative_url = os.path.relpath(
-            artifact_path, Path("Out") / "Delivery"
-        ).replace(os.sep, "/")
         quick_links.append(
-            f'<li><a href="{html.escape(quote(relative_url, safe="/._-"))}" '
+            f'<li><a href="{html.escape(relative_url)}" '
             f'target="_blank" rel="noopener noreferrer">{html.escape(item["name"])}</a></li>'
         )
     quick_links_html = (
