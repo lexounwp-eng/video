@@ -254,7 +254,7 @@ class StudioWindow(QMainWindow):
         layout = QVBoxLayout(page)
         panel, box = self._panel(
             "تایم‌لاین چندلایه پروژه",
-            "نمایش تایم‌لاین داخلی با فریم‌ریت دقیق، تصویر، صدای اصلی، زیرنویس فارسی و نشانگرهای بازبینی. پیشنهادها تا زمان تأیید انسانی اعمال نمی‌شوند.",
+            "تغییر غیرمخرب ترتیب نماها در لایه تصویر؛ صدای لینک‌شده، زیرنویس و نشانگرهای داخل هر نما همراه آن جابه‌جا می‌شوند. پیشنهادها تا زمان تأیید انسانی اعمال نمی‌شوند.",
         )
         actions = QHBoxLayout()
         refresh = QPushButton("بارگذاری آخرین تایم‌لاین")
@@ -263,6 +263,10 @@ class StudioWindow(QMainWindow):
         approve.clicked.connect(lambda: self._set_timeline_review_status("approved"))
         reject = QPushButton("رد آیتم")
         reject.clicked.connect(lambda: self._set_timeline_review_status("rejected"))
+        move_up = QPushButton("انتقال نما به بالا")
+        move_up.clicked.connect(lambda: self._move_timeline_clip("up"))
+        move_down = QPushButton("انتقال نما به پایین")
+        move_down.clicked.connect(lambda: self._move_timeline_clip("down"))
         reset_review = QPushButton("بازگردانی به بررسی")
         reset_review.clicked.connect(lambda: self._set_timeline_review_status("pending"))
         export_reviews = QPushButton("خروجی وضعیت بازبینی برای Premiere")
@@ -272,6 +276,8 @@ class StudioWindow(QMainWindow):
         actions.addWidget(refresh)
         actions.addWidget(approve)
         actions.addWidget(reject)
+        actions.addWidget(move_up)
+        actions.addWidget(move_down)
         actions.addWidget(reset_review)
         actions.addWidget(export_reviews)
         actions.addWidget(open_folder)
@@ -407,6 +413,31 @@ class StudioWindow(QMainWindow):
         self.tool_process.errorOccurred.connect(self._tool_process_error)
         self.tool_process.start()
         self._log("ساخت نشانگرهای وضعیت بازبینی برای Premiere آغاز شد؛ هیچ برشی اعمال نمی‌شود.")
+
+
+    def _move_timeline_clip(self, direction: str) -> None:
+        row = self.timeline_table.currentRow()
+        if row < 0 or row >= len(self.timeline_row_refs):
+            QMessageBox.information(self, "ویرایش تایم‌لاین", "ابتدا یک نمای تصویری از لایه V1 را انتخاب کنید.")
+            return
+        reference = self.timeline_row_refs[row]
+        if not reference or reference[0] != "V1" or not self.timeline_project or not self.timeline_project_path:
+            QMessageBox.information(self, "ویرایش تایم‌لاین", "برای تغییر ترتیب، یک کلیپ تصویری از لایه V1 را انتخاب کنید.")
+            return
+        try:
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from build_timeline_project import move_timeline_clip, save_review_decisions
+            move_timeline_clip(self.timeline_project, reference[1], direction)
+            temporary = self.timeline_project_path.with_name(self.timeline_project_path.name + ".tmp")
+            temporary.write_text(json.dumps(self.timeline_project, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(self.timeline_project_path)
+            save_review_decisions(self.timeline_project_path.with_suffix(".reviews.json"), self.timeline_project)
+            self._refresh_timeline()
+            self.timeline_summary.setText(self.timeline_summary.text() + " | ترتیب نماها ذخیره شد.")
+        except (OSError, UnicodeError, ValueError, ImportError) as exc:
+            QMessageBox.warning(self, "تغییر ترتیب انجام نشد", str(exc))
 
     def _set_timeline_review_status(self, status: str) -> None:
         if status not in {"pending", "approved", "rejected"}:
