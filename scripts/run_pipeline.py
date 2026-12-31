@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from build_graphics_ass import build_graphics_ass
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
 
@@ -44,6 +47,14 @@ def get_media_duration(source: Path, ffprobe: str) -> float:
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Source duration must be positive.")
     return duration
+
+
+def validate_graphics_config(config_path: Path, duration: float) -> None:
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        build_graphics_ass(data, duration)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"Invalid graphics config: {exc}") from exc
 
 
 def run_step(label: str, command: list[str]) -> int:
@@ -85,6 +96,13 @@ def main() -> int:
     if graphics_config is not None and not graphics_config.is_file():
         print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
         return 2
+
+    if graphics_config is not None:
+        try:
+            validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     if source is None:
         source_folder = workspace / "خام"
