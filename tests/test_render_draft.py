@@ -155,6 +155,30 @@ class SubtitleStyleTests(unittest.TestCase):
             build_subtitle_style(font="Arial,PrimaryColour=&H00FFFFFF")
 
 
+
+class VideoFramingTests(unittest.TestCase):
+    def test_crop_mode_fills_frame(self):
+        value = build_video_filter(1920, 1080, "subtitles='captions.ass'", fit_mode="crop")
+        self.assertIn("force_original_aspect_ratio=increase", value)
+        self.assertIn("crop=1920:1080", value)
+
+    def test_pad_mode_preserves_full_frame(self):
+        value = build_video_filter(1920, 1080, "subtitles='captions.ass'", fit_mode="pad")
+        self.assertIn("force_original_aspect_ratio=decrease", value)
+        self.assertIn("pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black", value)
+
+    def test_graphics_overlay_is_applied_after_subtitles(self):
+        value = build_video_filter(1080, 1920, "subtitles='captions.ass'",
+                                   "subtitles='graphics.ass'", "crop")
+        self.assertLess(value.index("captions.ass"), value.index("graphics.ass"))
+
+    def test_rejects_invalid_dimensions_and_fit_mode(self):
+        with self.assertRaises(ValueError):
+            build_video_filter(0, 1080, "subtitles='captions.ass'")
+        with self.assertRaises(ValueError):
+            build_video_filter(1080, 1920, "subtitles='captions.ass'", fit_mode="stretch")
+
+
 class OutputPathSafetyTests(unittest.TestCase):
     def test_rejects_output_equal_to_source(self):
         source = Path("original.mp4")
