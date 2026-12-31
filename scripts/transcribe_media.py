@@ -29,6 +29,7 @@ def main() -> int:
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--language", default="fa", help="Speech language code (default: fa)")
     parser.add_argument("--input", type=Path, help="Optional source video path")
+    parser.add_argument("--no-word-timestamps", action="store_true", help="Disable word-level timing (not recommended for highlighted captions)")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -70,6 +71,7 @@ def main() -> int:
         task="transcribe",
         fp16=False,
         verbose=False,
+        word_timestamps=not args.no_word_timestamps,
     )
 
     stem = source.stem
@@ -84,6 +86,16 @@ def main() -> int:
                 "start": round(float(segment["start"]), 3),
                 "end": round(float(segment["end"]), 3),
                 "text": str(segment.get("text", "")).strip(),
+                "words": [
+                    {
+                        "start": round(float(word["start"]), 3),
+                        "end": round(float(word["end"]), 3),
+                        "word": str(word.get("word", "")),
+                        "probability": round(float(word.get("probability", 0.0)), 4),
+                    }
+                    for word in segment.get("words", [])
+                    if "start" in word and "end" in word
+                ],
             }
             for index, segment in enumerate(result.get("segments", []), start=1)
         ],
