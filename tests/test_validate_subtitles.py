@@ -34,7 +34,8 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertTrue(any("overlaps" in error for error in validate_srt(text)))
 
     def test_rejects_out_of_order_cues(self):
-        text = VALID.replace("00:00:01,300", "00:00:00,500")
+        text = VALID.replace("00:00:00,000 --> 00:00:01,200", "00:00:01,000 --> 00:00:01,200")
+        text = text.replace("00:00:01,300 --> 00:00:02,500", "00:00:00,500 --> 00:00:02,500")
         errors = validate_srt(text)
         self.assertTrue(any("chronological order" in error for error in errors))
 
@@ -46,7 +47,7 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertTrue(any("Out-of-range" in error for error in validate_srt(text)))
 
     def test_rejects_empty_subtitle(self):
-        text = VALID.replace("سلام", "")
+        text = VALID.replace("سلام", "   ")
         self.assertTrue(any("no subtitle text" in error for error in validate_srt(text)))
 
     def test_rejects_empty_file(self):
