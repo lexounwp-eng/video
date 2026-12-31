@@ -95,7 +95,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
     def test_rejects_incomplete_source_coverage(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "source_out": 1.8},
-            {**self.plan["segments"][1], "source_in": 1.8},
+            {**self.plan["segments"][1], "source_in": 1.8, "source_out": 3.8},
         ]}
         with self.assertRaisesRegex(ValueError, "complete source duration"):
             build_review(plan, self.rhythm, self.visual)
