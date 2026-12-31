@@ -102,6 +102,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
                 "start": 0, "end": 1, "title": "Fade test",
                 "body": "Graphics overlay smoke test",
                 "fade_in_ms": 200, "fade_out_ms": 200,
+                "entry_animation": "slide_left",
             }]}, 1),
             encoding="utf-8",
         )
@@ -127,6 +128,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         "sample_text": SAMPLE_TEXT,
         "visible_glyph_pixels": True,
         "graphics_fade_rendered": True,
+        "graphics_animation_rendered": True,
         "bidi_and_shaping_visually_verified": False,
         "note": "Inspect the normal draft render to confirm Persian word order, glyph shaping, and graphics appearance.",
     }

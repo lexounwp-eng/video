@@ -40,7 +40,7 @@ Local Whisper transcript ─────────────────> Re
 
 ## Current implementation
 
-- Timed callout graphics: optional JSON configuration is converted into a separate ASS overlay and composited after subtitles; all graphic events are checked against source duration.
+- Timed callout graphics: optional JSON configuration is converted into a separate ASS overlay and composited after subtitles; fade and directional slide-in motion are supported on all graphic layers, and all graphic events are checked against source duration.
 - Media metadata and contact-sheet generation: implemented.
 - FFmpeg scene-boundary detection for source and first reference video: implemented; results are candidate boundaries, not edit decisions.
 - Source/reference shot-rhythm comparison: implemented as descriptive review data only.

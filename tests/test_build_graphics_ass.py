@@ -32,6 +32,38 @@ class GraphicsAssTests(unittest.TestCase):
         }, 4)
         self.assertEqual(result.count(r"\fad(250,400)"), 4)
 
+    def test_applies_slide_entry_animation_to_all_graphic_layers(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 1, "end": 3, "title": "Title", "body": "Body",
+            "entry_animation": "slide_left", "animation_distance": 80,
+            "animation_duration_ms": 500,
+        }]}, 4)
+        self.assertEqual(result.count(r"\move("), 4)
+        self.assertIn(r"\move(150,170,70,170,0,500)", result)
+        self.assertIn(r"\move(188,198,108,198,0,500)", result)
+        self.assertIn(r"\move(188,272,108,272,0,500)", result)
+
+    def test_default_callout_has_no_motion_tag(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 0, "end": 2, "title": "Title", "body": "Body"
+        }]}, 2)
+        self.assertNotIn(r"\move(", result)
+
+    def test_rejects_invalid_entry_animation_settings(self):
+        base = {"start": 0, "end": 2, "title": "Title", "body": "Body"}
+        invalid = (
+            {"entry_animation": "bounce"},
+            {"animation_distance": True},
+            {"animation_distance": 0},
+            {"animation_distance": 301},
+            {"animation_duration_ms": False},
+            {"animation_duration_ms": 99},
+            {"animation_duration_ms": 1501},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "animation"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
     def test_default_callout_has_no_fade_tag(self):
         result = build_graphics_ass({
             "callouts": [{"start": 0, "end": 2, "title": "Title", "body": "Body"}]

@@ -54,6 +54,32 @@ def _fade_value(item: dict, field: str, index: int) -> int:
     return value
 
 
+def _animation_tag(item: dict, index: int, x: int, y: int) -> str:
+    animation = item.get("entry_animation", "none")
+    if animation not in {"none", "slide_left", "slide_right", "slide_up", "slide_down"}:
+        raise ValueError(
+            f"Callout {index} entry_animation must be none, slide_left, slide_right, slide_up, or slide_down."
+        )
+    distance = item.get("animation_distance", 60)
+    if (isinstance(distance, bool) or not isinstance(distance, int)
+            or not 1 <= distance <= 300):
+        raise ValueError(f"Callout {index} animation_distance must be an integer from 1 to 300.")
+    duration = item.get("animation_duration_ms", 350)
+    if (isinstance(duration, bool) or not isinstance(duration, int)
+            or not 100 <= duration <= 1500):
+        raise ValueError(f"Callout {index} animation_duration_ms must be an integer from 100 to 1500.")
+    if animation == "none":
+        return ""
+    offsets = {
+        "slide_left": (distance, 0),
+        "slide_right": (-distance, 0),
+        "slide_up": (0, distance),
+        "slide_down": (0, -distance),
+    }
+    dx, dy = offsets[animation]
+    return rf"\move({x + dx},{y + dy},{x},{y},0,{duration})"
+
+
 def build_graphics_ass(data: dict, duration: float) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("callouts"), list):
         raise ValueError("Graphics config must be an object containing a callouts list.")
@@ -107,16 +133,17 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 raise ValueError(f"Callout {index} overlaps another callout at the same position.")
         occupied_positions.append((position, start, end))
         x, y = POSITIONS[position]
+        animation_tag = _animation_tag(item, index, x, y)
         finish = ass_time(end)
         begin = ass_time(start)
         # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
-        panel = r"{\an7" + fade_tag + r"\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
+        panel = r"{\an7" + fade_tag + animation_tag + r"\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
-        rail = (r"{\an7" + fade_tag + r"\pos(" + f"{x},{y}" +
+        rail = (r"{\an7" + fade_tag + animation_tag + r"\pos(" + f"{x},{y}" +
                 r")\p1\bord0\shad0\1c&H" + accent[4:] + r"&\1a&H" + accent[2:4] + r"&}" +
                 "m 0 0 l 12 0 12 190 0 190")
-        title_text = r"{\an7" + fade_tag + r"\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7" + fade_tag + r"\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        title_text = r"{\an7" + fade_tag + _animation_tag(item, index, x + 38, y + 28) + r"\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7" + fade_tag + _animation_tag(item, index, x + 38, y + 102) + r"\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
         for layer, text in ((0, panel), (1, rail), (2, title_text), (2, body_text)):
             events.append(f"Dialogue: {layer},{begin},{finish},Default,,0,0,0,,{text}")
     header = """[Script Info]

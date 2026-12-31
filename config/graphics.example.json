@@ -8,7 +8,10 @@
       "position": "top",
       "accent_color": "&H0000D7FF",
       "fade_in_ms": 250,
-      "fade_out_ms": 250
+      "fade_out_ms": 250,
+      "entry_animation": "slide_up",
+      "animation_distance": 60,
+      "animation_duration_ms": 350
     }
   ]
 }
