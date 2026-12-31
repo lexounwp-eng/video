@@ -58,3 +58,23 @@ def resolve_preview_frame(project: dict, clip_id: str, offset_frames: int) -> di
         "frame_rate": Fraction(numerator, denominator),
         "clip_duration_frames": length,
     }
+
+
+
+def resolve_preview_clip(project: dict, clip_id: str) -> dict:
+    """Return exact source start and duration for a clip-level playback proxy."""
+    first_frame = resolve_preview_frame(project, clip_id, 0)
+    video_track = next(track for track in project["tracks"]
+                       if isinstance(track, dict) and track.get("id") == "V1")
+    clip = next(item for item in video_track["clips"]
+                if isinstance(item, dict) and item.get("id") == clip_id)
+    source_start = clip["source_in_frame"]
+    duration_frames = clip["source_out_frame"] - source_start
+    rate = first_frame["frame_rate"]
+    return {
+        "source_start_frame": source_start,
+        "duration_frames": duration_frames,
+        "source_start_seconds": Fraction(source_start, 1) / rate,
+        "duration_seconds": Fraction(duration_frames, 1) / rate,
+        "frame_rate": rate,
+    }

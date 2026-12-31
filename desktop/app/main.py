@@ -15,12 +15,15 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QFont, QPixmap
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QAbstractItemView,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem, QSlider,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit,
+    QTableWidget, QTableWidgetItem, QSlider, QStackedWidget,
 )
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -52,6 +55,17 @@ class StudioWindow(QMainWindow):
         self.timeline_preview_process: QProcess | None = None
         self.timeline_preview_output: Path | None = None
         self.timeline_preview_pixmap: QPixmap | None = None
+        self.timeline_proxy_process: QProcess | None = None
+        self.timeline_proxy_output: Path | None = None
+        self.timeline_proxy_temp: Path | None = None
+        self.timeline_proxy_clip_id: str | None = None
+        self.timeline_player = QMediaPlayer(self)
+        self.timeline_audio_output = QAudioOutput(self)
+        self.timeline_audio_output.setMuted(True)
+        self.timeline_player.setAudioOutput(self.timeline_audio_output)
+        self.timeline_player.positionChanged.connect(self._on_timeline_player_position_changed)
+        self.timeline_player.playbackStateChanged.connect(self._on_timeline_player_state_changed)
+        self.timeline_player.errorOccurred.connect(self._on_timeline_player_error)
         self.setWindowTitle("Kaveh Video Studio | AI Video Editing")
         self.resize(1240, 820)
         self.setMinimumSize(980, 680)
@@ -312,7 +326,13 @@ class StudioWindow(QMainWindow):
         self.timeline_preview_image.setStyleSheet(
             "background:#0b1220;border:1px solid #29364b;border-radius:10px;color:#94a3b8;padding:8px"
         )
-        preview_row.addWidget(self.timeline_preview_image, 2)
+        self.timeline_video_widget = QVideoWidget()
+        self.timeline_video_widget.setMinimumSize(480, 270)
+        self.timeline_preview_stack = QStackedWidget()
+        self.timeline_preview_stack.addWidget(self.timeline_preview_image)
+        self.timeline_preview_stack.addWidget(self.timeline_video_widget)
+        self.timeline_player.setVideoOutput(self.timeline_video_widget)
+        preview_row.addWidget(self.timeline_preview_stack, 2)
         preview_controls = QVBoxLayout()
         self.timeline_preview_info = QLabel("پیش‌نمایش فریم انتخاب‌شده")
         self.timeline_preview_info.setObjectName("muted")
@@ -323,11 +343,15 @@ class StudioWindow(QMainWindow):
         self.timeline_preview_slider.setRange(0, 0)
         self.timeline_preview_slider.setEnabled(False)
         self.timeline_preview_slider.valueChanged.connect(self._update_timeline_preview_frame_label)
-        self.timeline_preview_slider.sliderReleased.connect(self._render_timeline_preview)
+        self.timeline_preview_slider.sliderReleased.connect(self._seek_or_render_timeline_preview)
         preview_controls.addWidget(self.timeline_preview_slider)
         self.timeline_preview_frame_label = QLabel("—")
         self.timeline_preview_frame_label.setObjectName("muted")
         preview_controls.addWidget(self.timeline_preview_frame_label)
+        self.timeline_play_button = QPushButton("پخش نما")
+        self.timeline_play_button.setEnabled(False)
+        self.timeline_play_button.clicked.connect(self._toggle_timeline_playback)
+        preview_controls.addWidget(self.timeline_play_button)
         preview_button = QPushButton("نمایش فریم")
         preview_button.clicked.connect(self._render_timeline_preview)
         preview_controls.addWidget(preview_button)
@@ -434,14 +458,44 @@ class StudioWindow(QMainWindow):
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
 
 
+    def _stop_timeline_proxy_process(self) -> None:
+        process = self.timeline_proxy_process
+        self.timeline_proxy_process = None
+        if process:
+            if process.state() != QProcess.NotRunning:
+                process.kill()
+                process.waitForFinished(1000)
+            process.deleteLater()
+        if self.timeline_proxy_temp and self.timeline_proxy_temp.is_file():
+            try:
+                self.timeline_proxy_temp.unlink()
+            except OSError:
+                pass
+        self.timeline_proxy_temp = None
+
+    def _stop_timeline_playback(self, clear_source: bool = True) -> None:
+        self.timeline_player.stop()
+        if clear_source:
+            self.timeline_player.setSource(QUrl())
+        self.timeline_proxy_clip_id = None
+        self.timeline_proxy_output = None
+        self._stop_timeline_proxy_process()
+        if hasattr(self, "timeline_preview_stack"):
+            self.timeline_preview_stack.setCurrentWidget(self.timeline_preview_image)
+        if hasattr(self, "timeline_play_button"):
+            self.timeline_play_button.setText("پخش نما")
+
     def _clear_timeline_preview(self) -> None:
         process = self.timeline_preview_process
-        if process and process.state() != QProcess.NotRunning:
-            process.kill()
-            process.waitForFinished(1000)
         self.timeline_preview_process = None
+        if process:
+            if process.state() != QProcess.NotRunning:
+                process.kill()
+                process.waitForFinished(1000)
+            process.deleteLater()
         self.timeline_preview_output = None
         self.timeline_preview_pixmap = None
+        self._stop_timeline_playback()
         if hasattr(self, "timeline_preview_image"):
             self.timeline_preview_image.setPixmap(QPixmap())
             self.timeline_preview_image.setText("برای مشاهده فریم، یک کلیپ از لایه تصویر را انتخاب کنید.")
@@ -449,6 +503,7 @@ class StudioWindow(QMainWindow):
             self.timeline_preview_slider.setRange(0, 0)
             self.timeline_preview_slider.setEnabled(False)
             self.timeline_preview_frame_label.setText("—")
+            self.timeline_play_button.setEnabled(False)
 
     def _selected_timeline_video_clip(self):
         row = self.timeline_table.currentRow()
@@ -467,6 +522,7 @@ class StudioWindow(QMainWindow):
         return clip
 
     def _on_timeline_selection_changed(self) -> None:
+        self._stop_timeline_playback()
         clip = self._selected_timeline_video_clip()
         if not clip:
             self._clear_timeline_preview()
@@ -484,6 +540,7 @@ class StudioWindow(QMainWindow):
         self.timeline_preview_slider.setRange(0, length - 1)
         self.timeline_preview_slider.setValue((length - 1) // 2)
         self.timeline_preview_slider.setEnabled(True)
+        self.timeline_play_button.setEnabled(True)
         self._update_timeline_preview_frame_label()
         self._render_timeline_preview()
 
@@ -498,6 +555,164 @@ class StudioWindow(QMainWindow):
             f"فریم منبع: {source_frame} | موقعیت در نما: {offset + 1} از "
             f"{int(clip['source_out_frame']) - int(clip['source_in_frame'])}"
         )
+
+    def _seek_or_render_timeline_preview(self) -> None:
+        clip = self._selected_timeline_video_clip()
+        if not clip:
+            return
+        if (self.timeline_proxy_clip_id == clip.get("id")
+                and self.timeline_proxy_output and self.timeline_proxy_output.is_file()):
+            rate = self.timeline_project["project"]["frame_rate"]
+            numerator, denominator = int(rate["numerator"]), int(rate["denominator"])
+            self.timeline_player.setPosition(
+                round(self.timeline_preview_slider.value() * 1000 * denominator / numerator)
+            )
+        else:
+            self._render_timeline_preview()
+
+    def _toggle_timeline_playback(self) -> None:
+        clip = self._selected_timeline_video_clip()
+        if not clip or not self.timeline_project:
+            return
+        if (self.timeline_proxy_clip_id == clip.get("id")
+                and self.timeline_proxy_output and self.timeline_proxy_output.is_file()
+                and self.timeline_player.source().isValid()):
+            if self.timeline_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+                self.timeline_player.pause()
+            else:
+                if self.timeline_player.duration() > 0 and self.timeline_player.position() >= self.timeline_player.duration() - 80:
+                    self.timeline_player.setPosition(0)
+                self.timeline_preview_stack.setCurrentWidget(self.timeline_video_widget)
+                self.timeline_player.play()
+            return
+        self._build_timeline_preview_proxy(clip)
+
+    def _build_timeline_preview_proxy(self, clip: dict) -> None:
+        try:
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from timeline_preview import resolve_preview_clip
+            preview = resolve_preview_clip(self.timeline_project, str(clip.get("id", "")))
+            source_entry = next((item for item in self.timeline_project.get("sources", [])
+                                 if isinstance(item, dict) and item.get("kind") == "video"), None)
+            source_path = Path(source_entry.get("path", "")) if source_entry else None
+            if not source_path or not source_path.is_file():
+                raise ValueError("فایل ویدئوی خام این تایم‌لاین پیدا نشد.")
+            ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
+            if not ffmpeg.is_file():
+                raise ValueError("FFmpeg پروژه‌ای در tools/ffmpeg/bin پیدا نشد.")
+            cache_dir = self.root / "Out" / "PreviewCache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            clip_token = "".join(char for char in str(clip.get("id", "clip"))
+                                 if char.isalnum() or char in "-_")[:48] or "clip"
+            output = cache_dir / (
+                f"{self.timeline_project_path.stem}_{clip_token}_"
+                f"{clip['source_in_frame']}_{clip['source_out_frame']}_"
+                f"{source_path.stat().st_mtime_ns}.mp4"
+            )
+            temporary = output.with_name(output.stem + ".part.mp4")
+            self._stop_timeline_proxy_process()
+            self.timeline_player.stop()
+            self.timeline_player.setSource(QUrl())
+            self.timeline_proxy_clip_id = str(clip.get("id"))
+            self.timeline_proxy_output = output
+            self.timeline_proxy_temp = temporary
+            self.timeline_play_button.setEnabled(False)
+            self.timeline_preview_info.setText("در حال ساخت پیش‌نمایش ویدئویی کم‌حجم…")
+            if output.is_file() and output.stat().st_size > 0:
+                self.timeline_proxy_temp = None
+                self._load_timeline_preview_proxy(output)
+                return
+            process = QProcess(self)
+            self.timeline_proxy_process = process
+            process.setProgram(str(ffmpeg))
+            process.setArguments([
+                "-hide_banner", "-loglevel", "error",
+                "-ss", f"{float(preview['source_start_seconds']):.9f}",
+                "-i", str(source_path),
+                "-t", f"{float(preview['duration_seconds']):.9f}",
+                "-an", "-vf",
+                "scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                "-y", str(temporary),
+            ])
+            process.setProcessChannelMode(QProcess.MergedChannels)
+            process.finished.connect(
+                lambda code, status, current=process, target=output, temp=temporary:
+                self._timeline_proxy_process_finished(current, target, temp, code, status)
+            )
+            process.errorOccurred.connect(
+                lambda error, current=process:
+                self._timeline_proxy_process_error(current, error)
+            )
+            process.start()
+        except (OSError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+            self.timeline_play_button.setEnabled(True)
+            self.timeline_preview_info.setText(f"ساخت پیش‌نمایش ویدئویی ناموفق: {exc}")
+
+    def _timeline_proxy_process_finished(self, process, output: Path, temporary: Path,
+                                         exit_code: int, exit_status: QProcess.ExitStatus) -> None:
+        if process is not self.timeline_proxy_process:
+            process.deleteLater()
+            return
+        self.timeline_proxy_process = None
+        process.deleteLater()
+        if exit_code == 0 and exit_status == QProcess.NormalExit and temporary.is_file() and temporary.stat().st_size:
+            try:
+                temporary.replace(output)
+                self.timeline_proxy_temp = None
+                self._load_timeline_preview_proxy(output)
+            except OSError as exc:
+                self.timeline_preview_info.setText(f"ذخیره پیش‌نمایش ناموفق: {exc}")
+                self.timeline_play_button.setEnabled(True)
+        else:
+            self.timeline_proxy_temp = None
+            self.timeline_preview_info.setText("ساخت پیش‌نمایش ویدئویی ناموفق بود؛ FFmpeg و کدک H.264 را بررسی کنید.")
+            self.timeline_play_button.setEnabled(True)
+
+    def _timeline_proxy_process_error(self, process, error: QProcess.ProcessError) -> None:
+        if process is not self.timeline_proxy_process:
+            process.deleteLater()
+            return
+        self.timeline_proxy_process = None
+        self.timeline_proxy_temp = None
+        self.timeline_preview_info.setText(f"اجرای FFmpeg برای پیش‌نمایش ناموفق بود: {error}")
+        self.timeline_play_button.setEnabled(True)
+        process.deleteLater()
+
+    def _load_timeline_preview_proxy(self, output: Path) -> None:
+        self.timeline_proxy_output = output
+        self.timeline_preview_stack.setCurrentWidget(self.timeline_video_widget)
+        self.timeline_player.setSource(QUrl.fromLocalFile(str(output)))
+        self.timeline_player.setPosition(0)
+        self.timeline_player.play()
+        self.timeline_play_button.setEnabled(True)
+        self.timeline_preview_info.setText("پیش‌نمایش ویدئویی آماده است | صدای پیش‌نمایش خاموش است.")
+
+    def _on_timeline_player_position_changed(self, position_ms: int) -> None:
+        clip = self._selected_timeline_video_clip()
+        if not clip or not self.timeline_project or self.timeline_proxy_clip_id != clip.get("id"):
+            return
+        rate = self.timeline_project["project"]["frame_rate"]
+        numerator, denominator = int(rate["numerator"]), int(rate["denominator"])
+        offset = round(position_ms * numerator / (1000 * denominator))
+        self.timeline_preview_slider.blockSignals(True)
+        self.timeline_preview_slider.setValue(max(0, min(self.timeline_preview_slider.maximum(), offset)))
+        self.timeline_preview_slider.blockSignals(False)
+        self._update_timeline_preview_frame_label()
+
+    def _on_timeline_player_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
+        if hasattr(self, "timeline_play_button"):
+            self.timeline_play_button.setText(
+                "مکث" if state == QMediaPlayer.PlaybackState.PlayingState else "پخش نما"
+            )
+
+    def _on_timeline_player_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
+        if error != QMediaPlayer.Error.NoError:
+            self.timeline_preview_info.setText(f"پخش پیش‌نمایش ناموفق: {error_string}")
+            self.timeline_play_button.setText("تلاش دوباره")
 
     def _render_timeline_preview(self) -> None:
         clip = self._selected_timeline_video_clip()
@@ -605,6 +820,7 @@ class StudioWindow(QMainWindow):
             self.timeline_preview_image.setText("فریم قابل نمایش نیست.")
             return
         self.timeline_preview_pixmap = pixmap
+        self.timeline_preview_stack.setCurrentWidget(self.timeline_preview_image)
         self._scale_timeline_preview()
 
     def _scale_timeline_preview(self) -> None:

@@ -4,7 +4,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from timeline_preview import resolve_preview_frame
+from timeline_preview import resolve_preview_clip, resolve_preview_frame
 
 
 class TimelinePreviewTests(unittest.TestCase):
@@ -49,6 +49,19 @@ class TimelinePreviewTests(unittest.TestCase):
         duplicate["tracks"][0]["clips"].append(dict(duplicate["tracks"][0]["clips"][0]))
         with self.assertRaisesRegex(ValueError, "missing or duplicated"):
             resolve_preview_frame(duplicate, "scene-1", 0)
+
+    def test_resolves_exact_clip_proxy_source_and_duration(self):
+        result = resolve_preview_clip(self.project, "scene-1")
+        self.assertEqual(result["source_start_frame"], 100)
+        self.assertEqual(result["duration_frames"], 50)
+        self.assertEqual(result["source_start_seconds"], Fraction(4, 1))
+        self.assertEqual(result["duration_seconds"], Fraction(2, 1))
+
+    def test_proxy_range_uses_rational_frame_rate(self):
+        self.project["project"]["frame_rate"] = {"numerator": 24000, "denominator": 1001}
+        result = resolve_preview_clip(self.project, "scene-1")
+        self.assertEqual(result["source_start_seconds"], Fraction(1001, 240))
+        self.assertEqual(result["duration_seconds"], Fraction(1001 * 50, 24000))
 
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)
