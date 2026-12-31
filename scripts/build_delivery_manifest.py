@@ -108,6 +108,12 @@ def build_manifest(
     add("Premiere FCP7 XML timeline", edit / f"{stem}_premiere.xml", "adobe",
         requested=not skip_scenes,
         note="Legacy Final Cut Pro 7 XML (XMEML v5) for Premiere Pro import; review after import.")
+    add("Premiere review marker sidecar (TSV)", edit / f"{stem}_premiere_markers.tsv", "adobe",
+        requested=not skip_scenes,
+        note="Optional marker import in the Premiere JSX helper; all trim suggestions remain unapproved.")
+    add("Premiere review marker report (JSON)", edit / f"{stem}_premiere_markers.json", "adobe",
+        requested=not skip_scenes,
+        note="Machine-readable source for the Premiere marker sidecar.")
     add("OpenTimelineIO review timeline", edit / f"{stem}_review.otio", "adobe",
         requested=not skip_scenes)
     add("CMX 3600 review EDL", edit / f"{stem}_review.edl", "adobe",
