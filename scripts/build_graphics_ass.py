@@ -34,8 +34,9 @@ def safe_text(value, field: str) -> str:
         raise ValueError(f"Callout {field} must not be empty.")
     if any(char in value for char in ("{", "}", "\\", "\r", "\n")):
         raise ValueError(f"Callout {field} contains unsupported ASS control characters.")
-    if len(value) > 120:
-        raise ValueError(f"Callout {field} must be at most 120 characters.")
+    limit = 45 if field == "title" else 70
+    if len(value) > limit:
+        raise ValueError(f"Callout {field} must be at most {limit} characters.")
     return value
 
 
@@ -86,7 +87,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,42,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,1,0,7,40,40,40,1
+Style: Default,Vazirmatn,42,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,1,0,7,40,40,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
