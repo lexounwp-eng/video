@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_xml import (build_xmeml, parse_field_dominance, parse_pixel_aspect_ratio,
                                     probe_media, xmeml_rate)
 from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
-                                   validate_audio_format, validate_audio_presence, validate_xmeml)
+                                   probe_source_rotation, validate_audio_format,
+                                   validate_audio_presence, validate_xmeml)
 
 
 class PremiereXmemlTests(unittest.TestCase):
@@ -220,6 +221,39 @@ class PremiereXmemlTests(unittest.TestCase):
     def test_audio_presence_matches_source_when_consistent(self):
         validate_audio_presence({"has_audio_track": True}, True)
         validate_audio_presence({"has_audio_track": False}, False)
+
+    def test_probe_source_rotation_reads_display_matrix_rotation(self):
+        result = SimpleNamespace(
+            returncode=0,
+            stdout='{"streams":[{"side_data_list":[{"rotation":-90}]}]}',
+            stderr="",
+        )
+        with patch("validate_premiere_xml.subprocess.run", return_value=result) as run:
+            self.assertEqual(probe_source_rotation(self.source), 270)
+        self.assertIn("-select_streams", run.call_args.args[0])
+        self.assertIn("v:0", run.call_args.args[0])
+
+    def test_probe_source_rotation_reads_legacy_rotate_tag(self):
+        result = SimpleNamespace(
+            returncode=0,
+            stdout='{"streams":[{"tags":{"rotate":"90"}}]}',
+            stderr="",
+        )
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            self.assertEqual(probe_source_rotation(self.source), 90)
+
+    def test_probe_source_rotation_defaults_to_zero_without_metadata(self):
+        result = SimpleNamespace(returncode=0, stdout='{"streams":[{}]}', stderr="")
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            self.assertEqual(probe_source_rotation(self.source), 0)
+
+    def test_probe_source_rotation_rejects_non_quadrant_values(self):
+        result = SimpleNamespace(
+            returncode=0, stdout='{"streams":[{"tags":{"rotate":"37"}}]}', stderr=""
+        )
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "non-right-angle"):
+                probe_source_rotation(self.source)
 
     def test_probe_source_audio_reads_all_stream_types(self):
         result = SimpleNamespace(returncode=0, stdout='{"streams":[{"codec_type":"audio","index":1,"channels":2,"sample_rate":"44100"}]}', stderr="")
