@@ -57,6 +57,23 @@ class EditPlanTests(unittest.TestCase):
         self.assertEqual(plan["segments"][0]["transcript_text"], "")
         self.assertEqual(plan["segments"][0]["transcript_segment_ids"], [])
 
+    def test_maps_audio_silence_into_scene_intervals(self):
+        audio = {
+            "has_audio": True,
+            "silence_intervals": [
+                {"start": 2.0, "end": 5.0, "duration": 3.0},
+                {"start": 8.0, "end": 9.0, "duration": 1.0},
+            ],
+        }
+        plan = build_edit_plan(self.scenes, self.transcript, audio)
+        self.assertEqual(plan["segments"][0]["audio_silence_duration"], 2.0)
+        self.assertEqual(plan["segments"][1]["audio_silence_duration"], 1.0)
+        self.assertTrue(plan["audio_analysis_included"])
+
+    def test_handles_source_without_audio(self):
+        plan = build_edit_plan(self.scenes, self.transcript, {"has_audio": False})
+        self.assertEqual(plan["segments"][0]["audio_silence_intervals"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
