@@ -467,7 +467,7 @@ class StudioWindow(QMainWindow):
             count = self._copy_videos(paths, "خام")
             self._log(f"{count} فایل خام اضافه شد.")
 
-    def _new_session(self, mode: str) -> None:
+    def _new_session(self, mode: str, settings: dict | None = None) -> None:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.session_dir = self.root / "Out" / "Sessions" / f"{stamp}_{mode}"
         self.session_dir.mkdir(parents=True, exist_ok=True)
@@ -478,6 +478,7 @@ class StudioWindow(QMainWindow):
             "application_version": "0.2.0",
             "references": [p.name for p in (self.root / "رفرنس").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
             "sources": [p.name for p in (self.root / "خام").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
+            "settings": settings or {},
             "stages": [],
         }
         (self.session_dir / "session.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -485,11 +486,11 @@ class StudioWindow(QMainWindow):
         self.current_stage = 0
         self.progress.setValue(0)
 
-    def _start_process(self, mode: str, command: list[str]) -> None:
+    def _start_process(self, mode: str, command: list[str], settings: dict | None = None) -> None:
         if self.process and self.process.state() != QProcess.NotRunning:
             QMessageBox.warning(self, "عملیات فعال", "یک عملیات در حال اجراست.")
             return
-        self._new_session(mode)
+        self._new_session(mode, settings)
         self.current_mode = mode
         self.process = QProcess(self)
         self.process.setWorkingDirectory(str(self.root))
@@ -583,7 +584,16 @@ class StudioWindow(QMainWindow):
         command.extend(["--width", dimensions[0], "--height", dimensions[1]])
         motion = {0: "documentary", 1: "subtle", 2: "dynamic"}[self.motion_choice.currentIndex()]
         command.extend(["--camera-motion", motion])
-        self._start_process("video_production", command)
+        settings = {
+            "source": Path(source_value).name,
+            "reference": Path(self.reference_choice.currentData()).name if self.reference_choice.currentData() else None,
+            "profile": profile,
+            "width": int(dimensions[0]),
+            "height": int(dimensions[1]),
+            "camera_motion": motion,
+            "render_enabled": self.profile_choice.currentIndex() != 3,
+        }
+        self._start_process("video_production", command, settings)
 
     def _process_finished(self, exit_code: int, exit_status: QProcess.ExitStatus) -> None:
         success = exit_code == 0 and exit_status == QProcess.NormalExit
