@@ -1,0 +1,22 @@
+{
+  "workspace": {
+    "source_folder": "خام",
+    "reference_folder": "رفرنس",
+    "output_folder": "Out"
+  },
+  "analysis": {
+    "contact_sheet_frames": 16,
+    "contact_sheet_columns": 4,
+    "contact_sheet_width": 480
+  },
+  "transcription": {
+    "enabled": false,
+    "engine": "whisper",
+    "language": "Persian",
+    "model": "small"
+  },
+  "render": {
+    "default_video_codec": "libx264",
+    "default_audio_codec": "aac"
+  }
+}
