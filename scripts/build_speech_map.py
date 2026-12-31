@@ -28,9 +28,16 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
         raise ValueError("merge_gap must be finite and non-negative.")
     if not math.isfinite(pause_min) or pause_min <= 0:
         raise ValueError("pause_min must be finite and positive.")
+    if not isinstance(transcript, dict):
+        raise ValueError("Transcript report must be a JSON object.")
+    if not isinstance(audio, dict):
+        raise ValueError("Audio report must be a JSON object.")
     cues = transcript.get("segments")
     if not isinstance(cues, list):
         raise ValueError("Transcript must contain a segments list.")
+    has_audio = audio.get("has_audio", True)
+    if not isinstance(has_audio, bool):
+        raise ValueError("Audio report has_audio must be a boolean.")
     audio_duration = audio.get("duration_seconds")
     if audio_duration is not None:
         try:
@@ -80,6 +87,8 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
                        "duration": round(duration - cursor, 3), "kind": "trailing"})
 
     silence_intervals = audio.get("silence_intervals", [])
+    if not has_audio and silence_intervals:
+        raise ValueError("Audio-free reports must not contain silence intervals.")
     normalized_silences = []
     previous_end = 0.0
     for index, item in enumerate(silence_intervals, start=1):
@@ -110,6 +119,7 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
         "schema_version": 1,
         "source_file": transcript.get("source_file"),
         "duration_seconds": round(duration, 3),
+        "has_audio": has_audio,
         "method": "Whisper timestamp intervals aligned with FFmpeg silence detection; not a neural VAD.",
         "speech_intervals": [
             {"start": round(x["start"], 3), "end": round(x["end"], 3),
