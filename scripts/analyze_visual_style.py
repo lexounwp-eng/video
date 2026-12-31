@@ -122,6 +122,7 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         if not all("start" in item and "end" in item for item in items):
             return None
         durations = []
+        previous_end = None
         for index, item in enumerate(items, 1):
             try:
                 start, end = float(item["start"]), float(item["end"])
@@ -130,9 +131,12 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
             if (not math.isfinite(start) or not math.isfinite(end)
                     or start < 0 or end <= start):
                 raise ValueError(f"Shot {index} has invalid finite duration metadata.")
+            if previous_end is not None and abs(start - previous_end) > 0.06:
+                raise ValueError("Scene intervals must be chronological and contiguous.")
             if abs((start + end) / 2 - float(item["timestamp"])) > 0.06:
                 raise ValueError(f"Shot {index} timestamp does not match its interval midpoint.")
             durations.append(end - start)
+            previous_end = end
         median_duration = sorted(durations)[len(durations) // 2]
         if len(durations) % 2 == 0:
             median_duration = (sorted(durations)[len(durations) // 2 - 1] + median_duration) / 2
@@ -225,7 +229,18 @@ def read_manifest(path: Path) -> list[dict]:
         raise ValueError(f"Keyframe manifest must contain a non-empty keyframes list: {path}")
     base = path.resolve().parent
     result = []
-    seen_scenes = set()
+    previous_scene = 0
+    previous_timestamp = -1.0
+    previous_end = None
+    interval_mode = any(
+        isinstance(item, dict) and ("start" in item or "end" in item)
+        for item in manifest["keyframes"]
+    )
+    if interval_mode and any(
+        not isinstance(item, dict) or "start" not in item or "end" not in item
+        for item in manifest["keyframes"]
+    ):
+        raise ValueError("Keyframe manifest must provide start and end for every scene interval.")
     for index, item in enumerate(manifest["keyframes"], 1):
         if not isinstance(item, dict):
             raise ValueError(f"Manifest entry {index} must be an object.")
@@ -238,13 +253,20 @@ def read_manifest(path: Path) -> list[dict]:
         if not image.is_file() or image.stat().st_size == 0:
             raise ValueError(f"Keyframe image is missing or empty: {image}")
         try:
-            scene = int(item["scene"])
-            timestamp = float(item["timestamp"])
-        except (KeyError, TypeError, ValueError) as exc:
+            raw_scene = item["scene"]
+            raw_timestamp = item["timestamp"]
+            if isinstance(raw_scene, bool) or int(raw_scene) != raw_scene:
+                raise ValueError
+            scene = int(raw_scene)
+            if isinstance(raw_timestamp, bool):
+                raise ValueError
+            timestamp = float(raw_timestamp)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"Manifest entry {index} has invalid scene metadata.") from exc
-        if scene < 1 or scene in seen_scenes or not math.isfinite(timestamp) or timestamp < 0:
-            raise ValueError(f"Manifest entry {index} has invalid or duplicate scene metadata.")
-        seen_scenes.add(scene)
+        if (scene <= previous_scene or not math.isfinite(timestamp)
+                or timestamp < 0 or timestamp <= previous_timestamp):
+            raise ValueError(f"Manifest entry {index} has invalid or out-of-order scene metadata.")
+        previous_scene, previous_timestamp = scene, timestamp
         entry = {"scene": scene, "timestamp": timestamp, "file": filename, "path": image}
         if "start" in item or "end" in item:
             try:
@@ -255,8 +277,22 @@ def read_manifest(path: Path) -> list[dict]:
                     or start < 0 or end <= start
                     or abs((start + end) / 2 - timestamp) > 0.06):
                 raise ValueError(f"Manifest entry {index} has invalid scene interval.")
+            if previous_end is not None and abs(start - previous_end) > 0.06:
+                raise ValueError("Keyframe scene intervals must be chronological and contiguous.")
+            previous_end = end
             entry.update({"start": start, "end": end})
         result.append(entry)
+    if interval_mode and abs(result[0]["start"]) > 0.06:
+        raise ValueError("Keyframe scene intervals must start at zero.")
+    manifest_duration = manifest.get("duration_seconds")
+    if interval_mode and manifest_duration is not None:
+        try:
+            manifest_duration = float(manifest_duration)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Keyframe manifest duration must be finite and positive.") from exc
+        if (not math.isfinite(manifest_duration) or manifest_duration <= 0
+                or abs(result[-1]["end"] - manifest_duration) > 0.06):
+            raise ValueError("Keyframe scene intervals must cover the manifest duration.")
     return result
 
 
