@@ -92,6 +92,8 @@ def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
         if (not math.isfinite(source_in) or not math.isfinite(source_out)
                 or source_in < 0 or source_out <= source_in):
             raise ValueError(f"Segment {index} has invalid source timing.")
+        if previous_source_out is None and source_in > 0.05:
+            raise ValueError("Edit plan does not begin at the start of the source.")
         if previous_source_out is not None and abs(source_in - previous_source_out) > 0.05:
             raise ValueError("Edit plan contains a source gap or overlap; refusing full-preservation EDL.")
         source_start = seconds_to_frames(source_in, fps)
