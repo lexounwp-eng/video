@@ -98,10 +98,17 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                     or pause_end > duration + 0.05
                     or pause_start < previous_pause_end - 0.001):
                 raise ValueError(f"Speech map pause {index} has invalid or overlapping timing.")
+            try:
+                silence_overlap = float(pause.get("silence_overlap_seconds", 0.0))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Speech map pause {index} has invalid silence overlap.") from exc
+            if (not math.isfinite(silence_overlap) or silence_overlap < 0
+                    or silence_overlap > pause_end - pause_start + 0.05):
+                raise ValueError(f"Speech map pause {index} has invalid silence overlap.")
             normalized_speech_pauses.append({
                 "start": pause_start, "end": min(pause_end, duration),
                 "kind": str(pause.get("kind", "pause")),
-                "silence_overlap_seconds": pause.get("silence_overlap_seconds", 0.0),
+                "silence_overlap_seconds": silence_overlap,
                 "review_hint": str(pause.get("review_hint", "Review pause; do not auto-cut.")),
             })
             previous_pause_end = pause_end
