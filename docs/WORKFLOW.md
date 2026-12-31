@@ -2,44 +2,41 @@
 
 ## Stage 1 — Media inventory
 
-- Keep original footage in the workspace folder `خام`.
-- Keep style references in `رفرنس`.
+- Keep original footage in `خام` and style references in `رفرنس`.
 - Run `python scripts/analyze_media.py`.
 - Review metadata and contact sheets in `Out/Analysis`.
 
 ## Stage 2 — Reference breakdown
 
-For each reference, inspect:
-- aspect ratio, resolution, frame rate, duration, and audio properties;
-- shot boundaries and approximate cut times;
-- on-screen text, typography, placement, and animation;
-- framing, crop/scale changes, color treatment, and transitions;
-- music, sound effects, and speech timing.
+Inspect aspect ratio, resolution, frame rate, duration, cut rhythm, framing, text style, graphics, transitions, music, and speech timing. A contact sheet is only a visual overview; use detailed frame and audio analysis before deciding exact timings.
 
-A contact sheet is only a visual overview; use detailed frame and audio analysis before deciding exact timings.
+## Stage 3 — Local Persian transcription
 
-## Stage 3 — Speech transcription
+Run the complete test with:
 
-Run `python scripts/transcribe_media.py` from the repository root.
-- The script uses the locally installed Whisper package and defaults to the Persian `small` model.
-- First use may download the model weights.
-- It writes timestamped JSON, SRT, and plain text under `Out/Analysis/transcript`.
-- Use `--model base` for a faster preliminary test, or `--input "full\\path\\to\\video.mp4"` to select a specific source.
-- Review Persian text manually; automatic speech recognition is not authoritative.
+```cmd
+python scripts/run_pipeline.py
+```
 
-## Stage 4 — Edit planning and draft
+The runner performs inventory, Whisper transcription, and draft rendering. The default model is `small`; first use may download model weights. Use `--model base` for a faster preliminary test, `--skip-analysis` to reuse the current inventory, `--skip-render` to produce transcript files only, or `--input "full\\path\\to\\video.mp4"` to select a source explicitly.
 
-Create a timestamped edit decision list (EDL) from the reviewed transcript and reference breakdown. Use FFmpeg for deterministic media operations and draft rendering. Never overwrite source footage.
+Transcript outputs are written to `Out/Analysis/transcript` as timestamped JSON, SRT, and TXT. Review the Persian text manually; automatic speech recognition is not authoritative.
 
-## Stage 5 — Editable Adobe project
+## Stage 4 — First-pass draft
 
-The target is an editable Premiere Pro or After Effects project, not only a flattened MP4. Adobe project generation is not implemented yet and must be validated separately.
+The current renderer creates a full-length vertical H.264/AAC MP4 with the SRT burned in. It uses a center crop and keeps the original audio. Output is written to `Out/Drafts`; source footage is never overwritten. The renderer requires an FFmpeg build with libass support.
+
+This is a technical pipeline test, not a finished reference-matched edit. Animated word emphasis, insert graphics, music/SFX, intelligent cut selection, and precise reference matching are not yet implemented.
+
+## Stage 5 — Reference-matched edit and Adobe project
+
+Next stages: compare reference shot timing, build an edit decision list from reviewed transcript and shot analysis, add designed subtitle/graphic treatments, then generate and validate an editable Premiere Pro or After Effects project.
 
 ## Acceptance checks
 
 - Output duration and orientation are correct.
 - Speech is not unintentionally cut off.
-- Text is readable and within safe margins.
+- Persian subtitles are accurate and readable within safe margins.
 - Audio levels are consistent.
 - The rendered result is compared with the reference.
 - The editable project opens and its media links resolve.
