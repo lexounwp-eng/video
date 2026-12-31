@@ -270,6 +270,21 @@ def main() -> int:
         if code:
             return code
 
+        try:
+            marker_source_duration = get_media_duration(source, ffprobe)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        marker_validation = [
+            python, str(workspace / "scripts" / "validate_premiere_markers.py"),
+            "--json", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere_markers.json"),
+            "--tsv", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere_markers.tsv"),
+            "--duration", str(marker_source_duration),
+        ]
+        code = run_step("Premiere review marker sidecar validation", marker_validation)
+        if code:
+            return code
+
         fcpxml_timeline = [
             python, str(workspace / "scripts" / "export_premiere_fcpxml.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
