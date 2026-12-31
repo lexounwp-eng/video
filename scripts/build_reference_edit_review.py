@@ -253,7 +253,7 @@ def build_html(report: dict, output_path: Path) -> str:
             for pause in scene["speech_pause_candidates"]
         ) or "<li>No transcript-aligned pause candidates</li>"
         rows.append(
-            '<article class="scene">'
+            f'<article class="scene" id="scene-{scene["source_scene"]}">'
             f'<h2>Source scene {scene["source_scene"]} · {scene["source_in"]:.2f}–{scene["source_out"]:.2f}s'
             f' ({scene["duration_seconds"]:.2f}s)</h2>'
             f'<p class="speech">{html.escape(scene["transcript_text"]) or "No recognized speech in this scene."}</p>'
@@ -266,6 +266,10 @@ def build_html(report: dict, output_path: Path) -> str:
             '</article>'
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
+    scene_navigation = "".join(
+        f'<a href="#scene-{scene["source_scene"]}">Scene {scene["source_scene"]} · {scene["source_in"]:.1f}s</a>'
+        for scene in report["scenes"]
+    )
     return f"""<!doctype html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reference Edit Review</title><style>
@@ -273,7 +277,7 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 .notice,.scene{{background:#fff;border:1px solid #dce2e8;border-radius:10px;padding:16px;margin:14px 0}}
 .notice{{background:#fff4d6}}h1{{font-size:25px}}h2{{font-size:18px;margin:0 0 10px}}
  .speech{{white-space:pre-wrap;background:#f5f7f9;padding:10px;border-radius:6px;direction:rtl;text-align:right}}
-.columns{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}small{{color:#647184}}
+ .scene-nav{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}}.scene-nav a{{display:inline-block;padding:6px 10px;border:1px solid #cbd5df;border-radius:6px;background:#fff;color:#24527a;text-decoration:none}}.columns{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}small{{color:#647184}}
 @media(max-width:650px){{.columns{{grid-template-columns:1fr}}}}
 </style></head><body><h1>Reference Edit Review</h1>
 <p class="notice">Review-only report. All source footage is preserved; no automatic cuts, replacements, or rearrangements were applied.</p>
@@ -287,7 +291,7 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 <li>Difference in cuts/minute (source − reference): {f'{report["summary"]["rhythm_difference"]["cuts_per_minute_delta"]:+.3f}' if report["summary"]["rhythm_difference"]["cuts_per_minute_delta"] is not None else 'Not available'}</li>
 <li>Reference shot-duration range (Q1–median–Q3): {" – ".join(f'{report["summary"]["reference_shot_duration_benchmark"][key]:.2f}s' for key in ("q1_seconds", "median_seconds", "q3_seconds")) if all(report["summary"]["reference_shot_duration_benchmark"][key] is not None for key in ("q1_seconds", "median_seconds", "q3_seconds")) else 'Not available'}</li>
 </ul></section>
-{"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
+<nav class="scene-nav" aria-label="Scene navigation">{scene_navigation}</nav>{"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
 
 
 def main() -> int:

@@ -79,6 +79,13 @@ class ReferenceEditReviewTests(unittest.TestCase):
 
 
 
+    def test_html_scene_navigation_links_to_each_scene_anchor(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        page = build_html(report, Path("review.html"))
+        self.assertIn('href="#scene-1">Scene 1', page)
+        self.assertIn('id="scene-1"', page)
+        self.assertIn('aria-label="Scene navigation"', page)
+
     def test_rejects_non_finite_rhythm_summary_metric(self):
         rhythm = {**self.rhythm, "difference": {"cuts_per_minute": float("nan")}}
         with self.assertRaisesRegex(ValueError, "finite number"):
