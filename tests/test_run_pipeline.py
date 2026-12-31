@@ -25,7 +25,7 @@ class PipelineDurationTests(unittest.TestCase):
 
     @patch("run_pipeline.subprocess.run")
     def test_rejects_invalid_or_non_positive_duration(self, run):
-        for value in ("unknown", "0", "-2", "nan"):
+        for value in ("unknown", "0", "-2", "nan", "inf"):
             with self.subTest(value=value):
                 run.return_value = subprocess.CompletedProcess([], 0, stdout=value, stderr="")
                 with self.assertRaises(ValueError):
