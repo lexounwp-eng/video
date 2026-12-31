@@ -15,16 +15,16 @@
         }
 
         var fcpxmlFile = File.openDialog(
-            "Select the generated Premiere FCPXML timeline",
+            "Select the generated Premiere FCP7 XML timeline",
             function (file) {
-                return file instanceof Folder || /\.fcpxml$/i.test(file.name);
+                return file instanceof Folder || /\.xml$/i.test(file.name);
             }
         );
         if (!fcpxmlFile) {
             return;
         }
         if (!fcpxmlFile.exists || !fcpxmlFile.open("r")) {
-            fail("The selected FCPXML file cannot be read.");
+            fail("The selected FCP7 XML file cannot be read.");
             return;
         }
         fcpxmlFile.close();
@@ -50,7 +50,7 @@
 
         var opened = app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName);
         if (opened !== true) {
-            fail("Premiere did not accept the FCPXML file. No success is reported. Check the XML and media path, then try importing manually.");
+            fail("Premiere did not accept the FCP7 XML file. No success is reported. Check the XML and media path, then try importing manually.");
             return;
         }
 
