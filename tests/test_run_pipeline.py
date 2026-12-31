@@ -160,7 +160,7 @@ class PipelinePreflightOrderTests(unittest.TestCase):
 
     def test_source_is_selected_before_graphics_duration_preflight(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
-        source_selection = source.index("source = candidates[0]")
+        source_selection = source.index("source = find_source(source_folder, args.input)")
         graphics_duration_check = source.index("validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))")
         self.assertLess(source_selection, graphics_duration_check)
 
