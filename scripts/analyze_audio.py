@@ -12,6 +12,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 SILENCE_START = re.compile(r"silence_start:\s*([0-9]+(?:\.[0-9]+)?)")
 SILENCE_END = re.compile(r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)")
 SILENCE_EVENT = re.compile(r"silence_(start|end):\s*([0-9]+(?:\.[0-9]+)?)")
@@ -20,7 +30,8 @@ MAX_VOLUME = re.compile(r"max_volume:\s*(-?(?:[0-9]+(?:\.[0-9]*)?|inf))\s*dB", r
 
 
 def parse_audio_log(log: str, duration: float) -> dict:
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(duration)
+    if duration is None or duration <= 0:
         raise ValueError("Audio analysis duration must be finite and positive.")
     intervals = []
     open_start = None
@@ -121,11 +132,14 @@ def empty_audio_report(duration: float) -> dict:
 
 
 def analyze_audio(source: Path, duration: float, noise_db: float, min_silence: float) -> dict:
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(duration)
+    noise_db = _finite_number(noise_db)
+    min_silence = _finite_number(min_silence)
+    if duration is None or duration <= 0:
         raise ValueError("Audio analysis duration must be finite and positive.")
-    if not math.isfinite(noise_db) or noise_db > 0:
+    if noise_db is None or noise_db > 0:
         raise ValueError("noise_db must be finite and at most 0 dB.")
-    if not math.isfinite(min_silence) or min_silence <= 0:
+    if min_silence is None or min_silence <= 0:
         raise ValueError("min_silence must be finite and positive.")
     if not has_audio_stream(source):
         return empty_audio_report(duration)

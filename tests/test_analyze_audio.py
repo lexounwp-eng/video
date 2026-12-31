@@ -61,6 +61,27 @@ silence_start: 4.0
         with self.assertRaises(ValueError):
             parse_audio_log("", float("nan"))
 
+    def test_rejects_boolean_and_oversized_integer_duration(self):
+        for duration in (True, 10 ** 1000):
+            with self.subTest(duration_type=type(duration).__name__), self.assertRaises(ValueError):
+                parse_audio_log("", duration)
+
+    def test_rejects_boolean_and_oversized_integer_analysis_values(self):
+        cases = (
+            (True, 0.35, 4.0),
+            (-35.0, True, 4.0),
+            (-35.0, 0.35, True),
+            (10 ** 1000, 0.35, 4.0),
+            (-35.0, 10 ** 1000, 4.0),
+            (-35.0, 0.35, 10 ** 1000),
+        )
+        for noise_db, min_silence, duration in cases:
+            with self.subTest(noise_db_type=type(noise_db).__name__,
+                              min_silence_type=type(min_silence).__name__,
+                              duration_type=type(duration).__name__):
+                with self.assertRaises(ValueError):
+                    analyze_audio(Path("source.mp4"), duration, noise_db, min_silence)
+
     def test_rejects_non_finite_analysis_thresholds(self):
         for noise_db, min_silence in (
             (float("nan"), 0.35), (float("inf"), 0.35),
