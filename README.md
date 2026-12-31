@@ -26,6 +26,16 @@ Video and audio formats are ignored by Git. Analysis images and text reports can
 - Python package `openai-whisper`
 - FFmpeg build with libass support for burned-in subtitles
 
+## Environment preflight
+
+Before running the pipeline, check required local dependencies in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\\scripts\\check_environment.ps1
+```
+
+The check verifies Python 3.10+, `openai-whisper`, FFmpeg/ffprobe/Git, and FFmpeg's libass subtitle filter. Premiere Pro and After Effects are reported as optional because the analysis/render pipeline can run without Adobe applications.
+
 ## One-command test
 
 From CMD:
