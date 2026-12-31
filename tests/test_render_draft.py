@@ -172,7 +172,8 @@ class RenderValidationTests(unittest.TestCase):
     def test_rejects_empty_output(self):
         self.rendered["format"]["size"] = "0"
         self.assertTrue(any("empty" in e for e in validate_render(self.source, self.rendered, 1080, 1920)))
-\n    def test_rejects_non_finite_durations(self):
+
+    def test_rejects_non_finite_durations(self):
         self.rendered["format"]["duration"] = "nan"
         self.assertTrue(any("finite positive" in e for e in validate_render(self.source, self.rendered, 1080, 1920)))
 
