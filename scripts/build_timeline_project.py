@@ -29,7 +29,7 @@ def _frame(seconds: object, rate: Fraction, message: str) -> int:
     if value < 0:
         raise ValueError(message)
     try:
-        return int(round(value * rate.numerator / rate.denominator))
+        return int(math.floor(value * rate.numerator / rate.denominator + 0.5))
     except (OverflowError, ValueError) as exc:
         raise ValueError(message) from exc
 
@@ -160,11 +160,18 @@ def build_timeline_project(plan: dict, source: Path, media: dict,
     if source_cursor != duration_frames or timeline_cursor != duration_frames:
         raise ValueError("Timeline must preserve complete source coverage.")
     subtitle_items = subtitles or []
+    if not isinstance(subtitle_items, list):
+        raise ValueError("Subtitle cues must be a list.")
     for cue in subtitle_items:
-        if (not isinstance(cue, dict) or cue.get("timeline_in_frame", -1) < 0
-                or cue.get("timeline_out_frame", 0) <= cue.get("timeline_in_frame", 0)
-                or cue.get("timeline_out_frame", 0) > duration_frames):
-            raise ValueError("Subtitle cue contains invalid timeline timing.")
+        if not isinstance(cue, dict):
+            raise ValueError("Subtitle cue must be an object.")
+        cue_start = cue.get("timeline_in_frame")
+        cue_end = cue.get("timeline_out_frame")
+        if (isinstance(cue_start, bool) or not isinstance(cue_start, int)
+                or isinstance(cue_end, bool) or not isinstance(cue_end, int)
+                or cue_start < 0 or cue_end <= cue_start or cue_end > duration_frames
+                or not isinstance(cue.get("text"), str)):
+            raise ValueError("Subtitle cue contains invalid timeline timing or text.")
     return {
         "schema": "kaveh-video-timeline",
         "schema_version": 1,
