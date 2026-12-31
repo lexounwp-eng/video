@@ -39,6 +39,14 @@ class PipelineReferenceTests(unittest.TestCase):
             self.assertEqual(find_reference(folder), folder / "a.mp4")
 
 
+class PipelinePremiereMarkerTests(unittest.TestCase):
+    def test_pipeline_builds_premiere_marker_sidecar_after_edit_plan(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        self.assertIn('"build_premiere_markers.py"', source)
+        self.assertIn('f"{stem}_premiere_markers.tsv"', source)
+        self.assertIn('Premiere sequence review marker export', source)
+
+
 class PipelineDurationTests(unittest.TestCase):
     @patch("run_pipeline.subprocess.run")
     def test_reads_duration_from_ffprobe(self, run):
