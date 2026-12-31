@@ -99,6 +99,18 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(media["pixel_aspect_ratio"], "PAL-CCIR-601")
         self.assertTrue(media["anamorphic"])
 
+    def test_probe_media_uses_supported_nominal_rate_when_average_is_unrepresentable(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"2246000/74861",'
+            '"r_frame_rate":"30/1","duration":"37.4305","width":3840,"height":2160,'
+            '"sample_aspect_ratio":"1:1","field_order":"progressive"}],'
+            '"format":{"duration":"37.4305"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            media = probe_media(self.source)
+        self.assertEqual(media["rate"], Fraction(30, 1))
+
     def test_probe_media_rejects_multiple_audio_streams(self):
         payload = (
             '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'

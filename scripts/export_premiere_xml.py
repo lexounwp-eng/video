@@ -163,8 +163,18 @@ def probe_media(source: Path) -> dict:
         rate_text = video.get("avg_frame_rate")
         if not rate_text or rate_text == "0/0":
             rate_text = video.get("r_frame_rate")
-        rate = parse_rate(rate_text)
-        xmeml_rate(rate)
+        try:
+            rate = parse_rate(rate_text)
+            xmeml_rate(rate)
+        except ValueError:
+            # XMEML requires a supported constant timebase. FFprobe's average
+            # rate can be a duration-derived fraction even when the stream's
+            # nominal rate is a standard integer or NTSC rate.
+            fallback_rate = video.get("r_frame_rate")
+            if not fallback_rate or fallback_rate == "0/0":
+                raise
+            rate = parse_rate(fallback_rate)
+            xmeml_rate(rate)
         fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
         try:
             duration = _finite_float(video.get("duration"), "Source media duration is invalid.")

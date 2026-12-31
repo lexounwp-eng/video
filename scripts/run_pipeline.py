@@ -83,7 +83,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
-    parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in رفرنس")
+    parser.add_argument("--reference", type=Path, help="Optional explicit reference video; overrides the first video in reference")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
@@ -114,7 +114,7 @@ def main() -> int:
         return 2
 
     if source is None:
-        source_folder = workspace / "خام"
+        source_folder = workspace / "raw"
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
         candidates = sorted(
             path for path in source_folder.iterdir()
@@ -135,7 +135,7 @@ def main() -> int:
     reference = None
     if not args.skip_scenes:
         try:
-            reference = find_reference(workspace / "رفرنس", args.reference)
+            reference = find_reference(workspace / "reference", args.reference)
             validate_distinct_media(source, reference)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
@@ -190,7 +190,7 @@ def main() -> int:
             if code:
                 return code
         else:
-            print("\nNo reference video found in the رفرنس folder; cadence comparison skipped.")
+            print("\nNo reference video found in the reference folder; cadence comparison skipped.")
 
         keyframes = [
             python, str(workspace / "scripts" / "extract_scene_keyframes.py"),

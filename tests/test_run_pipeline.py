@@ -142,7 +142,7 @@ class PipelinePreflightOrderTests(unittest.TestCase):
             workspace = Path(directory)
             scripts = workspace / "scripts"
             scripts.mkdir()
-            source_folder = workspace / "خام"
+            source_folder = workspace / "raw"
             source_folder.mkdir()
             source = source_folder / "source.mp4"
             source.write_bytes(b"video")
@@ -164,7 +164,7 @@ class PipelinePreflightOrderTests(unittest.TestCase):
 
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
-        reference_check = source.index('reference = find_reference(workspace / "رفرنس", args.reference)')
+        reference_check = source.index('reference = find_reference(workspace / "reference", args.reference)')
         inventory = source.index('run_step("Media inventory", analyze)')
         scenes = source.index('run_step("Scene boundary analysis", scene_analysis)')
         self.assertLess(reference_check, inventory)
