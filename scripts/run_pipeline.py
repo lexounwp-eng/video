@@ -306,6 +306,19 @@ def main() -> int:
     if code:
         return code
 
+    after_effects_delivery = workspace / "Out" / "Delivery"
+    after_effects_delivery.mkdir(parents=True, exist_ok=True)
+    after_effects_subtitles = [
+        python, str(workspace / "scripts" / "build_after_effects_subtitles.py"),
+        "--srt", str(prepared_subtitle),
+        "--output-jsx", str(after_effects_delivery / f"{source.stem}_after_effects_subtitles.jsx"),
+        "--output-aep", str(after_effects_delivery / f"{source.stem}_AfterEffects_Subtitles.aep"),
+        "--width", str(args.width), "--height", str(args.height), "--fps", "50",
+    ]
+    code = run_step("Editable After Effects Persian subtitle composition script", after_effects_subtitles)
+    if code:
+        return code
+
     phrase_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_phrase_pop.ass"
     build_phrase_subtitles = [
         python, str(workspace / "scripts" / "build_phrase_pop_ass.py"),
