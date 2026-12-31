@@ -190,12 +190,12 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             segments.append((exit_start, end, "exit"))
         if not segments:
             segments.append((start, end, "hold"))
-        panel = r"{\an7\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
+        panel = r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
-        rail = (r"{\an7\p1\bord0\shad0\1c&H" + accent[4:] +
+        rail = (r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H" + accent[4:] +
                 r"&\1a&H" + accent[2:4] + r"&}" + "m 0 0 l 12 0 12 190 0 190")
-        title_text = r"{\an7\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        title_text = r"{\an7" + title_static + r"\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7" + body_static + r"\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
         for segment_start, segment_end, phase in segments:
             segment_fade_in = fade_in_ms if segment_start == start else 0
             segment_fade_out = fade_out_ms if segment_end == end else 0
