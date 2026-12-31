@@ -63,7 +63,7 @@ After the Python pipeline has created an edit plan, it also exports a Remotion p
 .\scripts\render_motion.ps1 -Engine Remotion -Composition ReferenceTimeline -Props "Out\Analysis\edit_plan\<source>_remotion_props.json"
 ```
 
-Replace `<source>` with the source video's filename without its extension. When a reference is present, the Remotion timeline displays the closest matched reference scene, visual similarity, and pacing category over each source scene. It keeps every source interval in its original order and duration; it does not apply suggested pause trims or remove footage automatically. It is an editable review assembly, not yet a fully reference-directed creative edit. Both engines write to `Out/Drafts` by default and refuse to claim success unless an output file exists.
+Replace `<source>` with the source video's filename without its extension. When a reference is present, the Remotion timeline displays the closest matched reference scene, visual similarity, pacing category, and the reference shot-duration median/range. Transcript-pause and detected-silence candidates are carried into each scene as review cues and counted in the preview overlay; cue timings are validated against their source scene. These are editorial review markers only: the timeline keeps every source interval in its original order and duration and does not apply trims or remove footage automatically. It is an editable review assembly, not yet a fully reference-directed creative edit. Both engines write to `Out/Drafts` by default and refuse to claim success unless an output file exists.
 
 ## Codex skills
 
