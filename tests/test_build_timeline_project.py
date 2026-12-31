@@ -95,6 +95,13 @@ class TimelineProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different source"):
             apply_review_decisions(project, payload)
 
+    def test_review_sidecar_rejects_removed_timeline_items(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        payload = review_decisions_payload(project)
+        payload["decisions"][0]["clip_id"] = "removed-scene"
+        with self.assertRaisesRegex(ValueError, "no longer exist"):
+            apply_review_decisions(project, payload)
+
     def test_review_sidecar_rejects_changed_clip_frame_ranges(self):
         project = build_timeline_project(self.plan, self.source, self.media)
         payload = review_decisions_payload(project)
