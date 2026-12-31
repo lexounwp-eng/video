@@ -25,11 +25,22 @@ def collect_trim_ranges(plan: dict) -> list[dict]:
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain segments.")
     ranges = []
+    expected_source_cursor = 0.0
     for index, segment in enumerate(segments, start=1):
         if not isinstance(segment, dict):
             raise ValueError(f"Segment {index} must be an object.")
         if segment.get("requires_human_review") is not True:
             raise ValueError(f"Segment {index} is not marked for human review.")
+        try:
+            source_in = float(segment["source_in"])
+            source_out = float(segment["source_out"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Segment {index} has invalid source coverage.") from exc
+        if (not math.isfinite(source_in) or not math.isfinite(source_out)
+                or abs(source_in - expected_source_cursor) > 0.05
+                or source_out <= source_in or source_out > duration + 0.05):
+            raise ValueError(f"Segment {index} creates a gap, overlap, or invalid source range.")
+        expected_source_cursor = source_out
         for field in ("pause_review_candidates", "speech_pause_candidates"):
             candidates = segment.get(field, [])
             if not isinstance(candidates, list):
@@ -52,6 +63,8 @@ def collect_trim_ranges(plan: dict) -> list[dict]:
                     "reason": str(candidate.get("reason") or candidate.get("review_hint") or "Silence-backed pause candidate."),
                     "source": field,
                 })
+    if abs(expected_source_cursor - duration) > 0.05:
+        raise ValueError("Edit plan segments do not cover the complete source duration.")
     ranges.sort(key=lambda item: (item["start"], item["end"]))
     merged = []
     for item in ranges:
