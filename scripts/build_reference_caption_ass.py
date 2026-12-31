@@ -84,7 +84,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             escaped_word = re.escape(word)
             text, count = re.subn(
                 rf"(?<![آ-ی])({escaped_word})(?![آ-ی])",
-                r"{\c&H0000D7FF&}\1{\c&H00FFFFFF&}", text, count=1
+                lambda match: r"{\c&H0000D7FF&}" + match.group(1) + r"{\c&H00FFFFFF&}",
+                text, count=1
             )
             if count:
                 emphasized.append({"start": cue["start"], "word": word})
