@@ -255,6 +255,46 @@ class ReferenceEditReviewTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "must be a JSON object"):
                     build_review(plan, rhythm, visual)
 
+
+    def test_rejects_malformed_transcript_segment_ids(self):
+        for value in (None, "1", [True], ["  "]):
+            with self.subTest(value=value):
+                plan = {**self.plan, "segments": [
+                    {**self.plan["segments"][0], "transcript_segment_ids": value},
+                    self.plan["segments"][1],
+                ]}
+                with self.assertRaisesRegex(ValueError, "Transcript segment IDs"):
+                    build_review(plan, self.rhythm, self.visual)
+
+    def test_rejects_invalid_audio_silence_intervals(self):
+        invalid = (
+            [{"start": 0.5, "end": 1.0, "duration": 0.4}],
+            [{"start": 0.5, "end": 2.5, "duration": 2.0}],
+            [{"start": 1.0, "end": 1.5, "duration": 0.5},
+             {"start": 1.4, "end": 1.8, "duration": 0.4}],
+            [None],
+        )
+        for intervals in invalid:
+            with self.subTest(intervals=intervals):
+                plan = {**self.plan, "segments": [
+                    {**self.plan["segments"][0], "audio_silence_intervals": intervals},
+                    self.plan["segments"][1],
+                ]}
+                with self.assertRaisesRegex(ValueError, "Audio silence interval"):
+                    build_review(plan, self.rhythm, self.visual)
+
+    def test_preserves_valid_audio_silence_intervals(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "audio_silence_intervals": [
+                {"start": 0.5, "end": 1.0, "duration": 0.5}
+            ]},
+            self.plan["segments"][1],
+        ]}
+        report = build_review(plan, self.rhythm, self.visual)
+        self.assertEqual(report["scenes"][0]["audio_silence_intervals"], [
+            {"start": 0.5, "end": 1.0, "duration": 0.5}
+        ])
+
     def test_rejects_alignment_distances_outside_unit_interval(self):
         for field, value in (("visual_distance", 1.01),
                              ("relative_duration_distance", -0.01),

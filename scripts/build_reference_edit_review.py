@@ -178,6 +178,37 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 "distance_breakdown": normalized_breakdown,
                 "reference_file": str(candidate.get("reference_file", "")),
             })
+        transcript_ids = segment.get("transcript_segment_ids", [])
+        if (not isinstance(transcript_ids, list)
+                or any(isinstance(item, bool) or not isinstance(item, (int, str))
+                       or (isinstance(item, str) and not item.strip())
+                       for item in transcript_ids)):
+            raise ValueError(f"Transcript segment IDs for scene {scene} are malformed.")
+        raw_silences = segment.get("audio_silence_intervals", [])
+        if not isinstance(raw_silences, list):
+            raise ValueError(f"Audio silence intervals for scene {scene} are malformed.")
+        normalized_silences = []
+        previous_silence_end = start
+        for silence_index, silence in enumerate(raw_silences, 1):
+            if not isinstance(silence, dict):
+                raise ValueError(f"Audio silence interval {silence_index} in scene {scene} must be an object.")
+            try:
+                silence_start = strict_number(silence["start"], "Audio-silence start")
+                silence_end = strict_number(silence["end"], "Audio-silence end")
+                silence_duration = strict_number(silence["duration"], "Audio-silence duration")
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Audio silence interval {silence_index} in scene {scene} has invalid timing.") from exc
+            if (silence_start < start - 0.05 or silence_end > end + 0.05
+                    or silence_start < previous_silence_end - 0.001
+                    or silence_end <= silence_start
+                    or abs(silence_duration - (silence_end - silence_start)) > 0.01):
+                raise ValueError(f"Audio silence interval {silence_index} in scene {scene} has invalid or overlapping timing.")
+            normalized_silences.append({
+                "start": round(silence_start, 3),
+                "end": round(silence_end, 3),
+                "duration": round(silence_end - silence_start, 3),
+            })
+            previous_silence_end = silence_end
         pauses = segment.get("speech_pause_candidates", [])
         if not isinstance(pauses, list):
             raise ValueError(f"Speech pause candidates for scene {scene} are malformed.")
@@ -209,9 +240,9 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "source_out": round(end, 3),
             "duration_seconds": round(end - start, 3),
             "transcript_text": str(segment.get("transcript_text", "")),
-            "transcript_segment_ids": segment.get("transcript_segment_ids", []),
+            "transcript_segment_ids": transcript_ids,
             "speech_pause_candidates": normalized_pauses,
-            "audio_silence_intervals": segment.get("audio_silence_intervals", []),
+            "audio_silence_intervals": normalized_silences,
             "pacing_category": pacing_row.get("reference_duration_category"),
             "pacing_review_hint": pacing_row.get("review_hint", ""),
             "sequence_alignment": alignment_row,
