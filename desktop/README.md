@@ -43,3 +43,7 @@ The executable contains the desktop interface, not the multi-gigabyte AI runtime
 - The production screen offers horizontal 16:9, vertical 9:16, and square 1:1 output presets.
 - Industrial documentary, clinic, and advertising profiles select different restrained subtitle typography settings for the rendered draft and After Effects subtitle composition.
 - The desktop progress bar consumes FFmpeg's actual `out_time_us` progress during rendering. Earlier analysis steps remain stage-based because their tools do not yet expose reliable fractional progress.
+
+
+## Project-local Node.js and Remotion
+The tool center can install the pinned Node.js 22.24.0 Windows x64 portable archive into `tools/node/22.24.0`. The installer verifies the official archive SHA-256 before extraction. Node, npm's runtime, npm cache, and Remotion's `node_modules` stay inside the workspace; no system-wide Node installation is modified. The Remotion launcher installs dependencies into `motion/remotion/node_modules` on first use, then starts the development studio from the same central interface.
