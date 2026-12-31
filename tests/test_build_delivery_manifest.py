@@ -181,6 +181,23 @@ class DeliveryManifestTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Run start timestamp"):
                     build_manifest(self.workspace, self.source, run_started_at=value)
 
+    def test_optional_after_effects_subtitle_script_is_tracked(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+        )
+        artifact = next(
+            item for item in manifest["artifacts"]
+            if item["name"] == "Editable After Effects subtitle JSX"
+        )
+        self.assertEqual(
+            artifact["path"],
+            "Out/Delivery/source_after_effects_subtitles.jsx",
+        )
+        self.assertFalse(artifact["required"])
+        self.assertEqual(artifact["status"], "missing")
+        self.assertNotIn("Editable After Effects subtitle JSX", manifest["required_missing"])
+
     def test_manifest_discloses_premiere_interchange_limitations(self):
         manifest = build_manifest(
             self.workspace, self.source, skip_scenes=True,
