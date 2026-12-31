@@ -36,6 +36,16 @@ class SubtitlePreparationTests(unittest.TestCase):
         output, _ = prepare_captions(source)
         self.assertIn("این متن با کاف عربی", output)
 
+
+    def test_split_timing_uses_non_whitespace_character_weights(self):
+        source = """1
+00:00:00,000 --> 00:00:06,000
+a b cccc
+
+"""
+        output, _ = prepare_captions(source, 4, 1)
+        self.assertIn("00:00:00,000 --> 00:00:02,000", output)
+
     def test_rejects_split_that_cannot_fit_distinct_millisecond_cues(self):
         source = """1
 00:00:00,000 --> 00:00:00,001
