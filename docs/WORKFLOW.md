@@ -48,3 +48,8 @@ Next stages: compare reference shot timing, review and refine the edit decisions
 - Audio levels are consistent.
 - The rendered result is compared with the reference.
 - The editable project opens and its media links resolve.
+
+
+## Stage 4B — Persian subtitle rasterization check
+
+On the target editing computer, run `python scripts/validate_rtl_render.py`. This local smoke test checks whether FFmpeg exposes the libass `subtitles` filter and whether a Persian ASS sample changes the rendered frame pixels. It uses a temporary image and does not modify source media. A passing result confirms rasterization only; it does **not** prove correct right-to-left ordering, joining, or shaping. Inspect the actual rendered draft at normal playback size and verify Persian word order and letter connections before accepting the captions.
