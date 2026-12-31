@@ -33,7 +33,7 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertIn("{" + slash + "c&H000000FF}دنیا", dialogues[1])
         self.assertIn("DanaFaNum Bold", output)
         self.assertIn("Language: fa", output)
-        self.assertRegex(output, r"Style: Default,.*,-1$")
+        self.assertIn("Style: Default,DanaFaNum Bold,58,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,-1,0,1,3,1,2,50,50,115,-1", output)
         self.assertIn("WrapStyle: 0", output)
 
     def test_wraps_long_segments_into_readable_word_groups(self):

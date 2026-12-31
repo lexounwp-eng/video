@@ -62,7 +62,7 @@ PlayResY: 1920
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font},{font_size},{primary},{highlight},{outline},&H80000000,-1,0,1,{outline_width},1,2,50,50,{margin_v},1
+Style: Default,{font},{font_size},{primary},{highlight},{outline},&H80000000,-1,0,1,{outline_width},1,2,50,50,{margin_v},-1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
