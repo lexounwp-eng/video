@@ -160,6 +160,9 @@ class PipelineReferenceColorHandoffTests(unittest.TestCase):
         self.assertIn('"--reference-motion"', remotion_block)
         self.assertIn('f"{reference.stem}_motion_analysis.json"', remotion_block)
         self.assertIn('"--reference-review"', remotion_block)
+        self.assertIn('"--subtitles"', remotion_block)
+        internal_block = source[source.index("internal_timeline = ["):source.index('code = run_step("Internal editable multitrack timeline project"')]
+        self.assertNotIn('"--subtitles"', internal_block)
 
 
 class PipelineReferenceValidationTests(unittest.TestCase):
