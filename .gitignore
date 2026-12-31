@@ -58,3 +58,9 @@ assets/audio/sfx/sfx_config.json
 npm-debug.log*
 /.agents/skills/
 /tools/browsers/
+
+# Desktop app local settings and packaging outputs
+/config/desktop_apps.json
+/desktop/build/
+/desktop/dist/
+*.spec
