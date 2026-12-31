@@ -24,10 +24,26 @@ def parse_rate(value: str) -> Fraction:
     return rate
 
 
+def _finite_float(value: object, message: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
 def seconds_to_frames(seconds: float, rate: Fraction) -> int:
-    if not math.isfinite(seconds) or seconds < 0:
+    seconds = _finite_float(seconds, "Timeline times must be finite and non-negative.")
+    if seconds < 0:
         raise ValueError("Timeline times must be finite and non-negative.")
-    return int(round(seconds * float(rate)))
+    try:
+        return int(round(seconds * float(rate)))
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("Timeline time exceeds the supported frame range.") from exc
 
 
 def frame_time(frames: int, rate: Fraction) -> str:
@@ -68,12 +84,11 @@ def probe_media(source: Path) -> dict:
             format_data = {}
         duration_value = video.get("duration")
         try:
-            duration = float(duration_value)
-        except (TypeError, ValueError):
-            try:
-                duration = float(format_data.get("duration"))
-            except (TypeError, ValueError) as exc:
-                raise ValueError("Source duration is missing or invalid.") from exc
+            duration = _finite_float(duration_value, "Source duration is missing or invalid.")
+        except ValueError:
+            duration = _finite_float(
+                format_data.get("duration"), "Source duration is missing or invalid."
+            )
         width, height = int(video["width"]), int(video["height"])
         if width <= 0 or height <= 0 or not math.isfinite(duration) or duration <= 0:
             raise ValueError("Source media metadata is invalid.")
@@ -125,18 +140,23 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     rate = media.get("rate")
     if not isinstance(rate, Fraction) or rate <= 0 or rate > 120:
         raise ValueError("A valid source frame rate is required.")
-    duration = float(media.get("duration", 0))
-    width, height = int(media.get("width", 0)), int(media.get("height", 0))
-    if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+    duration = _finite_float(media.get("duration", 0), "Source media metadata is invalid.")
+    try:
+        width, height = int(media.get("width", 0)), int(media.get("height", 0))
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("Source media metadata is invalid.") from exc
+    if duration <= 0 or width <= 0 or height <= 0:
         raise ValueError("Source media metadata is invalid.")
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain a non-empty segments list.")
     try:
-        plan_duration = float(plan["source_duration"])
-    except (KeyError, TypeError, ValueError) as exc:
+        plan_duration = _finite_float(
+            plan["source_duration"], "Edit plan must include a valid source_duration."
+        )
+    except (KeyError, ValueError) as exc:
         raise ValueError("Edit plan must include a valid source_duration.") from exc
-    if not math.isfinite(plan_duration) or plan_duration <= 0:
+    if plan_duration <= 0:
         raise ValueError("Edit plan source_duration must be finite and positive.")
 
     expected_frames = seconds_to_frames(duration, rate)
@@ -157,10 +177,11 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
         if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
             raise ValueError(f"Segment {index} is not marked for mandatory human review.")
         try:
-            source_in, source_out = float(segment["source_in"]), float(segment["source_out"])
-        except (KeyError, TypeError, ValueError) as exc:
+            source_in = _finite_float(segment["source_in"], f"Segment {index} has invalid source timing.")
+            source_out = _finite_float(segment["source_out"], f"Segment {index} has invalid source timing.")
+        except (KeyError, ValueError) as exc:
             raise ValueError(f"Segment {index} has invalid source timing.") from exc
-        if not math.isfinite(source_in) or not math.isfinite(source_out) or source_in < 0 or source_out <= source_in:
+        if source_in < 0 or source_out <= source_in:
             raise ValueError(f"Segment {index} has invalid source timing.")
         start_frame, end_frame = seconds_to_frames(source_in, rate), seconds_to_frames(source_out, rate)
         if start_frame != previous_source_end:

@@ -148,7 +148,7 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         previous_end = None
         for index, item in enumerate(items, 1):
             start_value, end_value = item.get("start"), item.get("end")
-            start = _finite_number(start_value, f"Shot {index} has invalid finite duration metadata.")
+            start = _finite_number(start_value, f"Shot {index} duration metadata must be numeric and finite.")
             end = _finite_number(end_value, f"Shot {index} has invalid finite duration metadata.")
             timestamp = _finite_number(
                 item["timestamp"], f"Shot {index} timestamp must be finite."
@@ -297,7 +297,7 @@ def read_manifest(path: Path) -> list[dict]:
         if "start" in item or "end" in item:
             start_value, end_value = item.get("start"), item.get("end")
             start = _finite_number(
-                start_value, f"Manifest entry {index} has invalid scene interval."
+                start_value, f"Manifest entry {index} scene interval values must be numeric and finite."
             )
             end = _finite_number(
                 end_value, f"Manifest entry {index} has invalid scene interval."

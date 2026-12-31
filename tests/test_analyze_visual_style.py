@@ -150,7 +150,7 @@ class VisualStyleTests(unittest.TestCase):
         descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
         for start, end in ((False, 1.0), (0.0, "1.0")):
             items = [{"scene": 1, "timestamp": 0.5, "start": start, "end": end}]
-            with self.subTest(start=start, end=end), self.assertRaisesRegex(ValueError, "must be numeric"):
+            with self.subTest(start=start, end=end), self.assertRaisesRegex(ValueError, "numeric and finite"):
                 align_visual_sequences(items, items, [descriptor], [descriptor])
 
     def test_sequence_alignment_rejects_partial_duration_metadata(self):
@@ -195,7 +195,7 @@ class VisualStyleTests(unittest.TestCase):
                     manifest.write_text(json.dumps({"keyframes": [
                         {"scene": scene, "timestamp": timestamp, "file": "a.jpg"}
                     ]}), encoding="utf-8")
-                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                    with self.assertRaisesRegex(ValueError, "numeric and finite"):
                         read_manifest(manifest)
 
     def test_manifest_rejects_partial_scene_intervals(self):
@@ -241,7 +241,7 @@ class VisualStyleTests(unittest.TestCase):
                     manifest.write_text(json.dumps({"keyframes": [
                         {"scene": 1, "timestamp": 0.5, "start": start, "end": end, "file": "a.jpg"}
                     ]}), encoding="utf-8")
-                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                    with self.assertRaisesRegex(ValueError, "numeric and finite"):
                         read_manifest(manifest)
 
     def test_manifest_rejects_oversized_interval_and_duration_values(self):
@@ -270,7 +270,7 @@ class VisualStyleTests(unittest.TestCase):
                     manifest.write_text(json.dumps({"duration_seconds": duration, "keyframes": [
                         {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0, "file": "a.jpg"}
                     ]}), encoding="utf-8")
-                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                    with self.assertRaisesRegex(ValueError, "numeric and finite"):
                         read_manifest(manifest)
 
     def test_manifest_rejects_path_traversal(self):

@@ -164,6 +164,22 @@ class PremiereFcpXmlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "usable video stream"):
             probe_media(Path("source.mp4"))
 
+    def test_rejects_duration_and_segment_timing_float_overflow(self):
+        with self.assertRaisesRegex(ValueError, "source_duration"):
+            build_fcpxml({**self.plan, "source_duration": 10**400}, self.source, self.media)
+        with self.assertRaisesRegex(ValueError, "Source media metadata"):
+            build_fcpxml(self.plan, self.source, {**self.media, "duration": 10**400})
+        for field in ("source_in", "source_out"):
+            segment = {**self.plan["segments"][0], field: 10**400}
+            plan = {**self.plan, "segments": [segment, self.plan["segments"][1]]}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "source timing"):
+                build_fcpxml(plan, self.source, self.media)
+
+    def test_seconds_to_frames_rejects_overflow_and_boolean_values(self):
+        for value in (10**400, True, float("inf")):
+            with self.subTest(value=type(value).__name__), self.assertRaises(ValueError):
+                seconds_to_frames(value, Fraction(25, 1))
+
     def test_rejects_invalid_dimensions(self):
         with self.assertRaises(ValueError):
             build_fcpxml(self.plan, self.source, {**self.media, "width": 0})
