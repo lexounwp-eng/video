@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_visual_style import PIXELS, analyze_visual_style, descriptor_distance, describe_rgb, read_manifest
+from analyze_visual_style import PIXELS, analyze_visual_style, build_html_report, descriptor_distance, describe_rgb, read_manifest
 
 
 class VisualStyleTests(unittest.TestCase):
@@ -61,6 +61,14 @@ class VisualStyleTests(unittest.TestCase):
             self.assertEqual(report["automatic_edits_applied"], 0)
             self.assertTrue(report["matches"][0]["requires_human_review"])
             self.assertIn("semantic meaning", report["limitations"][0])
+            self.assertEqual(report["matches"][0]["source_file"], "s.jpg")
+            self.assertEqual(report["matches"][0]["closest_reference_scenes"][0]["reference_file"], "r1.jpg")
+            html_path = folder / "review.html"
+            page = build_html_report(report, source, reference, html_path)
+            self.assertIn("Source scene 1", page)
+            self.assertIn("Reference scene 1", page)
+            self.assertIn("../s.jpg", page)
+            self.assertIn("no edits were applied", page)
 
 
 if __name__ == "__main__":
