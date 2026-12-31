@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_xml import build_xmeml, xmeml_rate
-from validate_premiere_xml import (probe_source_has_audio, validate_audio_presence,
-                                   validate_xmeml)
+from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
+                                   validate_audio_format, validate_audio_presence, validate_xmeml)
 
 
 class PremiereXmemlTests(unittest.TestCase):
@@ -103,17 +103,31 @@ class PremiereXmemlTests(unittest.TestCase):
         validate_audio_presence({"has_audio_track": False}, False)
 
     def test_probe_source_audio_uses_ffprobe_audio_stream_selection(self):
-        result = SimpleNamespace(returncode=0, stdout="0\\n", stderr="")
+        result = SimpleNamespace(returncode=0, stdout='{"streams":[{"channels":2,"sample_rate":"44100"}]}', stderr="")
         with patch("validate_premiere_xml.subprocess.run", return_value=result) as run:
-            self.assertTrue(probe_source_has_audio(self.source))
+            self.assertEqual(probe_source_audio_info(self.source),
+                             {"channels": 2, "sample_rate": 44100})
         self.assertIn("-select_streams", run.call_args.args[0])
         self.assertIn("a:0", run.call_args.args[0])
+        self.assertIn("channels,sample_rate", run.call_args.args[0])
 
     def test_probe_source_audio_reports_ffprobe_failure(self):
         result = SimpleNamespace(returncode=1, stdout="", stderr="probe failed")
         with patch("validate_premiere_xml.subprocess.run", return_value=result):
             with self.assertRaisesRegex(ValueError, "probe failed"):
                 probe_source_has_audio(self.source)
+
+    def test_probe_source_audio_returns_none_without_audio_stream(self):
+        result = SimpleNamespace(returncode=0, stdout='{"streams":[]}', stderr="")
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            self.assertIsNone(probe_source_audio_info(self.source))
+
+    def test_preflight_rejects_source_audio_metadata_mismatch(self):
+        report = {"audio_output_channels": 2, "audio_sample_rate": 48000}
+        with self.assertRaisesRegex(ValueError, "channel count"):
+            validate_audio_format(report, {"channels": 1, "sample_rate": 48000})
+        with self.assertRaisesRegex(ValueError, "sample rate"):
+            validate_audio_format(report, {"channels": 2, "sample_rate": 44100})
 
     def test_export_without_audio_has_no_audio_track(self):
         media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
@@ -126,6 +140,8 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["clip_count"], 2)
         self.assertEqual(result["sequence_duration_seconds"], 4.0)
+        self.assertEqual(result["audio_output_channels"], 2)
+        self.assertEqual(result["audio_sample_rate"], 44100)
 
     def test_rejects_source_gap(self):
         plan = {**self.plan, "segments": [
