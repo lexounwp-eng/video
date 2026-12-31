@@ -54,6 +54,13 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             raise ValueError("Sequence alignment contains invalid or duplicate source scenes.")
         alignment_by_scene[scene] = pair
 
+    try:
+        source_duration = float(edit_plan["source_duration"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Edit plan must include a valid source_duration.") from exc
+    if not math.isfinite(source_duration) or source_duration <= 0:
+        raise ValueError("Edit-plan source_duration must be finite and positive.")
+
     rows = []
     previous_end = 0.0
     for index, segment in enumerate(segments, 1):
@@ -66,8 +73,9 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             start, end = float(segment["source_in"]), float(segment["source_out"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Edit-plan segment {index} has invalid timing.") from exc
-        if not math.isfinite(start) or not math.isfinite(end) or start < previous_end - 0.05 or end <= start:
-            raise ValueError(f"Edit-plan segment {index} has invalid or overlapping timing.")
+        if (not math.isfinite(start) or not math.isfinite(end) or
+                abs(start - previous_end) > 0.05 or end <= start or end > source_duration + 0.05):
+            raise ValueError(f"Edit-plan segment {index} has invalid, gapped, or overlapping timing.")
         previous_end = end
         visual_row = visual_by_scene.get(scene)
         pacing_row = pacing_by_scene.get(scene)
@@ -116,6 +124,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "decision": "REVIEW",
             "requires_human_review": True,
         })
+    if abs(previous_end - source_duration) > 0.05:
+        raise ValueError("Edit-plan segments do not cover the complete source duration.")
     expected = set(range(1, len(segments) + 1))
     if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
         raise ValueError("Review report scene coverage does not exactly match the edit plan.")
