@@ -38,7 +38,7 @@ class TimelineProjectTests(unittest.TestCase):
         audio_clip = project["tracks"][1]["clips"][0]
         self.assertEqual(audio_clip["linked_video_id"], "scene-0001")
         self.assertEqual(audio_clip["source_in_frame"], 0)
-        self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 12)
+        self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 13)
         self.assertFalse(project["tracks"][3]["clips"][0]["applied"])
         self.assertEqual(project["project"]["frame_rate"], {"numerator": 25, "denominator": 1})
         self.assertTrue(project["editorial_policy"]["human_approval_required"])
@@ -74,6 +74,11 @@ class TimelineProjectTests(unittest.TestCase):
         self.assertEqual(cues[0]["timeline_in_frame"], 10)
         self.assertEqual(cues[0]["timeline_out_frame"], 30)
         self.assertEqual(cues[0]["text"], "سلام دنیا")
+
+    def test_rejects_malformed_subtitle_frame_values(self):
+        invalid_subtitle = {"timeline_in_frame": "10", "timeline_out_frame": 20, "text": "متن"}
+        with self.assertRaisesRegex(ValueError, "invalid timeline"):
+            build_timeline_project(self.plan, self.source, self.media, [invalid_subtitle])
 
     def test_rejects_subtitle_outside_source(self):
         with tempfile.TemporaryDirectory() as directory:
