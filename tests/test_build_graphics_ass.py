@@ -31,7 +31,7 @@ class GraphicsAssTests(unittest.TestCase):
             }]
         }, 2)
         self.assertIn(r"\pos(70,1450)", result)
-        self.assertIn(r"\\1c&H00FF00&\\1a&H00&", result)
+        self.assertIn(r"\1c&H00FF00&\1a&H00&", result)
 
     def test_rejects_invalid_timing_and_positions(self):
         base = {"start": 1, "end": 3, "title": "Title", "body": "Body"}
