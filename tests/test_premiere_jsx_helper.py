@@ -58,6 +58,7 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('marker.name = markerData.name', self.source)
         self.assertIn('marker.comments = markerData.comments', self.source)
         self.assertIn('marker.end = markerData.time + markerData.duration', self.source)
+        self.assertNotIn("if (markerData.duration > 0)", self.source)
         self.assertIn('Review markers imported: ', self.source)
         self.assertIn('sequence.markers.numMarkers - markerCountBefore !== markerCount', self.source)
 

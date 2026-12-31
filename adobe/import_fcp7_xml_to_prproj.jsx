@@ -180,9 +180,7 @@
                     createdMarkers.push(marker);
                     marker.name = markerData.name;
                     marker.comments = markerData.comments;
-                    if (markerData.duration > 0) {
-                        marker.end = markerData.time + markerData.duration;
-                    }
+                    marker.end = markerData.time + markerData.duration;
                     var actualStart = Number(marker.start.seconds);
                     var actualEnd = Number(marker.end.seconds);
                     var expectedEnd = markerData.time + markerData.duration;
