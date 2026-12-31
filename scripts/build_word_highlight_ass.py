@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 
@@ -34,7 +35,7 @@ def ass_escape(value: str) -> str:
     return value.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
 
 
-def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
+def build_ass(payload: dict, font: str = "DanaFaNum Bold", font_size: int = 58,
               primary: str = "&H00FFFFFF", highlight: str = "&H000000FF",
               outline: str = "&H00101010", outline_width: int = 3,
               margin_v: int = 115, max_chars: int = 34) -> str:
@@ -87,7 +88,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 raise ValueError(f"Invalid word timing in segment {segment_index}.") from exc
             if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or not text.strip():
                 raise ValueError(f"Invalid word timing in segment {segment_index}.")
-            clean_words.append({"start": start, "end": end, "text": text})
+            clean_words.append({"start": start, "end": end, "text": text.strip()})
         if any(current["start"] < previous["start"] or current["start"] < previous["end"] - 0.05
                for previous, current in zip(clean_words, clean_words[1:])):
             raise ValueError(f"Word timestamps overlap or are out of order in segment {segment_index}.")
@@ -120,7 +121,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     continue
                 highlighted = []
                 for index, word in enumerate(chunk):
-                    value = ass_escape(word["text"])
+                    text = word["text"]
+                    if index:
+                        first_category = unicodedata.category(text[0])
+                        previous_last_category = unicodedata.category(chunk[index - 1]["text"][-1])
+                        if not first_category.startswith("P") or first_category in {"Ps", "Pi"}:
+                            if previous_last_category not in {"Ps", "Pi"}:
+                                highlighted.append(" ")
+                    value = ass_escape(text)
                     color = highlight if index == active_index else primary
                     highlighted.append(r"{\c" + color + "}" + value + r"{\c" + primary + "}")
                 line = "".join(highlighted)

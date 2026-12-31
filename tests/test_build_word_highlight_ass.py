@@ -27,10 +27,10 @@ class WordHighlightAssTests(unittest.TestCase):
         slash = chr(92)
         self.assertIn("{" + slash + "c&H000000FF}", output)
         dialogues = [line for line in output.splitlines() if line.startswith("Dialogue:")]
-        self.assertIn("{" + slash + "c&H000000FF} سلام", dialogues[0])
-        self.assertIn("{" + slash + "c&H00FFFFFF} دنیا", dialogues[0])
-        self.assertIn("{" + slash + "c&H00FFFFFF} سلام", dialogues[1])
-        self.assertIn("{" + slash + "c&H000000FF} دنیا", dialogues[1])
+        self.assertIn("{" + slash + "c&H000000FF}سلام", dialogues[0])
+        self.assertIn("{" + slash + "c&H00FFFFFF}دنیا", dialogues[0])
+        self.assertIn("{" + slash + "c&H00FFFFFF}سلام", dialogues[1])
+        self.assertIn("{" + slash + "c&H000000FF}دنیا", dialogues[1])
         self.assertIn("Vazirmatn", output)
         self.assertIn("WrapStyle: 0", output)
 
