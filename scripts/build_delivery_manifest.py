@@ -119,6 +119,9 @@ def build_manifest(
             "transcript")
     add("Clean Persian subtitles", transcript / f"{stem}_clean.srt", "transcript")
     add("Subtitle preparation report", transcript / f"{stem}_clean.json", "transcript")
+    add("Editable After Effects subtitle JSX", workspace / "Out" / "Delivery" / f"{stem}_after_effects_subtitles.jsx",
+        "adobe", required=False,
+        note="Run inside After Effects to create a native composition with individually editable subtitle text layers.")
     add("Word-highlight subtitles", transcript / f"{stem}_word_highlight.ass",
         "transcript", required=False, note="Optional; the renderer falls back to clean SRT.")
 
