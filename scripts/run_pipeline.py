@@ -149,6 +149,17 @@ def main() -> int:
     if code:
         return code
 
+    if not args.skip_scenes:
+        speech_map = [
+            python, str(workspace / "scripts" / "build_speech_map.py"),
+            "--transcript", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.json"),
+            "--audio", str(workspace / "Out" / "Analysis" / "audio" / f"{source.stem}_audio.json"),
+            "--output", str(workspace / "Out" / "Analysis" / "audio" / f"{source.stem}_speech_map.json"),
+        ]
+        code = run_step("Transcript-aligned speech and pause map", speech_map)
+        if code:
+            return code
+
     prepared_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_clean.srt"
     prepare = [
         python, str(workspace / "scripts" / "prepare_subtitles.py"),
