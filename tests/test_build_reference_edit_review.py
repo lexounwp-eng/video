@@ -180,6 +180,46 @@ class ReferenceEditReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             build_review(self.plan, self.rhythm, visual)
 
+    def test_rejects_string_or_boolean_source_duration(self):
+        for value in ("4", True):
+            with self.subTest(value=value):
+                plan = {**self.plan, "source_duration": value}
+                with self.assertRaisesRegex(ValueError, "Source duration must be a finite number"):
+                    build_review(plan, self.rhythm, self.visual)
+
+    def test_rejects_string_or_boolean_segment_timing(self):
+        for value in ("0", True):
+            with self.subTest(value=value):
+                plan = {**self.plan, "segments": [
+                    {**self.plan["segments"][0], "source_in": value},
+                    self.plan["segments"][1],
+                ]}
+                with self.assertRaisesRegex(ValueError, "invalid timing"):
+                    build_review(plan, self.rhythm, self.visual)
+
+    def test_rejects_coerced_visual_candidate_metadata(self):
+        for field, value in (("distance", "0.1"), ("reference_timestamp", True),
+                             ("reference_scene", "3"), ("reference_scene", True)):
+            with self.subTest(field=field, value=value):
+                candidate = {**self.visual["matches"][0]["closest_reference_scenes"][0],
+                             field: value}
+                visual = {**self.visual, "matches": [
+                    {**self.visual["matches"][0], "closest_reference_scenes": [candidate]},
+                    self.visual["matches"][1],
+                ]}
+                with self.assertRaisesRegex(ValueError, "invalid metadata"):
+                    build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_string_or_boolean_speech_pause_timing(self):
+        for value in ("1", True):
+            with self.subTest(value=value):
+                segment = {**self.plan["segments"][0], "speech_pause_candidates": [
+                    {"start": value, "end": 1.5},
+                ]}
+                plan = {**self.plan, "segments": [segment, self.plan["segments"][1]]}
+                with self.assertRaisesRegex(ValueError, "invalid timing"):
+                    build_review(plan, self.rhythm, self.visual)
+
     def test_rejects_invalid_segment_timing(self):
         plan = {**self.plan, "segments": [
             self.plan["segments"][0],

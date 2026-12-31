@@ -33,6 +33,12 @@ def index_unique(items: list, key: str, label: str) -> dict:
     return result
 
 
+def strict_number(value, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{label} must be a finite number.")
+    return float(value)
+
+
 def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     segments = edit_plan.get("segments")
     visual_matches = visual.get("matches")
@@ -53,7 +59,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         if isinstance(scene, bool) or not isinstance(scene, int) or scene < 1 or scene in alignment_by_scene:
             raise ValueError("Sequence alignment contains invalid or duplicate source scenes.")
         try:
-            alignment_distance = float(pair["alignment_distance"])
+            alignment_distance = strict_number(pair["alignment_distance"], "Alignment distance")
             reference_scene = pair["reference_scene"]
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Sequence alignment contains invalid distance or reference scene.") from exc
@@ -64,7 +70,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         alignment_by_scene[scene] = pair
 
     try:
-        source_duration = float(edit_plan["source_duration"])
+        source_duration = strict_number(edit_plan["source_duration"], "Source duration")
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("Edit plan must include a valid source_duration.") from exc
     if not math.isfinite(source_duration) or source_duration <= 0:
@@ -79,7 +85,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         if isinstance(scene, bool) or not isinstance(scene, int) or scene != index:
             raise ValueError("Edit-plan segment numbers must be sequential from one.")
         try:
-            start, end = float(segment["source_in"]), float(segment["source_out"])
+            start = strict_number(segment["source_in"], "Segment source_in")
+            end = strict_number(segment["source_out"], "Segment source_out")
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Edit-plan segment {index} has invalid timing.") from exc
         if (not math.isfinite(start) or not math.isfinite(end) or
@@ -99,13 +106,13 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             if not isinstance(candidate, dict):
                 raise ValueError(f"Visual candidate for scene {scene} is malformed.")
             try:
-                distance = float(candidate["distance"])
-                reference_scene = int(candidate["reference_scene"])
-                timestamp = float(candidate["reference_timestamp"])
+                distance = strict_number(candidate["distance"], "Visual distance")
+                reference_scene = candidate["reference_scene"]
+                timestamp = strict_number(candidate["reference_timestamp"], "Reference timestamp")
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Visual candidate for scene {scene} has invalid metadata.") from exc
-            if (not math.isfinite(distance) or distance < 0 or
-                    not math.isfinite(timestamp) or timestamp < 0 or reference_scene < 1):
+            if (distance < 0 or timestamp < 0 or isinstance(reference_scene, bool)
+                    or not isinstance(reference_scene, int) or reference_scene < 1):
                 raise ValueError(f"Visual candidate for scene {scene} has invalid metadata.")
             similarity = candidate.get("visual_similarity")
             if similarity is not None:
@@ -141,7 +148,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             if not isinstance(pause, dict):
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} must be an object.")
             try:
-                pause_start, pause_end = float(pause["start"]), float(pause["end"])
+                pause_start = strict_number(pause["start"], "Speech-pause start")
+                pause_end = strict_number(pause["end"], "Speech-pause end")
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid timing.") from exc
             if (not math.isfinite(pause_start) or not math.isfinite(pause_end)
