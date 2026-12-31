@@ -313,6 +313,21 @@ class StudioWindow(QMainWindow):
         actions.addWidget(open_folder)
         actions.addStretch()
         box.addLayout(actions)
+        audio_actions = QHBoxLayout()
+        add_music = QPushButton("افزودن موسیقی به A2")
+        add_music.clicked.connect(lambda: self._add_a2_audio("music"))
+        add_sfx = QPushButton("افزودن افکت صوتی به A2")
+        add_sfx.clicked.connect(lambda: self._add_a2_audio("sfx"))
+        edit_audio = QPushButton("تنظیم کلیپ صوتی انتخاب‌شده")
+        edit_audio.clicked.connect(self._edit_a2_audio)
+        toggle_audio = QPushButton("قطع / وصل کلیپ صوتی")
+        toggle_audio.clicked.connect(self._toggle_a2_audio_mute)
+        remove_audio = QPushButton("حذف کلیپ صوتی")
+        remove_audio.clicked.connect(self._remove_a2_audio)
+        for control in (add_music, add_sfx, edit_audio, toggle_audio, remove_audio):
+            audio_actions.addWidget(control)
+        audio_actions.addStretch()
+        box.addLayout(audio_actions)
         self.timeline_project_path = None
         self.timeline_project = None
         self.timeline_row_refs = []
@@ -437,7 +452,17 @@ class StudioWindow(QMainWindow):
                     elif track_type == "marker":
                         detail = str(clip.get("label", "نشانگر")) + " — " + str(clip.get("note", ""))
                     elif track_type == "audio":
-                        detail = str(clip.get("role", "صدا")) + (" — لینک‌شده به تصویر" if clip.get("linked_video_id") else "")
+                        if track.get("id") == "A2":
+                            state = "خاموش" if clip.get("muted") or not clip.get("enabled", True) else "فعال"
+                            detail = (
+                                f"{clip.get('role', 'صدا')} | {clip.get('gain_db', 0)} dB | "
+                                f"Fade: {clip.get('fade_in_frames', 0)}/{clip.get('fade_out_frames', 0)} فریم | "
+                                f"{'Ducking' if clip.get('ducking', False) else 'بدون Ducking'} | {state}"
+                            )
+                        else:
+                            detail = str(clip.get("role", "صدای اصلی")) + (
+                                " — لینک‌شده به تصویر" if clip.get("linked_video_id") else ""
+                            )
                     else:
                         detail = str(clip.get("id", "کلیپ"))
                     status = review_labels.get(clip.get("review_status", "pending"), "در انتظار بررسی")
@@ -472,6 +497,214 @@ class StudioWindow(QMainWindow):
             self._clear_timeline_preview()
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
 
+
+    def _save_timeline_audio_edit(self, success_message: str) -> None:
+        if not self.timeline_project or not self.timeline_project_path:
+            return
+        temporary = self.timeline_project_path.with_name(self.timeline_project_path.name + ".tmp")
+        temporary.write_text(
+            json.dumps(self.timeline_project, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        temporary.replace(self.timeline_project_path)
+        self._refresh_timeline()
+        self.timeline_summary.setText(self.timeline_summary.text() + " | " + success_message)
+
+    def _selected_timeline_audio_clip(self):
+        row = self.timeline_table.currentRow()
+        if row < 0 or row >= len(self.timeline_clip_refs) or not self.timeline_project:
+            return None
+        reference = self.timeline_clip_refs[row]
+        if not reference or reference[0] != "A2":
+            return None
+        track = next(
+            (item for item in self.timeline_project.get("tracks", [])
+             if isinstance(item, dict) and item.get("id") == "A2"), None
+        )
+        if not isinstance(track, dict):
+            return None
+        return next(
+            (item for item in track.get("clips", [])
+             if isinstance(item, dict) and item.get("id") == reference[1]), None
+        )
+
+    def _add_a2_audio(self, role: str) -> None:
+        if role not in {"music", "sfx"}:
+            return
+        if not self.timeline_project or not self.timeline_project_path:
+            QMessageBox.information(self, "لایه صوتی A2", "ابتدا یک تایم‌لاین را بارگذاری کنید.")
+            return
+        path_text, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل موسیقی یا افکت صوتی", str(self.root),
+            "Audio files (*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.wma *.aiff *.aif);;All files (*)",
+        )
+        if not path_text:
+            return
+        try:
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from export_premiere_xml import probe_audio_media
+            from fractions import Fraction
+            audio_path = Path(path_text).resolve()
+            metadata = probe_audio_media(audio_path)
+            settings = self.timeline_project["project"]
+            rate_data = settings["frame_rate"]
+            frame_rate = Fraction(int(rate_data["numerator"]), int(rate_data["denominator"]))
+            duration_frames = int(settings["duration_frames"])
+            source_frames = round(metadata["duration"] * float(frame_rate))
+            start_frame, accepted = QInputDialog.getInt(
+                self, "موقعیت فایل صوتی",
+                "شروع کلیپ در تایم‌لاین (فریم):", 0, 0, max(0, duration_frames - 1), 1,
+            )
+            if not accepted:
+                return
+            available = min(source_frames, duration_frames - start_frame)
+            if available <= 0:
+                raise ValueError("فایل صوتی در این موقعیت هیچ بازه قابل استفاده‌ای ندارد.")
+            clip_length, accepted = QInputDialog.getInt(
+                self, "مدت کلیپ صوتی",
+                f"مدت کلیپ بر حسب فریم (حداکثر {available}):",
+                available, 1, available, 1,
+            )
+            if not accepted:
+                return
+            sources = self.timeline_project.setdefault("sources", [])
+            source = next(
+                (item for item in sources if isinstance(item, dict)
+                 and item.get("kind") == "audio"
+                 and Path(str(item.get("path", ""))).resolve() == audio_path), None
+            )
+            if source is None:
+                source_number = 1
+                existing_ids = {item.get("id") for item in sources if isinstance(item, dict)}
+                while f"a2-source-{source_number}" in existing_ids:
+                    source_number += 1
+                source = {
+                    "id": f"a2-source-{source_number}", "path": str(audio_path),
+                    "kind": "audio", "has_audio": True,
+                }
+                sources.append(source)
+            tracks = self.timeline_project.setdefault("tracks", [])
+            track = next(
+                (item for item in tracks if isinstance(item, dict) and item.get("id") == "A2"), None
+            )
+            if track is None:
+                track = {"id": "A2", "type": "audio", "name": "موسیقی و طراحی صدا", "clips": []}
+                tracks.append(track)
+            clips = track.setdefault("clips", [])
+            existing_ids = {item.get("id") for item in clips if isinstance(item, dict)}
+            clip_number = 1
+            while f"a2-clip-{clip_number}" in existing_ids:
+                clip_number += 1
+            clips.append({
+                "id": f"a2-clip-{clip_number}", "source_ref": source["id"],
+                "role": role, "source_in_frame": 0, "source_out_frame": clip_length,
+                "timeline_in_frame": start_frame, "timeline_out_frame": start_frame + clip_length,
+                "gain_db": 0.0, "fade_in_frames": 0, "fade_out_frames": 0,
+                "enabled": True, "muted": False, "ducking": role == "music",
+            })
+            self._save_timeline_audio_edit(
+                "کلیپ موسیقی اضافه شد." if role == "music" else "افکت صوتی اضافه شد."
+            )
+        except (OSError, UnicodeError, KeyError, TypeError, ValueError, ImportError) as exc:
+            QMessageBox.warning(self, "افزودن فایل صوتی ناموفق بود", str(exc))
+
+    def _edit_a2_audio(self) -> None:
+        clip = self._selected_timeline_audio_clip()
+        if not clip or not self.timeline_project:
+            QMessageBox.information(self, "تنظیم لایه صوتی", "ابتدا یک کلیپ از لایه A2 را انتخاب کنید.")
+            return
+        duration = clip["timeline_out_frame"] - clip["timeline_in_frame"]
+        total = int(self.timeline_project["project"]["duration_frames"])
+        start, accepted = QInputDialog.getInt(
+            self, "موقعیت کلیپ صوتی", "شروع کلیپ در تایم‌لاین (فریم):",
+            int(clip["timeline_in_frame"]), 0, max(0, total - duration), 1,
+        )
+        if not accepted:
+            return
+        gain, accepted = QInputDialog.getDouble(
+            self, "شدت صدای کلیپ", "Gain بر حسب dB:",
+            float(clip.get("gain_db", 0.0)), -60.0, 12.0, 1,
+        )
+        if not accepted:
+            return
+        fade_in, accepted = QInputDialog.getInt(
+            self, "Fade In", "مدت محوشدن ابتدا (فریم):",
+            int(clip.get("fade_in_frames", 0)), 0, duration, 1,
+        )
+        if not accepted:
+            return
+        fade_out, accepted = QInputDialog.getInt(
+            self, "Fade Out", "مدت محوشدن انتها (فریم):",
+            int(clip.get("fade_out_frames", 0)), 0, duration, 1,
+        )
+        if not accepted:
+            return
+        ducking = clip.get("ducking", clip.get("role") == "music")
+        if clip.get("role") == "music":
+            choice, accepted = QInputDialog.getItem(
+                self, "Ducking موسیقی", "کاهش خودکار موسیقی هنگام گفتار:",
+                ["فعال", "غیرفعال"], 0 if ducking else 1, False,
+            )
+            if not accepted:
+                return
+            ducking = choice == "فعال"
+        clip.update({
+            "timeline_in_frame": start, "timeline_out_frame": start + duration,
+            "gain_db": gain, "fade_in_frames": fade_in, "fade_out_frames": fade_out,
+            "ducking": ducking,
+        })
+        try:
+            self._save_timeline_audio_edit("تنظیمات کلیپ صوتی ذخیره شد.")
+        except (OSError, UnicodeError, ValueError) as exc:
+            QMessageBox.warning(self, "ذخیره تنظیمات صوتی ناموفق بود", str(exc))
+
+    def _toggle_a2_audio_mute(self) -> None:
+        clip = self._selected_timeline_audio_clip()
+        if not clip:
+            QMessageBox.information(self, "لایه صوتی", "ابتدا یک کلیپ از لایه A2 را انتخاب کنید.")
+            return
+        clip["muted"] = not bool(clip.get("muted", False))
+        try:
+            self._save_timeline_audio_edit("وضعیت صدای کلیپ تغییر کرد.")
+        except (OSError, UnicodeError, ValueError) as exc:
+            QMessageBox.warning(self, "ذخیره وضعیت صوتی ناموفق بود", str(exc))
+
+    def _remove_a2_audio(self) -> None:
+        clip = self._selected_timeline_audio_clip()
+        if not clip or not self.timeline_project:
+            QMessageBox.information(self, "حذف لایه صوتی", "ابتدا یک کلیپ از لایه A2 را انتخاب کنید.")
+            return
+        answer = QMessageBox.question(
+            self, "حذف کلیپ صوتی", "این کلیپ از تایم‌لاین حذف شود؟",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return
+        track = next(
+            item for item in self.timeline_project["tracks"]
+            if isinstance(item, dict) and item.get("id") == "A2"
+        )
+        track["clips"] = [item for item in track.get("clips", []) if item.get("id") != clip.get("id")]
+        used_sources = {
+            item.get("source_ref")
+            for item in track.get("clips", []) if isinstance(item, dict)
+        }
+        used_sources.update(
+            item.get("source_ref")
+            for item in self.timeline_project.get("tracks", [])
+            if isinstance(item, dict) and item.get("id") != "A2"
+            for item in item.get("clips", []) if isinstance(item, dict)
+        )
+        self.timeline_project["sources"] = [
+            item for item in self.timeline_project.get("sources", [])
+            if not (isinstance(item, dict) and item.get("kind") == "audio"
+                    and item.get("id") not in used_sources)
+        ]
+        try:
+            self._save_timeline_audio_edit("کلیپ صوتی حذف شد.")
+        except (OSError, UnicodeError, ValueError) as exc:
+            QMessageBox.warning(self, "حذف کلیپ صوتی ناموفق بود", str(exc))
 
     def _stop_timeline_proxy_process(self) -> None:
         process = self.timeline_proxy_process
