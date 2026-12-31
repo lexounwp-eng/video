@@ -21,6 +21,7 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertEqual(output.count("Dialogue:"), 2)
         self.assertIn(r"{\c&H000000FF}", output)
         self.assertIn("Vazirmatn", output)
+        self.assertIn("WrapStyle: 0", output)
 
     def test_rejects_missing_word_timestamps(self):
         with self.assertRaisesRegex(ValueError, "No word-level"):
