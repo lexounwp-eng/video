@@ -5,8 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from timeline_preview import (
-    build_preview_proxy_arguments, resolve_preview_clip, resolve_preview_frame,
-    resolve_preview_sequence,
+    build_preview_proxy_arguments, build_sequence_proxy_arguments, resolve_preview_clip,
+    resolve_preview_frame, resolve_preview_sequence,
 )
 
 
