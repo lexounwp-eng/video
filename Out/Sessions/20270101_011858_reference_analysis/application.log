@@ -1,0 +1,28 @@
+[01:18:58] شروع عملیات: reference_analysis
+[01:18:58] Analyzing reference: IMG_4087.mp4
+[01:18:58] Analyzing reference: video_2026-12-31_21-29-03.mp4
+[01:18:59] Reference analysis reports: E:\AI Video Editing\Out\Analysis\reference_motion
+[01:18:59] {
+[01:18:59]   "references_analyzed": 2,
+[01:18:59]   "results": [
+[01:18:59]     {
+[01:18:59]       "file": "IMG_4087.mp4",
+[01:18:59]       "status": "failed",
+[01:18:59]       "report": "IMG_4087_motion_analysis.json"
+[01:18:59]     },
+[01:18:59]     {
+[01:18:59]       "file": "video_2026-12-31_21-29-03.mp4",
+[01:18:59]       "status": "failed",
+[01:18:59]       "report": "video_2026-12-31_21-29-03_motion_analysis.json"
+[01:18:59]     }
+[01:18:59]   ],
+[01:18:59]   "analysis_scope": [
+[01:18:59]     "video metadata",
+[01:18:59]     "scene-cut estimates",
+[01:18:59]     "optical-flow motion",
+[01:18:59]     "OCR text positions and estimated movement",
+[01:18:59]     "audio loudness profile"
+[01:18:59]   ],
+[01:18:59]   "note": "OCR and motion estimates are analysis aids, not guaranteed recognition of every animated graphic."
+[01:18:59] }
+[01:18:59] پایان عملیات؛ exit_code=1; success=False

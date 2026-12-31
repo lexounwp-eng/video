@@ -1,0 +1,7 @@
+{
+  "metadata": {
+    "file": "video_2026-12-31_21-29-03.mp4"
+  },
+  "status": "failed",
+  "error": "OpenCV and NumPy are required for visual motion analysis."
+}

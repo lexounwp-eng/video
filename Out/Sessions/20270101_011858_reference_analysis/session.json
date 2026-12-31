@@ -1,0 +1,18 @@
+{
+  "session_id": "20270101_011858_reference_analysis",
+  "mode": "reference_analysis",
+  "started_at_utc": "2026-12-31T21:48:58.852465+00:00",
+  "application_version": "0.2.0",
+  "references": [
+    "IMG_4087.mp4",
+    "video_2026-12-31_21-29-03.mp4"
+  ],
+  "sources": [],
+  "settings": {},
+  "stages": [],
+  "finished_at_utc": "2026-12-31T21:48:59.009257+00:00",
+  "duration_seconds": 0.16,
+  "exit_code": 1,
+  "success": false,
+  "progress_percent": 81
+}
