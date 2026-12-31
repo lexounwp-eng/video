@@ -151,6 +151,88 @@ class TimelinePreviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "valid audio link"):
             resolve_preview_sequence(broken_audio)
 
+
+    def test_sequence_proxy_mixes_independent_a2_music_and_sfx_with_original_audio(self):
+        project = {
+            "schema": "kaveh-video-timeline", "schema_version": 1,
+            "project": {"duration_frames": 100,
+                        "frame_rate": {"numerator": 25, "denominator": 1}},
+            "sources": [
+                {"id": "video-1", "kind": "video", "path": "raw.mp4"},
+                {"id": "music-1", "kind": "audio", "path": "music.wav"},
+                {"id": "sfx-1", "kind": "audio", "path": "impact.wav"},
+            ],
+            "tracks": [
+                {"id": "V1", "clips": [{
+                    "id": "scene-1", "source_ref": "video-1",
+                    "source_in_frame": 0, "source_out_frame": 100,
+                    "timeline_in_frame": 0, "timeline_out_frame": 100,
+                    "duration_frames": 100,
+                }]},
+                {"id": "A1", "clips": [{
+                    "id": "voice-1", "source_ref": "video-1", "linked_video_id": "scene-1",
+                    "source_in_frame": 0, "source_out_frame": 100,
+                    "timeline_in_frame": 0, "timeline_out_frame": 100,
+                    "duration_frames": 100, "gain_db": 0,
+                    "fade_in_frames": 0, "fade_out_frames": 0,
+                }]},
+                {"id": "A2", "clips": [
+                    {"id": "music-clip", "source_ref": "music-1", "role": "music",
+                     "source_in_frame": 0, "source_out_frame": 100,
+                     "timeline_in_frame": 0, "timeline_out_frame": 100,
+                     "gain_db": -10, "fade_in_frames": 10, "fade_out_frames": 10},
+                    {"id": "sfx-clip", "source_ref": "sfx-1", "role": "sfx",
+                     "source_in_frame": 0, "source_out_frame": 25,
+                     "timeline_in_frame": 50, "timeline_out_frame": 75,
+                     "gain_db": -4, "fade_in_frames": 0, "fade_out_frames": 0},
+                ]},
+            ],
+        }
+        sequence = resolve_preview_sequence(project)
+        self.assertEqual(len(sequence["audio_track"]["clips"]), 2)
+        args = build_sequence_proxy_arguments(sequence, "preview.mp4")
+        graph = args[args.index("-filter_complex") + 1]
+        self.assertIn("sidechaincompress", graph)
+        self.assertIn("volume=-10.000000dB", graph)
+        self.assertIn("volume=-4.000000dB", graph)
+        self.assertIn("adelay=delays=2000:all=1", graph)
+        self.assertIn("[outa][a2mix]amix=inputs=2", graph)
+        self.assertEqual(args[args.index("-map") + 1], "[outv]")
+        self.assertIn("[mixed_audio]", args)
+
+    def test_sequence_proxy_outputs_a2_when_original_source_has_no_audio(self):
+        project = {
+            "schema": "kaveh-video-timeline", "schema_version": 1,
+            "project": {"duration_frames": 50,
+                        "frame_rate": {"numerator": 25, "denominator": 1}},
+            "sources": [
+                {"id": "video-1", "kind": "video", "path": "silent.mp4"},
+                {"id": "music-1", "kind": "audio", "path": "music.wav"},
+            ],
+            "tracks": [
+                {"id": "V1", "clips": [{
+                    "id": "scene-1", "source_ref": "video-1",
+                    "source_in_frame": 0, "source_out_frame": 50,
+                    "timeline_in_frame": 0, "timeline_out_frame": 50,
+                    "duration_frames": 50,
+                }]},
+                {"id": "A1", "clips": []},
+                {"id": "A2", "clips": [{
+                    "id": "music-clip", "source_ref": "music-1", "role": "music",
+                    "source_in_frame": 0, "source_out_frame": 50,
+                    "timeline_in_frame": 0, "timeline_out_frame": 50,
+                    "gain_db": -6,
+                }]},
+            ],
+        }
+        sequence = resolve_preview_sequence(project)
+        self.assertFalse(sequence["has_audio"])
+        args = build_sequence_proxy_arguments(sequence, "preview.mp4")
+        graph = args[args.index("-filter_complex") + 1]
+        self.assertIn("anullsrc", graph)
+        self.assertIn("[a2mix]anull[mixed_audio]", graph)
+        self.assertIn("-c:a", args)
+
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)
         invalid["tracks"][0]["clips"][0]["duration_frames"] = 49

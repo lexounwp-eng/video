@@ -634,6 +634,13 @@ class StudioWindow(QMainWindow):
             for segment in sequence["segments"]:
                 if not Path(segment["source_path"]).is_file():
                     raise ValueError(f"فایل منبع پیدا نشد: {segment['source_path']}")
+            audio_clips = [
+                clip for clip in sequence.get("audio_track", {}).get("clips", [])
+                if clip.get("enabled", True) and not clip.get("muted", False)
+            ]
+            for clip in audio_clips:
+                if not Path(clip["source_path"]).is_file():
+                    raise ValueError(f"فایل موسیقی یا افکت پیدا نشد: {clip['source_path']}")
             ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
             if not ffmpeg.is_file():
                 raise ValueError("FFmpeg پروژه‌ای در tools/ffmpeg/bin پیدا نشد.")
@@ -642,6 +649,10 @@ class StudioWindow(QMainWindow):
                 "segments": [
                     {**segment, "source_mtime": Path(segment["source_path"]).stat().st_mtime_ns}
                     for segment in sequence["segments"]
+                ],
+                "audio_clips": [
+                    {**clip, "source_mtime": Path(clip["source_path"]).stat().st_mtime_ns}
+                    for clip in audio_clips
                 ],
             }
             digest = hashlib.sha256(json.dumps(signature, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:20]
@@ -661,7 +672,10 @@ class StudioWindow(QMainWindow):
             self.timeline_preview_slider.setValue(0)
             self.timeline_preview_slider.setEnabled(True)
             self.timeline_sequence_play_button.setEnabled(False)
-            self.timeline_preview_info.setText("در حال ساخت پیش‌نمایش پیوسته کل تایم‌لاین…")
+            self.timeline_preview_info.setText(
+                "در حال ساخت پیش‌نمایش کل تایم‌لاین با صدای اصلی، موسیقی و افکت‌ها…"
+                if audio_clips else "در حال ساخت پیش‌نمایش پیوسته کل تایم‌لاین…"
+            )
             if output.is_file() and output.stat().st_size > 0:
                 self.timeline_proxy_temp = None
                 self._load_timeline_preview_proxy(output)
@@ -801,9 +815,13 @@ class StudioWindow(QMainWindow):
         self.timeline_sequence_play_button.setEnabled(True)
         self.timeline_audio_output.setMuted(not self.timeline_preview_audio_enabled)
         self.timeline_preview_info.setText(
-            "پیش‌نمایش آماده است؛ صدای اصلی فایل خاموش است."
+            "پیش‌نمایش آماده است؛ صدا خاموش است."
             if not self.timeline_preview_audio_enabled
-            else "پیش‌نمایش آماده است؛ صدای اصلی فایل خام فعال است، بدون میکس لایه‌ها."
+            else (
+                "پیش‌نمایش آماده است؛ صدای اصلی و لایه‌های A2 در میکس شنیده می‌شوند."
+                if self.timeline_proxy_mode == "sequence"
+                else "پیش‌نمایش آماده است؛ صدای اصلی فایل خام فعال است."
+            )
         )
 
     def _on_timeline_player_position_changed(self, position_ms: int) -> None:

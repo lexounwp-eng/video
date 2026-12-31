@@ -138,8 +138,8 @@ def resolve_preview_sequence(project: dict) -> dict:
             raise ValueError("Timeline source entry is invalid.")
         if source["id"] in source_by_id:
             raise ValueError("Timeline source IDs must be unique.")
-        if source.get("kind") != "video" or not isinstance(source.get("path"), str) or not source["path"]:
-            raise ValueError("Timeline preview currently requires valid video source paths.")
+        if source.get("kind") not in ("video", "audio") or not isinstance(source.get("path"), str) or not source["path"]:
+            raise ValueError("Timeline preview requires valid video and audio source paths.")
         source_by_id[source["id"]] = source
     tracks_by_id = {}
     for track in tracks:
@@ -220,17 +220,24 @@ def resolve_preview_sequence(project: dict) -> dict:
             segment["gain_db"] = 0.0
             segment["fade_in_frames"] = 0
             segment["fade_out_frames"] = 0
+    audio_track = {"frame_rate": frame_rate, "duration_frames": duration, "clips": []}
+    try:
+        from timeline_audio import resolve_audio_track
+        audio_track = resolve_audio_track(project)
+    except ImportError:
+        pass
     return {
         "frame_rate": frame_rate,
         "duration_frames": duration,
         "duration_seconds": Fraction(duration, 1) / frame_rate,
         "segments": segments,
         "has_audio": bool(audio_by_video),
+        "audio_track": audio_track,
     }
 
 
 def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
-    """Build one frame-rate-consistent FFmpeg proxy for a resolved V1/A1 sequence."""
+    """Build a frame-accurate sequence proxy with original audio and independent A2 clips."""
     if not isinstance(sequence, dict) or not isinstance(sequence.get("segments"), list):
         raise ValueError("Resolved preview sequence is invalid.")
     segments = sequence["segments"]
@@ -239,16 +246,26 @@ def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
     frame_rate = Fraction(sequence.get("frame_rate", 0))
     if frame_rate <= 0 or not output:
         raise ValueError("Preview sequence frame rate and output are required.")
-    has_audio = bool(sequence.get("has_audio"))
+    audio_track = sequence.get("audio_track") or {
+        "frame_rate": frame_rate, "duration_frames": sequence.get("duration_frames"), "clips": []
+    }
+    a2_clips = [clip for clip in audio_track.get("clips", [])
+                if clip.get("enabled", True) and not clip.get("muted", False)]
+    has_a1 = bool(sequence.get("has_audio"))
+    has_audio = has_a1 or bool(a2_clips)
     sources = []
     source_indexes = {}
-    for segment in segments:
-        path = segment.get("source_path")
+
+    def register_source(path: str) -> int:
         if not isinstance(path, str) or not path:
-            raise ValueError("Preview segment source path is invalid.")
+            raise ValueError("Preview source path is invalid.")
         if path not in source_indexes:
             source_indexes[path] = len(sources)
             sources.append(path)
+        return source_indexes[path]
+
+    for segment in segments:
+        register_source(segment.get("source_path"))
         start = Fraction(segment.get("source_start_seconds", 0))
         duration = Fraction(segment.get("duration_seconds", 0))
         if start < 0 or duration <= 0:
@@ -259,6 +276,8 @@ def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
                 raise ValueError("Preview audio settings are invalid.")
         if segment.get("fade_in_frames", 0) < 0 or segment.get("fade_out_frames", 0) < 0:
             raise ValueError("Preview audio fades cannot be negative.")
+    for clip in a2_clips:
+        register_source(clip.get("source_path"))
 
     args = ["-hide_banner", "-loglevel", "error"]
     for path in sources:
@@ -312,12 +331,28 @@ def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
         filters.append(
             "".join(concat_inputs) + f"concat=n={len(segments)}:v=1:a=0[outv]"
         )
-    args.extend([
-        "-filter_complex", ";".join(filters),
-        "-map", "[outv]",
-    ])
-    if has_audio:
-        args.extend(["-map", "[outa]", "-c:a", "aac", "-b:a", "128k"])
+
+    if a2_clips:
+        from timeline_audio import build_audio_track_filters
+        a2_filters, a2_output = build_audio_track_filters(
+            audio_track, source_indexes, speech_label="outa" if has_a1 else None
+        )
+        if a2_filters:
+            filters.append(a2_filters)
+        if a2_output:
+            if has_a1:
+                filters.append("[outa][a2mix]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[mixed_audio]")
+            else:
+                filters.append("[a2mix]anull[mixed_audio]")
+            audio_output = "[mixed_audio]"
+        else:
+            audio_output = "[outa]" if has_a1 else None
+    else:
+        audio_output = "[outa]" if has_a1 else None
+
+    args.extend(["-filter_complex", ";".join(filters), "-map", "[outv]"])
+    if audio_output:
+        args.extend(["-map", audio_output, "-c:a", "aac", "-b:a", "160k"])
     else:
         args.append("-an")
     args.extend([
