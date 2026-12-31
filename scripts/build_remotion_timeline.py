@@ -8,6 +8,8 @@ import json
 import math
 from pathlib import Path
 
+from validate_subtitles import parse_srt
+
 
 def finite_number(value, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -22,7 +24,8 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                 width: int = 1920, height: int = 1080,
                 reference_review: dict | None = None,
                 visual_style: dict | None = None,
-                reference_motion: dict | None = None) -> dict:
+                reference_motion: dict | None = None,
+                subtitle_cues: list[dict] | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     if not source.is_file():
@@ -261,6 +264,34 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             if (cue["startSeconds"] < source_in - 0.05
                     or cue["endSeconds"] > source_out + 0.05):
                 raise ValueError(f"Review cue in segment {index} falls outside its source interval.")
+
+        captions = []
+        for cue_index, cue in enumerate(subtitle_cues or [], start=1):
+            if not isinstance(cue, dict):
+                raise ValueError(f"Subtitle cue {cue_index} must be an object.")
+            cue_start = finite_number(cue.get("start"), f"Subtitle cue {cue_index} start")
+            cue_end = finite_number(cue.get("end"), f"Subtitle cue {cue_index} end")
+            cue_text = cue.get("text")
+            if cue_start < 0 or cue_end <= cue_start or not isinstance(cue_text, str) or not cue_text.strip():
+                raise ValueError(f"Subtitle cue {cue_index} has invalid timing or text.")
+            overlap_start = max(cue_start, source_in)
+            overlap_end = min(cue_end, source_out)
+            if overlap_end <= overlap_start:
+                continue
+            local_start = round((overlap_start - source_in) * fps)
+            local_end = round((overlap_end - source_in) * fps)
+            if local_end <= local_start:
+                continue
+            captions.append({
+                "startFrame": local_start,
+                "durationInFrames": local_end - local_start,
+                "text": cue_text.strip(),
+                "style": text_style or {
+                    "x": 0.5, "y": 0.86, "widthRatio": 0.9,
+                    "heightRatio": 0.08, "motion": "mostly_static",
+                    "requiresHumanReview": True,
+                },
+            })
         clips.append({
             "id": index,
             "sequenceInFrame": sequence_frame,
@@ -270,6 +301,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             "sourceInSeconds": round(source_in, 3),
             "sourceOutSeconds": round(source_out, 3),
             "transcriptText": transcript,
+            "captions": captions,
             **({"colorAdjustment": color_adjustment} if color_adjustment is not None else {}),
             **({"referenceTextStyle": text_style} if text_style is not None else {}),
             **reference_data,
@@ -311,6 +343,8 @@ def main() -> int:
                         help="Optional visual-style comparison JSON for conservative per-scene color matching")
     parser.add_argument("--reference-motion", type=Path,
                         help="Optional OCR text geometry and motion analysis from the reference video")
+    parser.add_argument("--subtitles", type=Path,
+                        help="Optional timed SRT captions for editable Remotion text overlays")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
