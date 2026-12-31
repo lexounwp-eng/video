@@ -243,10 +243,11 @@ def main() -> int:
         "output": str(output),
         "source_probe": source_metadata,
         "render": metadata,
-        "subtitle_style": {"font": args.font, "font_size": args.font_size,
-            "primary_color": args.primary_color, "outline_color": args.outline_color,
-            "outline": args.outline, "shadow": args.shadow, "alignment": args.alignment,
-            "margin_v": args.margin_v, "bold": not args.no_bold},
+        "subtitle_style": ({"format": "ASS", "source_file": str(ass_subtitle)} if ass_subtitle else
+            {"format": "SRT", "font": args.font, "font_size": args.font_size,
+             "primary_color": args.primary_color, "outline_color": args.outline_color,
+             "outline": args.outline, "shadow": args.shadow, "alignment": args.alignment,
+             "margin_v": args.margin_v, "bold": not args.no_bold}),
         "validation": {"passed": True, "checks": ["video_stream", "dimensions", "duration", "audio_preservation", "non_empty_output"]},
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Draft: {output}")
