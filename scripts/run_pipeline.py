@@ -261,6 +261,15 @@ def main() -> int:
             if code:
                 return code
 
+        premiere_markers = [
+            python, str(workspace / "scripts" / "build_premiere_markers.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_premiere_markers.tsv"),
+        ]
+        code = run_step("Premiere sequence review marker export", premiere_markers)
+        if code:
+            return code
+
         fcpxml_timeline = [
             python, str(workspace / "scripts" / "export_premiere_fcpxml.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
