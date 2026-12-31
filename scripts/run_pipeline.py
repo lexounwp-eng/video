@@ -52,7 +52,7 @@ def find_reference(folder: Path, explicit_reference: Path | None = None) -> Path
         return reference
     candidates = list_video_files(folder)
     if len(candidates) > 1:
-        names = "\\n".join(f"  - {path.name}" for path in candidates)
+        names = "\n".join(f"  - {path.name}" for path in candidates)
         raise ValueError(
             "Multiple reference videos were found. Choose the intended reference explicitly "
             "with --reference <path>:\\n" + names
@@ -65,7 +65,7 @@ def find_source(folder: Path, explicit_source: Path | None = None) -> Path | Non
         return validate_source_video(explicit_source)
     candidates = list_video_files(folder)
     if len(candidates) > 1:
-        names = "\\n".join(f"  - {path.name}" for path in candidates)
+        names = "\n".join(f"  - {path.name}" for path in candidates)
         raise ValueError(
             "Multiple source videos were found. To prevent editing the wrong footage, "
             "choose one explicitly with --input <path>:\\n" + names

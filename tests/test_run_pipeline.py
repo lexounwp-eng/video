@@ -233,9 +233,6 @@ class PipelineDurationTests(unittest.TestCase):
                     get_media_duration(Path("source.mp4"), "ffprobe")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class PipelineVideoDiscoveryTests(unittest.TestCase):
     def test_lists_only_supported_video_files_in_stable_order(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -276,3 +273,8 @@ class PipelineSourceDiscoveryTests(unittest.TestCase):
             selected = folder / "chosen.mkv"
             selected.write_bytes(b"")
             self.assertEqual(find_source(folder, selected), selected)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
