@@ -21,20 +21,20 @@ class ReferenceMotionAnalyzerTests(unittest.TestCase):
         self.assertEqual(_safe_mean([]), 0.0)
 
     def test_estimates_high_contrast_reference_text_color(self):
-        import numpy as np
-
-        frame = np.zeros((40, 90, 3), dtype=np.uint8)
-        frame[12:28, 18:72] = 245
+        frame = [[[0, 0, 0] for _ in range(90)] for _ in range(40)]
+        for row in range(12, 28):
+            for column in range(18, 72):
+                frame[row][column] = [245, 245, 245]
         color = estimate_text_color(frame, {
             "x": 10, "y": 5, "width": 70, "height": 30,
         })
         self.assertEqual(color, "#F5F5F5")
 
     def test_ignores_low_contrast_reference_text_color(self):
-        import numpy as np
-
-        frame = np.full((40, 90, 3), 120, dtype=np.uint8)
-        frame[12:28, 18:72] = 145
+        frame = [[[120, 120, 120] for _ in range(90)] for _ in range(40)]
+        for row in range(12, 28):
+            for column in range(18, 72):
+                frame[row][column] = [145, 145, 145]
         color = estimate_text_color(frame, {
             "x": 10, "y": 5, "width": 70, "height": 30,
         })
