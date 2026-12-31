@@ -20,7 +20,7 @@ def ass_time(seconds: float) -> str:
 
 
 def ass_escape(value: str) -> str:
-    return value.replace("\\", r"\\").replace("{", r"\\{").replace("}", r"\\}").replace("\n", r"\\N")
+    return value.replace("\\\\", r"\\\\").replace("{", r"\\{").replace("}", r"\\}").replace("\\n", r"\\N")
 
 
 def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
@@ -73,7 +73,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             start = active["start"]
             end = active["end"]
             if active_index + 1 < len(clean_words):
-                end = max(end, clean_words[active_index + 1]["start"])
+                end = clean_words[active_index + 1]["start"]
             if end <= start:
                 continue
             highlighted = []
