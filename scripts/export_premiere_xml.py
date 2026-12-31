@@ -116,7 +116,13 @@ def probe_media(source: Path) -> dict:
                       and not (item.get("disposition") or {}).get("attached_pic", 0)), None)
         if video is None:
             raise ValueError("Source has no usable video stream.")
-        audio = next((item for item in streams if item.get("codec_type") == "audio"), None)
+        audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+        if len(audio_streams) > 1:
+            raise ValueError(
+                "Multiple source audio streams are not supported yet; "
+                "select or consolidate one audio stream before Premiere XML export."
+            )
+        audio = audio_streams[0] if audio_streams else None
         rate_text = video.get("avg_frame_rate")
         if not rate_text or rate_text == "0/0":
             rate_text = video.get("r_frame_rate")
