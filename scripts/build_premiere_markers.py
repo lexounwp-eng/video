@@ -24,7 +24,7 @@ def _safe_text(value: object, limit: int) -> str:
     return text[:limit]
 
 
-def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
+def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     duration = _finite_number(plan.get("source_duration"))
@@ -36,6 +36,28 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
     if (isinstance(max_markers, bool) or not isinstance(max_markers, int)
             or max_markers < 1 or max_markers > 500):
         raise ValueError("max_markers must be an integer between 1 and 500.")
+
+    review_by_scene = {}
+    if reference_review is not None:
+        if not isinstance(reference_review, dict) or not isinstance(reference_review.get("scenes"), list):
+            raise ValueError("Reference review must contain a scenes list.")
+        for row in reference_review["scenes"]:
+            if not isinstance(row, dict):
+                raise ValueError("Reference review scene must be an object.")
+            scene_id = row.get("source_scene")
+            if isinstance(scene_id, bool) or not isinstance(scene_id, int) or scene_id < 1 or scene_id in review_by_scene:
+                raise ValueError("Reference review contains an invalid or duplicate source scene.")
+            score = _finite_number(row.get("review_priority_score", 0))
+            level = row.get("review_priority_level", "low")
+            reasons = row.get("review_priority_reasons", [])
+            if score is None or not 0 <= score <= 100 or level not in {"low", "medium", "high"}:
+                raise ValueError(f"Reference review priority for scene {scene_id} is invalid.")
+            if not isinstance(reasons, list) or any(not isinstance(item, str) for item in reasons):
+                raise ValueError(f"Reference review reasons for scene {scene_id} are invalid.")
+            alternates = row.get("alternate_shot_proposals", [])
+            if not isinstance(alternates, list) or any(not isinstance(item, dict) for item in alternates):
+                raise ValueError(f"Reference alternate shots for scene {scene_id} are invalid.")
+            review_by_scene[scene_id] = {"score": score, "level": level, "reasons": reasons, "alternates": alternates}
 
     markers = []
     previous_out = 0.0
@@ -54,12 +76,20 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
         label = f"Scene {index}"
         if transcript:
             label += ": " + transcript[:70]
+        review = review_by_scene.get(index)
+        review_note = ""
+        if review is not None:
+            review_note = (
+                f" Priority {review['level'].upper()} ({review['score']:.1f}/100)."
+                f" Reasons: {', '.join(review['reasons']) or 'general review'}."
+                f" Alternate-shot options: {len(review['alternates'])}."
+            )
         markers.append({
             "time": round(float(start), 3),
             "duration": 0.0,
             "name": _safe_text(label, 90),
             "comments": _safe_text(
-                f"Scene boundary. Source {start:.3f}-{end:.3f}s. Review framing, continuity and edit decision manually.",
+                f"Scene boundary. Source {start:.3f}-{end:.3f}s. Review framing, continuity and edit decision manually.{review_note}",
                 400,
             ),
             "kind": "scene",
@@ -103,6 +133,8 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
 
     if abs(previous_out - duration) > 0.05:
         raise ValueError("Edit plan segments do not cover the complete source duration.")
+    if review_by_scene and set(review_by_scene) != set(range(1, len(segments) + 1)):
+        raise ValueError("Reference review scene coverage must exactly match the edit plan.")
     if len(markers) > max_markers:
         raise ValueError(f"Marker count exceeds the safety limit of {max_markers}.")
     markers.sort(key=lambda item: (item["time"], item["kind"], item["name"]))
@@ -130,10 +162,12 @@ def main() -> int:
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-markers", type=int, default=500)
+    parser.add_argument("--reference-review", type=Path, help="Optional consolidated source/reference review JSON")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-        result = build_markers(plan, max_markers=args.max_markers)
+        review = (json.loads(args.reference_review.read_text(encoding="utf-8-sig")) if args.reference_review else None)
+        result = build_markers(plan, max_markers=args.max_markers, reference_review=review)
         write_tsv(result, args.output)
         report = args.output.with_suffix(".json")
         report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
