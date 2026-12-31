@@ -19,7 +19,7 @@ A Premiere-side helper is available at `adobe/import_fcpxml_to_prproj.jsx`. Desp
 6. Wait for the success message. It is shown only after Premiere reports success, the destination project exists and is non-empty, and the active project contains at least one sequence.
 7. Open/review the resulting project. Verify that media is online and inspect sequence dimensions, frame rate, audio, clip boundaries, and captions.
 
-The helper calls Premiere's `app.openFCPXML(path, projPath)` API. Adobe documents this method as opening an FCP XML file as a Premiere project at the requested project path. The helper does not write the proprietary PRPROJ format itself, modify source media, or overwrite an existing project. It also checks `app.isDocument` when that method is available.
+The helper calls Premiere's `app.openFCPXML(path, projPath)` API. Adobe documents this method as opening an FCP XML file as a Premiere project at the requested project path. The helper does not write the proprietary PRPROJ format itself, modify source media, or overwrite an existing project. It verifies that Premiere's active project path matches the requested destination and that the active project contains at least one sequence.
 
 The helper is not a headless build: Premiere must be installed and running. Automated Python tests check the helper's safety contract, but only a real import in the installed Premiere version can confirm compatibility. If the API rejects the file, import `<source>_premiere.xml` using **File → Import**, then save with **File → Save As**.
 
