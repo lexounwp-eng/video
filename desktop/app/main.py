@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QFont, QPixmap
+from PySide6.QtGui import QAction, QFont, QPixmap, QIcon
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (
@@ -53,6 +53,11 @@ class StudioWindow(QMainWindow):
         self.current_mode = ""
         self.current_stage = 0
         self.session_dir: Path | None = None
+        self.media_player = QMediaPlayer(self)
+        self.media_audio_output = QAudioOutput(self)
+        self.media_player.setAudioOutput(self.media_audio_output)
+        self.media_video_widget = QVideoWidget()
+        self.media_player.setVideoOutput(self.media_video_widget)
         self.timeline_preview_process: QProcess | None = None
         self.timeline_preview_output: Path | None = None
         self.timeline_preview_pixmap: QPixmap | None = None
@@ -100,7 +105,7 @@ class StudioWindow(QMainWindow):
         root_layout.addLayout(header)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._references_tab(), "کتابخانه رفرنس‌ها")
+        self.tabs.addTab(self._references_tab(), "کتابخانه رسانه‌ها")
         self.tabs.addTab(self._production_tab(), "تولید ویدئو")
         self.tabs.addTab(self._timeline_tab(), "تایم‌لاین تدوین")
         self.tabs.addTab(self._tools_tab(), "مرکز ابزارها")
@@ -128,7 +133,11 @@ class StudioWindow(QMainWindow):
             QPushButton#primary { background:#7657d5; }
             QPushButton#primary:hover { background:#886be5; }
             QPushButton#danger { background:#713b49; }
-            QListWidget, QTextEdit, QComboBox { background:#0f172a; border:1px solid #29364b; border-radius:10px; padding:8px; color:#e2e8f0; }
+            QListWidget, QTextEdit, QComboBox { background:#0f172a; border:1px solid #29364b; border-radius:10px; padding:8px; color:#e2e8f0; min-height:30px; }
+            QPushButton { min-height:38px; padding:9px 16px; }
+            QComboBox { min-height:38px; padding:5px 10px; }
+            QLabel { min-height:22px; }
+            QTabBar::tab { min-height:30px; padding:10px 18px; }
             QTabWidget::pane { border:1px solid #29364b; border-radius:12px; padding:10px; }
             QTabBar::tab { background:#182235; color:#94a3b8; padding:11px 20px; margin-right:5px; border-radius:8px; }
             QTabBar::tab:selected { background:#394b68; color:#fff; }
@@ -154,38 +163,88 @@ class StudioWindow(QMainWindow):
     def _references_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        panel, box = self._panel("کتابخانه رفرنس‌ها", "ویدئوهای تدوین‌شده یا نمونه‌های مورد علاقه را اضافه کنید؛ تحلیل‌ها برای استفاده در تدوین‌های بعدی نگهداری می‌شوند.")
+        layout.setSpacing(12)
         actions = QHBoxLayout()
-        add = QPushButton("افزودن ویدئوهای رفرنس")
-        add.clicked.connect(self._add_references)
-        analyze = QPushButton("تحلیل کامل رفرنس‌ها")
-        analyze.setObjectName("primary")
-        analyze.clicked.connect(self._analyze_references)
-        actions.addWidget(add)
-        actions.addWidget(analyze)
+        for label, handler in (("افزودن خام", self._add_raw), ("افزودن رفرنس", self._add_references), ("تحلیل رفرنس‌ها", self._analyze_references), ("به‌روزرسانی", self._refresh_lists)):
+            button = QPushButton(label)
+            if label == "تحلیل رفرنس‌ها":
+                button.setObjectName("primary")
+            button.clicked.connect(handler)
+            actions.addWidget(button)
         actions.addStretch()
-        box.addLayout(actions)
+        layout.addLayout(actions)
+        split = QSplitter(Qt.Horizontal)
+        raw_panel, raw_box = self._panel("ویدئوهای خام", "ویدئوهای اصلی پروژه")
+        self.raw_list = QListWidget()
+        ref_panel, ref_box = self._panel("کتابخانه رفرنس‌ها", "نمونه‌های تدوین و سبک دلخواه")
         self.reference_list = QListWidget()
-        self.reference_list.setMinimumHeight(220)
-        box.addWidget(self.reference_list)
-        self.reference_hint = QLabel("تحلیل شامل مشخصات تصویر، ریتم کات، حرکت فریم، جایگاه نوشته‌ها، OCR فارسی/انگلیسی و نمایه بلندی صدا است.")
-        self.reference_hint.setObjectName("muted")
-        self.reference_hint.setWordWrap(True)
-        box.addWidget(self.reference_hint)
-        layout.addWidget(panel)
-        layout.addStretch()
+        for widget in (self.raw_list, self.reference_list):
+            widget.setViewMode(QListWidget.IconMode)
+            widget.setIconSize(QPixmap(160, 90).size())
+            widget.setGridSize(__import__("PySide6.QtCore", fromlist=["QSize"]).QSize(190, 142))
+            widget.setResizeMode(QListWidget.Adjust)
+            widget.setMovement(QListWidget.Static)
+            widget.setMinimumHeight(220)
+            widget.currentItemChanged.connect(lambda current, previous: self._preview_media_item(current))
+        raw_box.addWidget(self.raw_list)
+        ref_box.addWidget(self.reference_list)
+        split.addWidget(raw_panel)
+        split.addWidget(ref_panel)
+        layout.addWidget(split, 3)
+        preview, preview_box = self._panel("پیش‌نمایش ویدئو", "یک ویدئو را انتخاب کن تا تصویر واقعی آن پخش شود.")
+        row = QHBoxLayout()
+        self.media_video_widget.setMinimumSize(420, 236)
+        row.addWidget(self.media_video_widget, 2)
+        self.media_info = QLabel("ویدئویی انتخاب نشده است.")
+        self.media_info.setWordWrap(True)
+        self.media_info.setObjectName("muted")
+        row.addWidget(self.media_info, 1)
+        preview_box.addLayout(row)
+        controls = QHBoxLayout()
+        for label, action in (("پخش", self.media_player.play), ("مکث", self.media_player.pause), ("توقف", self.media_player.stop)):
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            controls.addWidget(button)
+        controls.addStretch()
+        preview_box.addLayout(controls)
+        layout.addWidget(preview, 2)
         return page
+
+    def _thumbnail_for(self, path: Path) -> QIcon:
+        cache = self.root / "Out" / "Thumbnails"
+        cache.mkdir(parents=True, exist_ok=True)
+        thumb = cache / (hashlib.sha1(str(path).encode("utf-8")).hexdigest() + ".jpg")
+        ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
+        if not ffmpeg.is_file():
+            ffmpeg = shutil.which("ffmpeg")
+        if not thumb.is_file() and ffmpeg:
+            try:
+                import subprocess
+                subprocess.run([str(ffmpeg), "-y", "-ss", "1", "-i", str(path), "-frames:v", "1", "-vf", "scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2", "-q:v", "4", str(thumb)], capture_output=True, timeout=20, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        pixmap = QPixmap(str(thumb)) if thumb.is_file() else QPixmap(160, 90)
+        if pixmap.isNull():
+            pixmap = QPixmap(160, 90)
+            pixmap.fill(Qt.darkGray)
+        return QIcon(pixmap)
+
+    def _preview_media_item(self, item: QListWidgetItem | None) -> None:
+        if item is None:
+            return
+        path = item.data(Qt.UserRole)
+        if not path or not Path(path).is_file():
+            return
+        media = Path(path)
+        self.media_info.setText(media.name + "\\n" + f"{media.stat().st_size / (1024 * 1024):.1f} MB" + "\\n" + str(media))
+        self.media_player.setSource(QUrl.fromLocalFile(str(media)))
+        self.media_player.pause()
 
     def _production_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
         split = QSplitter(Qt.Horizontal)
         left, left_box = self._panel("ورودی‌های تولید", "فایل خام و رفرنس‌های تحلیل‌شده را برای ساخت پروژه تدوین انتخاب کنید.")
-        add_raw = QPushButton("افزودن ویدئوی خام")
-        add_raw.clicked.connect(self._add_raw)
-        left_box.addWidget(add_raw)
-        self.raw_list = QListWidget()
-        left_box.addWidget(self.raw_list, 1)
         self.source_choice = QComboBox()
         left_box.addWidget(QLabel("ویدئوی خام برای تدوین"))
         left_box.addWidget(self.source_choice)
@@ -1734,11 +1793,15 @@ class StudioWindow(QMainWindow):
         self.source_choice.clear()
         for path in sorted(refs.iterdir()):
             if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
-                self.reference_list.addItem(path.name)
+                item = QListWidgetItem(self._thumbnail_for(path), path.name)
+                item.setData(Qt.UserRole, str(path))
+                self.reference_list.addItem(item)
                 self.reference_choice.addItem(path.name, str(path))
         for path in sorted(raws.iterdir()):
             if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
-                self.raw_list.addItem(path.name)
+                item = QListWidgetItem(self._thumbnail_for(path), path.name)
+                item.setData(Qt.UserRole, str(path))
+                self.raw_list.addItem(item)
                 self.source_choice.addItem(path.name, str(path))
 
     def _copy_videos(self, paths: list[str], folder_name: str) -> int:
@@ -1959,7 +2022,9 @@ class StudioWindow(QMainWindow):
         self.status.setText("پایان موفق" if success else "پایان با خطا")
         if success:
             self.progress.setValue(100)
-            self.progress_label.setText("عملیات با موفقیت پایان یافت")
+            self.progress_label.setText("تحلیل رفرنس‌ها با موفقیت پایان یافت" if self.current_mode == "reference_analysis" else "عملیات با موفقیت پایان یافت")
+        else:
+            self.progress_label.setText(f"عملیات متوقف شد یا خطا داشت (کد خروج: {exit_code})")
         self._log(f"پایان عملیات؛ exit_code={exit_code}; success={success}")
         if self.session_dir:
             manifest_path = self.session_dir / "session.json"
