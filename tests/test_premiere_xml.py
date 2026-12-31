@@ -277,6 +277,7 @@ class PremiereXmemlTests(unittest.TestCase):
     def test_export_rejects_unsupported_pixel_aspect_and_field_dominance(self):
         for changes in (
             {"pixel_aspect_ratio": "custom-1.23", "anamorphic": True},
+            {"pixel_aspect_ratio": "NTSC-CCIR-601", "anamorphic": False},
             {"field_dominance": "diagonal"},
             {"anamorphic": "yes"},
         ):
