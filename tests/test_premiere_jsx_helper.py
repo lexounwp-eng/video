@@ -11,6 +11,10 @@ class PremiereProjectHelperTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = SCRIPT.read_text(encoding="utf-8")
 
+    def test_selects_legacy_fcp7_xml_not_modern_fcpxml(self):
+        self.assertIn("/\\.xml$/i", self.source)
+        self.assertNotIn("/\\.fcpxml$/i", self.source)
+
     def test_uses_documented_premiere_fcpxml_api(self):
         self.assertIn("app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName)", self.source)
 
