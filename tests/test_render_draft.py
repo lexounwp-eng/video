@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+from render_draft import build_audio_filter, build_camera_motion_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -156,6 +156,34 @@ class SubtitleStyleTests(unittest.TestCase):
 
 
 
+class CameraMotionTests(unittest.TestCase):
+    def test_off_disables_digital_camera_motion(self):
+        self.assertIsNone(build_camera_motion_filter(1080, 1920, 10, "30/1", "off"))
+
+    def test_subtle_profile_builds_smooth_zoompan_filter(self):
+        value = build_camera_motion_filter(1080, 1920, 37.43, "30/1", "subtle")
+        self.assertIn("zoompan=", value)
+        self.assertIn("d=1", value)
+        self.assertIn("s=1080x1920", value)
+        self.assertIn("fps=30/1", value)
+        self.assertIn("sin(", value)
+        self.assertIn("cos(", value)
+
+    def test_supports_documentary_and_dynamic_profiles(self):
+        documentary = build_camera_motion_filter(1920, 1080, 12, "30000/1001", "documentary")
+        dynamic = build_camera_motion_filter(1920, 1080, 12, "24/1", "dynamic")
+        self.assertIn("fps=30000/1001", documentary)
+        self.assertIn("fps=24/1", dynamic)
+
+    def test_rejects_invalid_camera_motion_settings(self):
+        for args in ((1080, 1920, 0, "30/1", "subtle"),
+                     (1080, 1920, 10, "0/1", "subtle"),
+                     (1080, 1920, 10, "30/1", "unknown"),
+                     (1081, 1920, 10, "30/1", "subtle")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                build_camera_motion_filter(*args)
+
+
 class VideoFramingTests(unittest.TestCase):
     def test_crop_mode_fills_frame(self):
         value = build_video_filter(1920, 1080, "subtitles='captions.ass'", fit_mode="crop")
@@ -171,6 +199,11 @@ class VideoFramingTests(unittest.TestCase):
         value = build_video_filter(1080, 1920, "subtitles='captions.ass'",
                                    "subtitles='graphics.ass'", "crop")
         self.assertLess(value.index("captions.ass"), value.index("graphics.ass"))
+
+    def test_camera_motion_is_applied_before_subtitles(self):
+        value = build_video_filter(1080, 1920, "subtitles='captions.ass'",
+                                   fit_mode="crop", camera_motion_filter="zoompan=mock")
+        self.assertLess(value.index("zoompan=mock"), value.index("captions.ass"))
 
     def test_rejects_invalid_dimensions_and_fit_mode(self):
         with self.assertRaises(ValueError):

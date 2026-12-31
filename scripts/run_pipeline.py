@@ -90,6 +90,8 @@ def main() -> int:
     parser.add_argument("--graphics-config", type=Path, help="Optional JSON file defining timed callout graphics")
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
+    parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
+                        default="subtle", help="Digital camera movement applied to the rendered draft")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -399,7 +401,7 @@ def main() -> int:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
             "--input", str(source), "--subtitle", str(prepared_subtitle),
-            "--fit-mode", args.fit_mode,
+            "--fit-mode", args.fit_mode, "--camera-motion", args.camera_motion,
         ]
         if word_subtitle is not None:
             render.extend(["--ass", str(word_subtitle)])

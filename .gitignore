@@ -13,6 +13,12 @@ venv/
 .env.*
 !.env.example
 
+# Local font files (keep third-party font binaries out of Git)
+assets/fonts/*.ttf
+assets/fonts/*.otf
+assets/fonts/*.woff
+assets/fonts/*.woff2
+
 # Video and audio media (keep these files local)
 *.mp4
 *.mov

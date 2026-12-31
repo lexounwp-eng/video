@@ -56,7 +56,7 @@ Local Whisper transcript ─────────────────> Re
 - Local Whisper transcription to JSON, SRT, and TXT with word-level timestamps enabled by default: implemented.
 - Word-highlight ASS subtitle generation and draft rendering: implemented; active word is highlighted separately while the phrase remains visible. Persian ASS events use libass whole-text layout (`Encoding: -1`) and `Language: fa` so bidirectional layout is applied across word-color override tags; actual glyph appearance still requires local visual review with the selected font.
 - One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCP7 XML/FCPXML interchange export, and draft rendering: implemented.
-- Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass and applies configurable single-pass loudness normalization by default (off switch available).
+- Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass and applies configurable single-pass loudness normalization by default (off switch available). Optional digital pan/zoom camera movement uses FFmpeg `zoompan` with subtle, documentary, and dynamic profiles; it is a controlled reframe, not optical-flow stabilization.
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
 - Automatic semantic reference matching, intelligent cut selection, complex reference-matched animated graphics, music design, and native After Effects project generation: not implemented yet. Native Premiere PRPROJ creation is available through the user-run JSX helper, but is not a headless pipeline stage.
 

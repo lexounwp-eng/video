@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 from validate_subtitles import validate_srt_file
@@ -31,7 +32,7 @@ def ffmpeg_filter_path(path: Path) -> str:
 def probe_media(path: Path) -> dict:
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration,size:stream=codec_type,width,height,codec_name",
+         "format=duration,size:stream=codec_type,width,height,codec_name,avg_frame_rate",
          "-of", "json", str(path)],
         capture_output=True, text=True, encoding="utf-8",
     )
@@ -124,8 +125,45 @@ def validate_graphics_ass_file(path: Path, duration: float) -> list[str]:
     return errors
 
 
+def build_camera_motion_filter(width: int, height: int, duration: float,
+                               fps: str | int | float = "30/1",
+                               mode: str = "subtle") -> str | None:
+    profiles = {
+        "subtle": {"zoom": 1.035, "pan_x": 0.18, "pan_y": 0.08, "cycle": 22.0},
+        "documentary": {"zoom": 1.055, "pan_x": 0.30, "pan_y": 0.14, "cycle": 14.0},
+        "dynamic": {"zoom": 1.08, "pan_x": 0.42, "pan_y": 0.20, "cycle": 9.0},
+    }
+    if mode == "off":
+        return None
+    if mode not in profiles:
+        raise ValueError("Camera motion must be 'off', 'subtle', 'documentary', or 'dynamic'.")
+    if width <= 0 or height <= 0 or width % 2 or height % 2:
+        raise ValueError("Camera-motion dimensions must be positive even integers.")
+    try:
+        duration_value = float(duration)
+        frame_rate = Fraction(str(fps)).limit_denominator(100000)
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError) as exc:
+        raise ValueError("Camera-motion duration and frame rate must be valid numbers.") from exc
+    if not math.isfinite(duration_value) or duration_value <= 0 or frame_rate <= 0:
+        raise ValueError("Camera-motion duration and frame rate must be positive and finite.")
+
+    profile = profiles[mode]
+    fps_value = float(frame_rate)
+    total_frames = max(1.0, duration_value * fps_value)
+    progress = f"min(on/{total_frames:.6f},1)"
+    zoom = f"1+{profile['zoom'] - 1:.4f}*({progress})"
+    phase = f"on/({fps_value:.6f}*{profile['cycle']:.3f})"
+    x = f"(iw-iw/zoom)*(0.5+{profile['pan_x']:.3f}*sin({phase}))"
+    y = f"(ih-ih/zoom)*(0.5+{profile['pan_y']:.3f}*cos({phase}))"
+    return (
+        f"zoompan=z='{zoom}':x='{x}':y='{y}':d=1:"
+        f"s={width}x{height}:fps={frame_rate.numerator}/{frame_rate.denominator}"
+    )
+
+
 def build_video_filter(width: int, height: int, subtitle_filter: str,
-                       graphics_filter: str | None = None, fit_mode: str = "crop") -> str:
+                       graphics_filter: str | None = None, fit_mode: str = "crop",
+                       camera_motion_filter: str | None = None) -> str:
     if width <= 0 or height <= 0:
         raise ValueError("Output dimensions must be positive.")
     if width % 2 or height % 2:
@@ -138,7 +176,10 @@ def build_video_filter(width: int, height: int, subtitle_filter: str,
     else:
         fit = (f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
-    filters = [fit, subtitle_filter]
+    filters = [fit]
+    if camera_motion_filter:
+        filters.append(camera_motion_filter)
+    filters.append(subtitle_filter)
     if graphics_filter:
         filters.append(graphics_filter)
     return ",".join(filters)
@@ -297,6 +338,8 @@ def main() -> int:
     parser.add_argument("--height", type=int, default=1920)
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
+    parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
+                        default="subtle", help="Apply gentle digital pan/zoom movement before captions")
     parser.add_argument("--font", default="DanaFaNum Bold")
     parser.add_argument("--font-size", type=int, default=54)
     parser.add_argument("--primary-color", default="&H00FFFFFF")
@@ -402,8 +445,18 @@ def main() -> int:
         f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}"
         if graphics_ass else None
     )
+    video_stream = next((stream for stream in source_metadata.get("streams", [])
+                         if stream.get("codec_type") == "video"), {})
+    source_fps = video_stream.get("avg_frame_rate") or video_stream.get("r_frame_rate") or "30/1"
+    try:
+        camera_filter = build_camera_motion_filter(
+            args.width, args.height, source_duration, source_fps, args.camera_motion
+        )
+    except ValueError as error:
+        print(f"Invalid camera-motion settings: {error}", file=sys.stderr)
+        return 2
     video_filter = build_video_filter(
-        args.width, args.height, subtitle_filter, graphics_filter, args.fit_mode
+        args.width, args.height, subtitle_filter, graphics_filter, args.fit_mode, camera_filter
     )
     command = [
         "ffmpeg", "-hide_banner", "-y", "-i", str(source),
@@ -415,7 +468,7 @@ def main() -> int:
     if audio_filter and any(stream.get("codec_type") == "audio" for stream in source_metadata.get("streams", [])):
         command.extend(["-af", audio_filter])
     command.extend(["-movflags", "+faststart", str(output)])
-    print(f"Rendering a full-length {args.width}x{args.height} draft ({args.fit_mode} fit). Source media will not be changed.")
+    print(f"Rendering a full-length {args.width}x{args.height} draft ({args.fit_mode} fit, camera motion: {args.camera_motion}). Source media will not be changed.")
     result = subprocess.run(command)
     if result.returncode:
         print("FFmpeg render failed. Check that this FFmpeg build includes libass.", file=sys.stderr)
@@ -443,7 +496,8 @@ def main() -> int:
         "audio_processing": {"mode": audio_mode_used, "requested_mode": args.audio_normalization, "filter": audio_filter, "measurements": audio_measurements,
                              "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
-        "output_profile": {"width": args.width, "height": args.height, "fit_mode": args.fit_mode},
+        "output_profile": {"width": args.width, "height": args.height, "fit_mode": args.fit_mode,
+                          "camera_motion": args.camera_motion},
         "source_probe": source_metadata,
         "render": metadata,
         "subtitle_style": ({"format": "ASS", "source_file": str(ass_subtitle)} if ass_subtitle else
