@@ -90,6 +90,40 @@ def validate_ass_file(path: Path, duration: float) -> list[str]:
     return errors
 
 
+def validate_graphics_ass_file(path: Path, duration: float) -> list[str]:
+    errors = []
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        return [f"Could not read graphics ASS: {exc}"]
+    in_events = False
+    count = 0
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_events = stripped.lower() == "[events]"
+            continue
+        if not in_events or not stripped.startswith("Dialogue:"):
+            continue
+        fields = stripped.split(",", 9)
+        if len(fields) != 10:
+            errors.append(f"Graphics ASS line {line_number} has an invalid Dialogue record.")
+            continue
+        try:
+            start, end = parse_ass_time(fields[1]), parse_ass_time(fields[2])
+        except ValueError as exc:
+            errors.append(f"Graphics ASS line {line_number}: {exc}")
+            continue
+        if start < 0 or end <= start or end > duration + 0.05:
+            errors.append(f"Graphics ASS line {line_number} has timing outside the source duration.")
+        if not fields[9].strip():
+            errors.append(f"Graphics ASS line {line_number} has empty drawing/text.")
+        count += 1
+    if count == 0:
+        errors.append("Graphics ASS file contains no Dialogue events.")
+    return errors
+
+
 def validate_render(source: dict, rendered: dict, width: int, height: int) -> list[str]:
     errors = []
     source_duration = float(source.get("format", {}).get("duration", 0))
@@ -152,6 +186,7 @@ def main() -> int:
     parser.add_argument("--input", type=Path)
     parser.add_argument("--subtitle", type=Path)
     parser.add_argument("--ass", type=Path, help="Optional prebuilt ASS subtitle file; overrides --subtitle")
+    parser.add_argument("--graphics-ass", type=Path, help="Optional timed ASS callout graphics overlay")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--width", type=int, default=1080)
     parser.add_argument("--height", type=int, default=1920)
@@ -175,6 +210,7 @@ def main() -> int:
     source = args.input.resolve() if args.input else find_source(workspace / "خام")
     subtitle = args.subtitle.resolve() if args.subtitle else transcript_dir / f"{source.stem}.srt"
     ass_subtitle = args.ass.resolve() if args.ass else None
+    graphics_ass = args.graphics_ass.resolve() if args.graphics_ass else None
     output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
 
     if not source.is_file():
@@ -182,6 +218,9 @@ def main() -> int:
         return 2
     if ass_subtitle is not None and not ass_subtitle.is_file():
         print(f"ASS subtitle file not found: {ass_subtitle}", file=sys.stderr)
+        return 2
+    if graphics_ass is not None and not graphics_ass.is_file():
+        print(f"Graphics ASS file not found: {graphics_ass}", file=sys.stderr)
         return 2
     if ass_subtitle is None and not subtitle.is_file():
         print(f"Subtitle file not found: {subtitle}", file=sys.stderr)
@@ -210,6 +249,8 @@ def main() -> int:
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
     subtitle_errors = validate_ass_file(ass_subtitle, source_duration) if ass_subtitle else validate_srt_file(subtitle, source_duration)
+    if graphics_ass is not None:
+        subtitle_errors.extend(validate_graphics_ass_file(graphics_ass, source_duration))
     if subtitle_errors:
         print("Subtitle validation failed; render was not started:", file=sys.stderr)
         for error in subtitle_errors:
@@ -222,9 +263,11 @@ def main() -> int:
         f"subtitles='{subtitle_path}'" if ass_subtitle
         else f"subtitles='{subtitle_path}':force_style='{style}'"
     )
+    graphics_filter = f"subtitles='{ffmpeg_filter_path(graphics_ass)}'" if graphics_ass else None
     video_filter = (
         f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
         f"crop={args.width}:{args.height},{subtitle_filter}"
+        + (f",{graphics_filter}" if graphics_filter else "")
     )
     command = [
         "ffmpeg", "-hide_banner", "-y", "-i", str(source),
@@ -260,6 +303,7 @@ def main() -> int:
         "source": str(source),
         "subtitle": str(ass_subtitle or subtitle),
         "subtitle_format": "ass" if ass_subtitle else "srt",
+        "graphics_ass": str(graphics_ass) if graphics_ass else None,
         "audio_processing": {"mode": args.audio_normalization, "filter": audio_filter,
                              "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
