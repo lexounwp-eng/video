@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "source_file": "20260623_133727.mp4",
+  "duration_seconds": 37.431,
+  "sampling": "One midpoint frame per detected scene",
+  "keyframes": [
+    {
+      "scene": 1,
+      "start": 0.0,
+      "end": 37.431,
+      "timestamp": 18.715,
+      "file": "scene_001_00018.715s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\20260623_133727\\scene_001_00018.715s.jpg",
+      "size_bytes": 105341
+    }
+  ]
+}

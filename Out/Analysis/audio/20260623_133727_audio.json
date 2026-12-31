@@ -1,0 +1,17 @@
+{
+  "duration_seconds": 37.431,
+  "silence_intervals": [],
+  "non_silent_intervals": [
+    {
+      "start": 0.0,
+      "end": 37.431,
+      "duration": 37.431
+    }
+  ],
+  "mean_volume_db": "-22.3",
+  "max_volume_db": "-2.3",
+  "has_audio": true,
+  "noise_threshold_db": -35.0,
+  "minimum_silence_seconds": 0.35,
+  "source_file": "20260623_133727.mp4"
+}

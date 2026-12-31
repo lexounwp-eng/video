@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "method": "32x32 RGB histogram, brightness, saturation, red-blue warmth, and luminance edge-density comparison.",
+  "source_keyframe_count": 1,
+  "reference_keyframe_count": 5,
+  "matches": [
+    {
+      "source_scene": 1,
+      "source_timestamp": 18.715,
+      "source_file": "scene_001_00018.715s.jpg",
+      "closest_reference_scenes": [
+        {
+          "reference_scene": 3,
+          "reference_timestamp": 8.333,
+          "visual_similarity": 0.8575,
+          "distance": 0.1425,
+          "distance_breakdown": {
+            "histogram": 0.2191,
+            "brightness": 0.1058,
+            "saturation": 0.0373,
+            "warmth": 0.0163,
+            "edge": 0.008
+          },
+          "reference_file": "scene_003_00008.333s.jpg"
+        },
+        {
+          "reference_scene": 2,
+          "reference_timestamp": 2.05,
+          "visual_similarity": 0.8234,
+          "distance": 0.1766,
+          "distance_breakdown": {
+            "histogram": 0.276,
+            "brightness": 0.1161,
+            "saturation": 0.0492,
+            "warmth": 0.0206,
+            "edge": 0.0035
+          },
+          "reference_file": "scene_002_00002.050s.jpg"
+        },
+        {
+          "reference_scene": 4,
+          "reference_timestamp": 18.283,
+          "visual_similarity": 0.8031,
+          "distance": 0.1969,
+          "distance_breakdown": {
+            "histogram": 0.319,
+            "brightness": 0.1087,
+            "saturation": 0.0352,
+            "warmth": 0.0146,
+            "edge": 0.0015
+          },
+          "reference_file": "scene_004_00018.283s.jpg"
+        }
+      ],
+      "decision": "REVIEW",
+      "requires_human_review": true
+    }
+  ],
+  "sequence_alignment": {
+    "method": "Monotonic dynamic time warping over visual descriptors (85%) and within-video relative shot duration (15%); sequence order is preserved.",
+    "path": [
+      {
+        "source_scene": 1,
+        "reference_scene": 1,
+        "alignment_distance": 0.3637,
+        "visual_distance": 0.2514,
+        "relative_duration_distance": 1.0
+      },
+      {
+        "source_scene": 1,
+        "reference_scene": 2,
+        "alignment_distance": 0.2059,
+        "visual_distance": 0.1766,
+        "relative_duration_distance": 0.3722
+      },
+      {
+        "source_scene": 1,
+        "reference_scene": 3,
+        "alignment_distance": 0.1211,
+        "visual_distance": 0.1425,
+        "relative_duration_distance": 0.0
+      },
+      {
+        "source_scene": 1,
+        "reference_scene": 4,
+        "alignment_distance": 0.1871,
+        "visual_distance": 0.1969,
+        "relative_duration_distance": 0.1313
+      },
+      {
+        "source_scene": 1,
+        "reference_scene": 5,
+        "alignment_distance": 0.1908,
+        "visual_distance": 0.2173,
+        "relative_duration_distance": 0.0411
+      }
+    ],
+    "mean_alignment_distance": 0.2137,
+    "mean_visual_distance": 0.1969,
+    "duration_aware": true,
+    "path_length": 5,
+    "source_scene_coverage": 1.0,
+    "reference_scene_coverage": 1.0,
+    "requires_human_review": true,
+    "automatic_edits_applied": 0,
+    "limitations": [
+      "Alignment uses broad color and tonal descriptors only; it does not recognize subjects, speech, or editorial meaning.",
+      "Repeated path entries and skipped shots are possible; inspect the actual footage before using the alignment."
+    ]
+  },
+  "automatic_edits_applied": 0,
+  "limitations": [
+    "Visual similarity measures broad color and tonal properties, not people, objects, actions, speech, or semantic meaning.",
+    "Different shots can have similar colors; the nearest match is not proof that two shots serve the same editorial purpose.",
+    "Compare the actual frames and reference context before making any edit decision."
+  ]
+}

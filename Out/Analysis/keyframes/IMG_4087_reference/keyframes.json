@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "source_file": "IMG_4087.mp4",
+  "duration_seconds": 33.3,
+  "sampling": "One midpoint frame per detected scene",
+  "keyframes": [
+    {
+      "scene": 1,
+      "start": 0.0,
+      "end": 0.067,
+      "timestamp": 0.034,
+      "file": "scene_001_00000.034s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\IMG_4087_reference\\scene_001_00000.034s.jpg",
+      "size_bytes": 30869
+    },
+    {
+      "scene": 2,
+      "start": 0.067,
+      "end": 4.033,
+      "timestamp": 2.05,
+      "file": "scene_002_00002.050s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\IMG_4087_reference\\scene_002_00002.050s.jpg",
+      "size_bytes": 65230
+    },
+    {
+      "scene": 3,
+      "start": 4.033,
+      "end": 12.633,
+      "timestamp": 8.333,
+      "file": "scene_003_00008.333s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\IMG_4087_reference\\scene_003_00008.333s.jpg",
+      "size_bytes": 65058
+    },
+    {
+      "scene": 4,
+      "start": 12.633,
+      "end": 23.933,
+      "timestamp": 18.283,
+      "file": "scene_004_00018.283s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\IMG_4087_reference\\scene_004_00018.283s.jpg",
+      "size_bytes": 71764
+    },
+    {
+      "scene": 5,
+      "start": 23.933,
+      "end": 33.3,
+      "timestamp": 28.616,
+      "file": "scene_005_00028.616s.jpg",
+      "path": "E:\\AI Video Editing\\Out\\Analysis\\keyframes\\IMG_4087_reference\\scene_005_00028.616s.jpg",
+      "size_bytes": 75173
+    }
+  ]
+}

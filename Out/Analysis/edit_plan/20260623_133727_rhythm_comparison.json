@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "method": "Descriptive comparison of detected scene intervals; not an automatic edit decision.",
+  "source": {
+    "label": "source",
+    "source_file": "20260623_133727.mp4",
+    "duration_seconds": 37.431,
+    "scene_count": 1,
+    "cuts_per_minute": 0.0,
+    "average_shot_seconds": 37.431,
+    "median_shot_seconds": 37.431,
+    "shortest_shot_seconds": 37.431,
+    "longest_shot_seconds": 37.431,
+    "shot_length_buckets": {
+      "under_1s": 0,
+      "1_to_2s": 0,
+      "2_to_4s": 0,
+      "4_to_8s": 0,
+      "8s_or_more": 1
+    }
+  },
+  "reference": {
+    "label": "reference",
+    "source_file": "IMG_4087.mp4",
+    "duration_seconds": 33.3,
+    "scene_count": 5,
+    "cuts_per_minute": 7.207,
+    "average_shot_seconds": 6.66,
+    "median_shot_seconds": 8.6,
+    "shortest_shot_seconds": 0.067,
+    "longest_shot_seconds": 11.3,
+    "shot_length_buckets": {
+      "under_1s": 1,
+      "1_to_2s": 0,
+      "2_to_4s": 1,
+      "4_to_8s": 0,
+      "8s_or_more": 3
+    }
+  },
+  "difference": {
+    "cuts_per_minute": -7.207,
+    "average_shot_seconds": 30.771,
+    "median_shot_seconds": 28.831
+  },
+  "pacing_guidance": {
+    "method": "Compare each source shot duration with the reference shot-duration interquartile range (linear percentile interpolation).",
+    "reference_shot_duration_seconds": {
+      "q1": 3.966,
+      "median": 8.6,
+      "q3": 9.367
+    },
+    "source_scene_guidance": [
+      {
+        "source_scene": 1,
+        "source_in": 0.0,
+        "source_out": 37.431,
+        "duration_seconds": 37.431,
+        "reference_duration_category": "longer_than_reference_typical",
+        "review_hint": "Review whether this long shot needs a deliberate hold, a cutaway, or a tighter edit.",
+        "decision": "REVIEW",
+        "requires_human_review": true
+      }
+    ],
+    "automatic_cuts_applied": 0,
+    "requires_human_review": true,
+    "limitations": [
+      "Duration similarity does not establish semantic, visual, or speech alignment.",
+      "A long or short shot may be intentional; guidance is a review prompt, not an edit instruction.",
+      "Scene detection can mistake motion or lighting changes for cuts and can miss subtle edits."
+    ]
+  },
+  "limitations": [
+    "FFmpeg scene thresholds may miss subtle edits or detect motion/lighting changes.",
+    "Cadence statistics do not describe framing, subject motion, graphics, or semantic emphasis.",
+    "Use this report as a review aid; do not automatically force source cuts to match these values."
+  ]
+}

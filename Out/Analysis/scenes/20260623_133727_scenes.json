@@ -1,0 +1,17 @@
+{
+  "source_file": "20260623_133727.mp4",
+  "duration_seconds": 37.431,
+  "method": "FFmpeg select scene score with showinfo timestamps",
+  "threshold": 0.35,
+  "minimum_boundary_gap_seconds": 0.8,
+  "cut_count": 0,
+  "boundaries_seconds": [],
+  "scenes": [
+    {
+      "scene": 1,
+      "start": 0.0,
+      "end": 37.431,
+      "duration": 37.431
+    }
+  ]
+}

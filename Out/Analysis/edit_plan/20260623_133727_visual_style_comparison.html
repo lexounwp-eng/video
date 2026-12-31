@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source / Reference Visual Style Review</title>
+<style>
+body{font-family:Arial,sans-serif;margin:24px;background:#f4f6f8;color:#202833}
+h1{font-size:24px} .notice{padding:14px;background:#fff4d6;border-radius:8px;line-height:1.5}
+.match{display:grid;grid-template-columns:minmax(180px,1fr) 3fr;gap:16px;padding:16px;margin:14px 0;background:white;border:1px solid #dce2e8;border-radius:10px}
+.source,.candidate{display:flex;gap:12px;align-items:center;min-width:0}
+.source img{width:180px;max-width:42%;height:auto;object-fit:contain;background:#111}
+.candidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.candidate{display:block} .candidate img{width:100%;height:auto;max-height:180px;object-fit:contain;background:#111}
+small{color:#687586} ul{line-height:1.6} table{border-collapse:collapse;background:white;width:100%;max-width:680px} th,td{padding:8px 12px;border:1px solid #dce2e8;text-align:left}
+@media(max-width:720px){.match{grid-template-columns:1fr}.candidates{grid-template-columns:1fr}.source img{width:120px}}
+</style></head><body>
+<h1>Source / Reference Visual Style Review</h1>
+<p class="notice">Similarity is based only on broad color and tonal descriptors. It does not identify subjects or editorial meaning. Treat every match as a manual review suggestion; no edits were applied.</p>
+<p>Source keyframes: 1 · Reference keyframes: 5</p>
+<section class="match"><div class="source"><img src="../keyframes/20260623_133727/scene_001_00018.715s.jpg" alt="Source scene 1"><div><strong>Source scene 1</strong><br><small>18.71s</small></div></div><div class="candidates"><div class="candidate"><img src="../keyframes/IMG_4087_reference/scene_003_00008.333s.jpg" alt="Reference scene 3"><div><strong>Reference scene 3</strong><br>85.8% broad visual similarity<br><small>8.33s</small><br><small>Color 0.22 · Light 0.11 · Saturation 0.04 · Warmth 0.02 · Edges 0.01</small></div></div><div class="candidate"><img src="../keyframes/IMG_4087_reference/scene_002_00002.050s.jpg" alt="Reference scene 2"><div><strong>Reference scene 2</strong><br>82.3% broad visual similarity<br><small>2.05s</small><br><small>Color 0.28 · Light 0.12 · Saturation 0.05 · Warmth 0.02 · Edges 0.00</small></div></div><div class="candidate"><img src="../keyframes/IMG_4087_reference/scene_004_00018.283s.jpg" alt="Reference scene 4"><div><strong>Reference scene 4</strong><br>80.3% broad visual similarity<br><small>18.28s</small><br><small>Color 0.32 · Light 0.11 · Saturation 0.04 · Warmth 0.01 · Edges 0.00</small></div></div></div></section>
+<h2>Monotonic sequence alignment</h2><p>Monotonic dynamic time warping over visual descriptors (85%) and within-video relative shot duration (15%); sequence order is preserved.</p><p>Mean alignment distance: 0.2137 · Mean visual distance: 0.1969</p><p>Path length: 5 · Source scene coverage: 100.0% · Reference scene coverage: 100.0% · Duration-aware: yes</p><table><thead><tr><th>Source scene</th><th>Reference scene</th><th>Visual distance</th><th>Relative duration distance</th><th>Combined distance</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>0.2514</td><td>1.0</td><td>0.3637</td></tr><tr><td>1</td><td>2</td><td>0.1766</td><td>0.3722</td><td>0.2059</td></tr><tr><td>1</td><td>3</td><td>0.1425</td><td>0.0</td><td>0.1211</td></tr><tr><td>1</td><td>4</td><td>0.1969</td><td>0.1313</td><td>0.1871</td></tr><tr><td>1</td><td>5</td><td>0.2173</td><td>0.0411</td><td>0.1908</td></tr></tbody></table>
+<h2>Limitations</h2><ul><li>Visual similarity measures broad color and tonal properties, not people, objects, actions, speech, or semantic meaning.</li><li>Different shots can have similar colors; the nearest match is not proof that two shots serve the same editorial purpose.</li><li>Compare the actual frames and reference context before making any edit decision.</li></ul>
+</body></html>
