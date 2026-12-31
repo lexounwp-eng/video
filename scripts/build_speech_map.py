@@ -82,9 +82,11 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
             raise ValueError(f"Transcript cue {index} has invalid timing.")
         if start < 0 or end <= start or end > duration + 0.05:
             raise ValueError(f"Transcript cue {index} is outside source duration.")
+        cue_text = cue.get("text", "")
+        if not isinstance(cue_text, str):
+            raise ValueError(f"Transcript cue {index} has invalid text; expected a string.")
         normalized.append({"start": max(0.0, start), "end": min(duration, end),
-                           "text": str(cue.get("text", "")).strip(),
-                           "id": cue.get("id", index)})
+                           "text": cue_text.strip(), "id": cue_id})
     normalized.sort(key=lambda item: (item["start"], item["end"]))
 
     speech = []

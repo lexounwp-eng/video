@@ -155,7 +155,10 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         end = _finite_number(cue.get("end"))
         if start is None or end is None:
             raise ValueError("Transcript contains an invalid segment.")
-        text = str(cue.get("text", "")).strip()
+        cue_text = cue.get("text", "")
+        if not isinstance(cue_text, str):
+            raise ValueError("Transcript segment text must be a string.")
+        text = cue_text.strip()
         if start < 0 or end <= start or end > duration + 0.05:
             raise ValueError("Transcript contains a segment outside the source duration.")
         normalized_cues.append({**cue, "start": start, "end": end, "text": text})

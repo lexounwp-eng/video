@@ -251,6 +251,20 @@ class EditPlanTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     build_edit_plan(self.scenes, self.transcript, speech_map_data=speech_map)
 
+    def test_rejects_non_string_transcript_text(self):
+        for value in (None, 123, [], {}):
+            with self.subTest(value=value):
+                transcript = {**self.transcript, "segments": [
+                    {**self.transcript["segments"][0], "text": value}
+                ]}
+                with self.assertRaisesRegex(ValueError, "text must be a string"):
+                    build_edit_plan(self.scenes, transcript)
+
+    def test_accepts_missing_transcript_text_as_empty(self):
+        transcript = {"segments": [{"start": 1.0, "end": 2.0}]}
+        plan = build_edit_plan(self.scenes, transcript)
+        self.assertEqual(plan["segments"][0]["transcript_text"], "")
+
     def test_rejects_non_list_transcript_segments(self):
         transcript = {**self.transcript, "segments": {}}
         with self.assertRaises(ValueError):

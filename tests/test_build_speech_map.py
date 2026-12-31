@@ -62,6 +62,18 @@ class SpeechMapTests(unittest.TestCase):
         self.assertEqual(report["speech_intervals"][0]["transcript_cue_ids"],
                          [0, "custom-cue"])
 
+    def test_rejects_non_string_transcript_text(self):
+        for value in (None, 123, [], {}):
+            with self.subTest(value=value):
+                transcript = {"segments": [{**self.transcript["segments"][0], "text": value}]}
+                with self.assertRaisesRegex(ValueError, "invalid text"):
+                    build_speech_map(transcript, self.audio, 7)
+
+    def test_accepts_missing_transcript_text_as_empty(self):
+        transcript = {"segments": [{"start": 1.0, "end": 2.0}]}
+        report = build_speech_map(transcript, self.audio, 7)
+        self.assertEqual(report["speech_intervals"][0]["text"], "")
+
     def test_rejects_overlapping_silence_intervals(self):
         audio = {**self.audio, "silence_intervals": [
             {"start": 1, "end": 2}, {"start": 1.5, "end": 3}
