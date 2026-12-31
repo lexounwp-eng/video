@@ -1,0 +1,93 @@
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from export_premiere_xml import build_xmeml, xmeml_rate
+from validate_premiere_xml import validate_xmeml
+
+
+class PremiereXmemlTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source.mp4"
+        self.source.write_bytes(b"placeholder")
+        self.media = {"rate": Fraction(25, 1), "duration": 4.0,
+                      "width": 1920, "height": 1080,
+                      "has_audio": True, "audio_channels": 2}
+        self.plan = {"source_file": "source.mp4", "source_duration": 4.0,
+                     "segments": [
+                         {"source_in": 0, "source_out": 2, "decision": "REVIEW",
+                          "requires_human_review": True},
+                         {"source_in": 2, "source_out": 4, "decision": "REVIEW",
+                          "requires_human_review": True},
+                     ]}
+        self.output = self.root / "timeline.xml"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_fractional_rates_use_xmeml_ntsc_flag(self):
+        self.assertEqual(xmeml_rate(Fraction(30000, 1001)), (30, True))
+        self.assertEqual(xmeml_rate(Fraction(25, 1)), (25, False))
+        with self.assertRaises(ValueError):
+            xmeml_rate(Fraction(24000, 1000))
+
+    def test_exports_fcp7_xmeml_video_audio_tracks(self):
+        root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
+        self.assertEqual(root.tag, "xmeml")
+        self.assertEqual(root.get("version"), "5")
+        self.assertEqual(len(root.findall("./sequence/media/video/track/clipitem")), 2)
+        self.assertEqual(len(root.findall("./sequence/media/audio/track/clipitem")), 2)
+        self.assertEqual(root.findtext("./sequence/duration"), "100")
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[2]/in"), "50")
+
+    def test_export_without_audio_has_no_audio_track(self):
+        media = {**self.media, "has_audio": False, "audio_channels": 0}
+        root = ET.fromstring(build_xmeml(self.plan, self.source, media))
+        self.assertIsNone(root.find("./sequence/media/audio"))
+
+    def test_generated_xml_passes_independent_preflight(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        result = validate_xmeml(self.output, self.source)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["clip_count"], 2)
+        self.assertEqual(result["sequence_duration_seconds"], 4.0)
+
+    def test_rejects_source_gap(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.04},
+        ]}
+        with self.assertRaises(ValueError):
+            build_xmeml(plan, self.source, self.media)
+
+    def test_rejects_unreviewed_segment(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "decision": "CUT"},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaises(ValueError):
+            build_xmeml(plan, self.source, self.media)
+
+    def test_preflight_rejects_gap_in_timeline(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        tree = ET.parse(self.output)
+        tree.find("./sequence/media/video/track/clipitem[2]/start").text = "51"
+        tree.write(self.output, encoding="utf-8", xml_declaration=True)
+        with self.assertRaisesRegex(ValueError, "gap, overlap"):
+            validate_xmeml(self.output)
+
+    def test_preflight_rejects_missing_media(self):
+        self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+        self.source.unlink()
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            validate_xmeml(self.output)
+
+
+if __name__ == "__main__":
+    unittest.main()
