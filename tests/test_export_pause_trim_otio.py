@@ -61,7 +61,8 @@ class PauseTrimProposalTests(unittest.TestCase):
 
     def test_rejects_candidate_without_human_review_flag(self):
         bad = {"source_duration": 10, "segments": [{
-            "requires_human_review": True, "pause_review_candidates": [{
+            "requires_human_review": True, "source_in": 0, "source_out": 10,
+            "pause_review_candidates": [{
                 "start": 2, "end": 3, "suggested_action": "REVIEW_POSSIBLE_TRIM"
             }]
         }]}
@@ -70,7 +71,7 @@ class PauseTrimProposalTests(unittest.TestCase):
 
     def test_rejects_overlapping_candidates(self):
         bad = {"source_duration": 10, "segments": [{
-            "requires_human_review": True,
+            "requires_human_review": True, "source_in": 0, "source_out": 10,
             "pause_review_candidates": [
                 {"start": 2, "end": 4, "suggested_action": "REVIEW_POSSIBLE_TRIM", "requires_human_review": True},
                 {"start": 3, "end": 5, "suggested_action": "REVIEW_POSSIBLE_TRIM", "requires_human_review": True},
@@ -81,7 +82,7 @@ class PauseTrimProposalTests(unittest.TestCase):
 
     def test_rejects_proposal_that_would_remove_entire_source(self):
         bad = {"source_duration": 10, "segments": [{
-            "requires_human_review": True,
+            "requires_human_review": True, "source_in": 0, "source_out": 10,
             "pause_review_candidates": [
                 {"start": 0, "end": 10, "suggested_action": "REVIEW_POSSIBLE_TRIM", "requires_human_review": True}
             ]
