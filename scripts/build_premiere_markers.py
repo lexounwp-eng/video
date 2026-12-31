@@ -132,7 +132,7 @@ def main() -> int:
         report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
-        parser.exit(2, f"Error: {exc}\\n")
+        parser.exit(2, f"Error: {exc}\n")
     print(f"Created {result['marker_count']} review markers: {args.output}")
     return 0
 
