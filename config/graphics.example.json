@@ -1,0 +1,12 @@
+{
+  "callouts": [
+    {
+      "start": 2.0,
+      "end": 5.0,
+      "title": "عنوان کوتاه",
+      "body": "توضیح تکمیلی",
+      "position": "top",
+      "accent_color": "&H0000D7FF"
+    }
+  ]
+}
