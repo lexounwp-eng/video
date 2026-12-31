@@ -625,6 +625,11 @@ class PremiereXmemlTests(unittest.TestCase):
                          "A2 Music - music.wav")
         self.assertEqual(root.findtext("./sequence/media/audio/track[4]/clipitem/name"),
                          "A2 SFX - music.wav")
+        first_a2_file = root.find("./sequence/media/audio/track[3]/clipitem/file")
+        second_a2_file = root.find("./sequence/media/audio/track[4]/clipitem/file")
+        self.assertEqual(first_a2_file.get("id"), second_a2_file.get("id"))
+        self.assertTrue(first_a2_file.findtext("pathurl"))
+        self.assertIsNone(second_a2_file.findtext("pathurl"))
         self.assertEqual(root.findtext("./sequence/media/audio/track[3]/clipitem/start"), "0")
         self.assertEqual(root.findtext("./sequence/media/audio/track[4]/clipitem/start"), "50")
         self.assertEqual(

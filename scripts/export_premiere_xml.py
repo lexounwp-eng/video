@@ -575,12 +575,18 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
         for channel_index in (1, 2):
             channel = ET.SubElement(group, "channel")
             ET.SubElement(channel, "index").text = str(channel_index)
+    a2_file_ids = {}
     for lane_index, audio_clip in enumerate(a2_clips, 1):
         lane = ET.SubElement(audio_node, "track")
         source_path_a2 = Path(audio_clip["source_path"])
-        source_meta = a2_media_by_path[str(source_path_a2)]
+        source_key = str(source_path_a2)
+        source_meta = a2_media_by_path[source_key]
         source_duration_frames = seconds_to_frames(source_meta["duration"], rate)
-        file_id = f"file-a2-{lane_index}"
+        file_id = a2_file_ids.get(source_key)
+        declare_file = file_id is None
+        if declare_file:
+            file_id = f"file-a2-source-{len(a2_file_ids) + 1}"
+            a2_file_ids[source_key] = file_id
         clip_node = ET.SubElement(lane, "clipitem", {"id": f"clipitem-a2-{lane_index}"})
         role_label = "Music" if audio_clip["role"] == "music" else "SFX"
         ET.SubElement(clip_node, "name").text = f"A2 {role_label} - {source_path_a2.name}"
@@ -592,9 +598,12 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
         ET.SubElement(clip_node, "in").text = str(audio_clip["source_in_frame"])
         ET.SubElement(clip_node, "out").text = str(audio_clip["source_out_frame"])
         file_node = ET.SubElement(clip_node, "file")
-        add_audio_file_metadata(
-            file_node, source_path_a2, file_id, source_duration_frames, rate, source_meta
-        )
+        if declare_file:
+            add_audio_file_metadata(
+                file_node, source_path_a2, file_id, source_duration_frames, rate, source_meta
+            )
+        else:
+            file_node.set("id", file_id)
         source_track = ET.SubElement(clip_node, "sourcetrack")
         ET.SubElement(source_track, "mediatype").text = "audio"
         ET.SubElement(source_track, "trackindex").text = "1"

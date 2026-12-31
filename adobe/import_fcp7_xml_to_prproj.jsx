@@ -103,6 +103,7 @@
         }
 
         var expectedA2ClipCount = (xmlText.match(/id=["']clipitem-a2-/g) || []).length;
+        var expectedOriginalAudioClipCount = (xmlText.match(/id=["']clipitem-audio-/g) || []).length;
         if (expectedA2ClipCount > 0) {
             if (!sequence.audioTracks || typeof sequence.audioTracks.numTracks !== "number") {
                 fail("Premiere imported the video, but its audio tracks could not be inspected. A2 audio verification failed.");
@@ -116,8 +117,8 @@
                     importedAudioClipCount += importedAudioTrack.clips.numItems;
                 }
             }
-            if (importedAudioClipCount < expectedA2ClipCount) {
-                fail("Premiere created the sequence, but fewer audio clips were detected than the XML A2 lanes declared. Check audio media relinking before treating the import as complete.");
+            if (importedAudioClipCount < expectedA2ClipCount + expectedOriginalAudioClipCount) {
+                fail("Premiere created the sequence, but fewer audio clips were detected than the XML declared for A1 and A2. Check audio media relinking before treating the import as complete.");
                 return;
             }
         }
