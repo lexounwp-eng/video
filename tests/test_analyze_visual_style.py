@@ -127,6 +127,13 @@ class VisualStyleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite"):
             descriptor_distance(descriptor, invalid)
 
+    def test_sequence_alignment_rejects_boolean_or_string_duration_metadata(self):
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        for start, end in ((False, 1.0), (0.0, "1.0")):
+            items = [{"scene": 1, "timestamp": 0.5, "start": start, "end": end}]
+            with self.subTest(start=start, end=end), self.assertRaisesRegex(ValueError, "must be numeric"):
+                align_visual_sequences(items, items, [descriptor], [descriptor])
+
     def test_sequence_alignment_rejects_partial_duration_metadata(self):
         source = [
             {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0},

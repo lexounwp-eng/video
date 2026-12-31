@@ -128,10 +128,11 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         durations = []
         previous_end = None
         for index, item in enumerate(items, 1):
-            try:
-                start, end = float(item["start"]), float(item["end"])
-            except (TypeError, ValueError) as exc:
-                raise ValueError(f"Shot {index} has invalid duration metadata.") from exc
+            start_value, end_value = item.get("start"), item.get("end")
+            if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
+                    or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
+                raise ValueError(f"Shot {index} duration metadata must be numeric.")
+            start, end = float(start_value), float(end_value)
             if (not math.isfinite(start) or not math.isfinite(end)
                     or start < 0 or end <= start):
                 raise ValueError(f"Shot {index} has invalid finite duration metadata.")
