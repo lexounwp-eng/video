@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Export a Premiere-compatible Final Cut Pro 7 XML (XMEML v5) review timeline."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+
+
+def parse_rate(value: str) -> Fraction:
+    try:
+        rate = Fraction(value)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"Invalid frame rate: {value}") from exc
+    if rate <= 0 or rate > 120:
+        raise ValueError(f"Unsupported frame rate: {value}")
+    return rate
+
+
+def xmeml_rate(rate: Fraction) -> tuple[int, bool]:
+    fractional = {
+        Fraction(24000, 1001): 24,
+        Fraction(30000, 1001): 30,
+        Fraction(60000, 1001): 60,
+    }
+    if rate in fractional:
+        return fractional[rate], True
+    if rate.denominator != 1:
+        raise ValueError(f"XMEML cannot safely represent this frame rate: {rate}")
+    return rate.numerator, False
+
+
+def seconds_to_frames(seconds: float, rate: Fraction) -> int:
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("Timeline times must be finite and non-negative.")
+    return int(round(seconds * float(rate)))
+
+
+def add_rate(parent: ET.Element, rate: Fraction) -> None:
+    timebase, ntsc = xmeml_rate(rate)
+    node = ET.SubElement(parent, "rate")
+    ET.SubElement(node, "timebase").text = str(timebase)
+    ET.SubElement(node, "ntsc").text = "TRUE" if ntsc else "FALSE"
+
+
+def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
+    sample = ET.SubElement(parent, "samplecharacteristics")
+    add_rate(sample, media["rate"])
+    ET.SubElement(sample, "width").text = str(media["width"])
+    ET.SubElement(sample, "height").text = str(media["height"])
+    ET.SubElement(sample, "anamorphic").text = "FALSE"
+    ET.SubElement(sample, "pixelaspectratio").text = "square"
+    ET.SubElement(sample, "fielddominance").text = "none"
+
+
+def probe_media(source: Path) -> dict:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "ffprobe media query failed.")
+    try:
+        data = json.loads(result.stdout)
+        if not isinstance(data, dict) or not isinstance(data.get("streams"), list):
+            raise ValueError("ffprobe returned an invalid stream list.")
+        streams = [item for item in data["streams"] if isinstance(item, dict)]
+        video = next((item for item in streams if item.get("codec_type") == "video"
+                      and not (item.get("disposition") or {}).get("attached_pic", 0)), None)
+        if video is None:
+            raise ValueError("Source has no usable video stream.")
+        audio = next((item for item in streams if item.get("codec_type") == "audio"), None)
+        rate_text = video.get("avg_frame_rate")
+        if not rate_text or rate_text == "0/0":
+            rate_text = video.get("r_frame_rate")
+        rate = parse_rate(rate_text)
+        xmeml_rate(rate)
+        fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
+        try:
+            duration = float(video.get("duration"))
+        except (TypeError, ValueError):
+            duration = float(fmt.get("duration"))
+        width, height = int(video["width"]), int(video["height"])
+        if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+            raise ValueError("Source media metadata is invalid.")
+        audio_channels = int(audio.get("channels", 2)) if audio else 0
+        if audio and audio_channels <= 0:
+            raise ValueError("Source audio channel count must be positive.")
+        return {"rate": rate, "duration": duration, "width": width, "height": height,
+                "has_audio": audio is not None, "audio_channels": audio_channels}
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read source media metadata: {exc}") from exc
+
+
+def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
+    if not isinstance(plan, dict):
+        raise ValueError("Edit plan must be a JSON object.")
+    rate = media.get("rate")
+    if not isinstance(rate, Fraction):
+        raise ValueError("A rational source frame rate is required.")
+    timebase, ntsc = xmeml_rate(rate)
+    duration = float(media.get("duration", 0))
+    width, height = int(media.get("width", 0)), int(media.get("height", 0))
+    if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+        raise ValueError("Source media metadata is invalid.")
+    expected_frames = seconds_to_frames(duration, rate)
+    try:
+        plan_duration = float(plan["source_duration"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Edit plan must include source_duration.") from exc
+    if not math.isfinite(plan_duration) or seconds_to_frames(plan_duration, rate) != expected_frames:
+        raise ValueError("Edit plan duration does not match source media at frame precision.")
+    segments = plan.get("segments")
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("Edit plan must contain a non-empty segments list.")
+
+    clips = []
+    source_cursor = 0
+    timeline_cursor = 0
+    for number, segment in enumerate(segments, 1):
+        if not isinstance(segment, dict):
+            raise ValueError(f"Segment {number} must be an object.")
+        if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
+            raise ValueError(f"Segment {number} is not marked for mandatory human review.")
+        try:
+            start = seconds_to_frames(float(segment["source_in"]), rate)
+            end = seconds_to_frames(float(segment["source_out"]), rate)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Segment {number} has invalid source timing.") from exc
+        if start != source_cursor or end <= start or end > expected_frames:
+            raise ValueError(f"Segment {number} has a gap, overlap, or out-of-range source interval.")
+        length = end - start
+        clips.append({"number": number, "start": start, "end": end,
+                      "timeline_start": timeline_cursor, "timeline_end": timeline_cursor + length})
+        source_cursor = end
+        timeline_cursor += length
+    if source_cursor != expected_frames or timeline_cursor != expected_frames:
+        raise ValueError("Review timeline must preserve complete source coverage.")
+
+    source_name = Path(str(plan.get("source_file") or source_path.name)).name
+    source_uri = source_path.resolve().as_uri()
+    root = ET.Element("xmeml", {"version": "5"})
+    sequence = ET.SubElement(root, "sequence", {"id": "sequence-1"})
+    ET.SubElement(sequence, "name").text = f"{Path(source_name).stem} - Review"
+    ET.SubElement(sequence, "duration").text = str(expected_frames)
+    add_rate(sequence, rate)
+    timecode = ET.SubElement(sequence, "timecode")
+    add_rate(timecode, rate)
+    ET.SubElement(timecode, "string").text = "00:00:00:00"
+    ET.SubElement(timecode, "frame").text = "0"
+    ET.SubElement(timecode, "displayformat").text = "NDF"
+
+    media_node = ET.SubElement(sequence, "media")
+    video = ET.SubElement(media_node, "video")
+    video_format = ET.SubElement(video, "format")
+    add_sample_characteristics(video_format, media)
+    video_track = ET.SubElement(video, "track")
+    for item in clips:
+        clip = ET.SubElement(video_track, "clipitem", {"id": f"clipitem-video-{item['number']}"})
+        ET.SubElement(clip, "name").text = f"REVIEW {item['number']:03d} - {source_name}"
+        ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
+        add_rate(clip, rate)
+        ET.SubElement(clip, "start").text = str(item["timeline_start"])
+        ET.SubElement(clip, "end").text = str(item["timeline_end"])
+        ET.SubElement(clip, "in").text = str(item["start"])
+        ET.SubElement(clip, "out").text = str(item["end"])
+        file_node = ET.SubElement(clip, "file", {"id": "file-source"})
+        ET.SubElement(file_node, "name").text = source_name
+        ET.SubElement(file_node, "pathurl").text = source_uri
+        ET.SubElement(file_node, "duration").text = str(expected_frames)
+        add_rate(file_node, rate)
+        file_media = ET.SubElement(file_node, "media")
+        file_video = ET.SubElement(file_media, "video")
+        add_sample_characteristics(file_video, media)
+        if media.get("has_audio"):
+            file_audio = ET.SubElement(file_media, "audio")
+            audio_sample = ET.SubElement(file_audio, "samplecharacteristics")
+            ET.SubElement(audio_sample, "depth").text = "16"
+            ET.SubElement(audio_sample, "samplerate").text = "48000"
+        sourcetrack = ET.SubElement(clip, "sourcetrack")
+        ET.SubElement(sourcetrack, "mediatype").text = "video"
+        ET.SubElement(sourcetrack, "trackindex").text = "1"
+        ET.SubElement(clip, "enabled").text = "TRUE"
+        ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
+
+    if media.get("has_audio"):
+        audio = ET.SubElement(media_node, "audio")
+        audio_track = ET.SubElement(audio, "track")
+        for item in clips:
+            clip = ET.SubElement(audio_track, "clipitem", {"id": f"clipitem-audio-{item['number']}"})
+            ET.SubElement(clip, "name").text = f"REVIEW {item['number']:03d} - {source_name}"
+            ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
+            add_rate(clip, rate)
+            ET.SubElement(clip, "start").text = str(item["timeline_start"])
+            ET.SubElement(clip, "end").text = str(item["timeline_end"])
+            ET.SubElement(clip, "in").text = str(item["start"])
+            ET.SubElement(clip, "out").text = str(item["end"])
+            ET.SubElement(clip, "file", {"id": "file-source"})
+            sourcetrack = ET.SubElement(clip, "sourcetrack")
+            ET.SubElement(sourcetrack, "mediatype").text = "audio"
+            ET.SubElement(sourcetrack, "trackindex").text = "1"
+            ET.SubElement(clip, "enabled").text = "TRUE"
+            ET.SubElement(clip, "duration").text = str(item["end"] - item["start"])
+    ET.indent(root, space="  ")
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if not shutil.which("ffprobe"):
+        print("ffprobe must be available on PATH.", file=sys.stderr)
+        return 2
+    if not args.input.is_file():
+        print(f"Source video not found: {args.input}", file=sys.stderr)
+        return 2
+    try:
+        plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+        xml = build_xmeml(plan, args.input, probe_media(args.input))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(xml, encoding="utf-8")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Premiere-compatible FCP7 XML review timeline: {args.output.resolve()}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
