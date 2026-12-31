@@ -111,6 +111,42 @@ class PremiereXmemlTests(unittest.TestCase):
             media = probe_media(self.source)
         self.assertEqual(media["rate"], Fraction(30, 1))
 
+    def test_probe_media_detects_progressive_when_ffprobe_field_order_is_unknown(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"30/1",'
+            '"duration":"4.0","width":1920,"height":1080,'
+            '"sample_aspect_ratio":"1:1","field_order":"unknown"}],'
+            '"format":{"duration":"4.0"}}'
+        )
+        probe = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        idet = SimpleNamespace(
+            returncode=0, stdout="",
+            stderr="[Parsed_idet_0] Multi frame detection: TFF: 0 BFF: 0 Progressive: 1000 Undetermined: 0",
+        )
+        with patch("export_premiere_xml.shutil.which", return_value="ffmpeg"), patch(
+                "export_premiere_xml.subprocess.run", side_effect=[probe, idet]) as run:
+            media = probe_media(self.source)
+        self.assertEqual(media["field_dominance"], "none")
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("idet", run.call_args.args[0])
+
+    def test_probe_media_rejects_inconclusive_unknown_field_order(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"30/1",'
+            '"duration":"4.0","width":1920,"height":1080,'
+            '"sample_aspect_ratio":"1:1","field_order":"unknown"}],'
+            '"format":{"duration":"4.0"}}'
+        )
+        probe = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        idet = SimpleNamespace(
+            returncode=0, stdout="",
+            stderr="[Parsed_idet_0] Multi frame detection: TFF: 0 BFF: 0 Progressive: 0 Undetermined: 1000",
+        )
+        with patch("export_premiere_xml.shutil.which", return_value="ffmpeg"), patch(
+                "export_premiere_xml.subprocess.run", side_effect=[probe, idet]):
+            with self.assertRaisesRegex(ValueError, "mixed or inconclusive"):
+                probe_media(self.source)
+
     def test_probe_media_rejects_multiple_audio_streams(self):
         payload = (
             '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -125,6 +126,40 @@ def parse_field_dominance(value: str | None) -> str:
     raise ValueError(f"Unsupported or unknown source field order: {value}")
 
 
+def detect_field_dominance(source: Path) -> str:
+    """Use FFmpeg idet only when ffprobe cannot identify the scan order."""
+    if not shutil.which("ffmpeg"):
+        raise ValueError("FFmpeg is required to detect unknown source field order.")
+    result = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-i", str(source), "-filter:v", "idet",
+            "-frames:v", "1000", "-an", "-f", "null", "-",
+        ],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    output = (result.stdout or "") + "\\n" + (result.stderr or "")
+    matches = re.findall(
+        r"Multi frame detection:\\s*TFF:\\s*(\\d+)\\s+BFF:\\s*(\\d+)"
+        r"\\s+Progressive:\\s*(\\d+)\\s+Undetermined:\\s*(\\d+)",
+        output, re.IGNORECASE,
+    )
+    if result.returncode and not matches:
+        raise ValueError("FFmpeg could not determine source field order.")
+    if not matches:
+        raise ValueError("FFmpeg field-order detection returned no usable multi-frame result.")
+    tff, bff, progressive, undetermined = map(int, matches[-1])
+    if undetermined == 0 and progressive > 0 and tff == 0 and bff == 0:
+        return "none"
+    if undetermined == 0 and tff > 0 and bff == 0 and progressive == 0:
+        return "upper"
+    if undetermined == 0 and bff > 0 and tff == 0 and progressive == 0:
+        return "lower"
+    raise ValueError(
+        "FFmpeg field-order detection is mixed or inconclusive "
+        f"(TFF={tff}, BFF={bff}, Progressive={progressive}, Undetermined={undetermined})."
+    )
+
+
 def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
     sample = ET.SubElement(parent, "samplecharacteristics")
     add_rate(sample, media["rate"])
@@ -183,7 +218,12 @@ def probe_media(source: Path) -> dict:
         width = _positive_int(video.get("width"), "Source media dimensions are invalid.")
         height = _positive_int(video.get("height"), "Source media dimensions are invalid.")
         pixel_aspect_ratio, anamorphic = parse_pixel_aspect_ratio(video.get("sample_aspect_ratio"))
-        field_dominance = parse_field_dominance(video.get("field_order"))
+        try:
+            field_dominance = parse_field_dominance(video.get("field_order"))
+        except ValueError:
+            if str(video.get("field_order", "")).strip().lower() not in ("unknown", "unspecified", "n/a", ""):
+                raise
+            field_dominance = detect_field_dominance(source)
         if duration <= 0:
             raise ValueError("Source media metadata is invalid.")
         audio_channels = _positive_int(audio.get("channels"), "Source audio channel count is invalid.") if audio else 0
