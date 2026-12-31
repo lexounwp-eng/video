@@ -59,6 +59,16 @@ class EditRhythmTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             percentile([], 0.5)
 
+    def test_percentile_rejects_invalid_fraction(self):
+        for fraction in (True, float("nan"), float("inf"), -0.1, 1.1, "0.5", 10**400):
+            with self.subTest(fraction=fraction), self.assertRaises(ValueError):
+                percentile([1, 2, 3], fraction)
+
+    def test_percentile_rejects_non_finite_or_non_numeric_values(self):
+        for value in (True, float("nan"), float("inf"), "2", 10**400):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                percentile([1, value, 3], 0.5)
+
 
     def test_rejects_gap(self):
         bad = {**self.source, "scenes": [

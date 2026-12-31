@@ -74,10 +74,16 @@ def summarize(report: dict, label: str) -> dict:
 
 
 def percentile(values: list[float], fraction: float) -> float:
-    """Return a linearly interpolated percentile for a non-empty numeric list."""
-    if not values or not 0 <= fraction <= 1:
+    """Return a linearly interpolated percentile for a non-empty finite numeric list."""
+    normalized_fraction = _finite_number(
+        fraction, "Percentile fraction must be finite and between zero and one."
+    )
+    if not values or normalized_fraction < 0 or normalized_fraction > 1:
         raise ValueError("Percentile requires values and a fraction between zero and one.")
-    ordered = sorted(values)
+    ordered = sorted(
+        _finite_number(value, "Percentile values must be finite numeric values.")
+        for value in values
+    )
     position = (len(ordered) - 1) * fraction
     lower = math.floor(position)
     upper = math.ceil(position)
