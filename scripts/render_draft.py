@@ -342,6 +342,9 @@ def main() -> int:
     audio_mode_used = args.audio_normalization
     has_source_audio = any(stream.get("codec_type") == "audio"
                            for stream in source_metadata.get("streams", []))
+    if not has_source_audio and args.audio_normalization != "off":
+        audio_mode_used = "skipped_no_audio"
+        audio_filter = None
     if args.audio_normalization == "loudnorm-two-pass" and has_source_audio:
         try:
             audio_measurements = measure_loudnorm(source, args.target_lufs, args.true_peak)
