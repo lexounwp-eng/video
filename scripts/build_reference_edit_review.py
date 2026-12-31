@@ -39,11 +39,27 @@ def strict_number(value, label: str) -> float:
     return float(value)
 
 
+def require_object(value, label: str) -> dict:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object.")
+    return value
+
+
 def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
+    edit_plan = require_object(edit_plan, "Edit plan")
+    rhythm = require_object(rhythm, "Rhythm report")
+    visual = require_object(visual, "Visual report")
+    pacing_guidance = require_object(rhythm.get("pacing_guidance"), "Rhythm pacing_guidance")
+    sequence_metadata = require_object(visual.get("sequence_alignment"), "Visual sequence_alignment")
+    rhythm_difference = require_object(rhythm.get("difference", {}), "Rhythm difference")
+    reference_stats = require_object(
+        pacing_guidance.get("reference_shot_duration_seconds", {}),
+        "Reference shot-duration statistics",
+    )
     segments = edit_plan.get("segments")
     visual_matches = visual.get("matches")
-    pacing = rhythm.get("pacing_guidance", {}).get("source_scene_guidance")
-    alignment = visual.get("sequence_alignment", {}).get("path")
+    pacing = pacing_guidance.get("source_scene_guidance")
+    alignment = sequence_metadata.get("path")
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain a non-empty segments list.")
     if not isinstance(visual_matches, list) or not isinstance(pacing, list) or not isinstance(alignment, list):
@@ -208,8 +224,6 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     expected = set(range(1, len(segments) + 1))
     if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
         raise ValueError("Review report scene coverage does not exactly match the edit plan.")
-    rhythm_difference = rhythm.get("difference", {})
-    reference_stats = rhythm.get("pacing_guidance", {}).get("reference_shot_duration_seconds", {})
     def optional_metric(container: dict, key: str, label: str):
         value = container.get(key)
         if value is None:
@@ -229,7 +243,6 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     }
     if any(value is not None and value < 0 for value in reference_benchmark.values()):
         raise ValueError("Reference shot-duration benchmarks cannot be negative.")
-    sequence_metadata = visual.get("sequence_alignment", {})
     duration_aware = sequence_metadata.get("duration_aware")
     if duration_aware is not None and not isinstance(duration_aware, bool):
         raise ValueError("Sequence-alignment duration_aware must be boolean.")

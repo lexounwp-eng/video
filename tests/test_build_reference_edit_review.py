@@ -226,6 +226,35 @@ class ReferenceEditReviewTests(unittest.TestCase):
             build_review(self.plan, self.rhythm, visual)
 
 
+
+    def test_rejects_non_object_nested_report_sections(self):
+        cases = (
+            ("rhythm pacing", self.rhythm, {"pacing_guidance": []}, self.visual, "pacing_guidance"),
+            ("visual alignment", self.rhythm, {}, {**self.visual, "sequence_alignment": []}, "sequence_alignment"),
+            ("rhythm difference", {**self.rhythm, "difference": []}, None, self.visual, "difference"),
+            ("reference stats", self.rhythm, None, self.visual, "Reference shot-duration statistics"),
+        )
+        for label, rhythm, override, visual, message in cases:
+            with self.subTest(label=label):
+                if override is not None:
+                    rhythm = {**rhythm, **override}
+                elif label == "reference stats":
+                    rhythm = {**rhythm, "pacing_guidance": {
+                        **rhythm["pacing_guidance"], "reference_shot_duration_seconds": []
+                    }}
+                with self.assertRaisesRegex(ValueError, message):
+                    build_review(self.plan, rhythm, visual)
+
+    def test_rejects_non_object_top_level_reports(self):
+        for label, plan, rhythm, visual in (
+            ("edit", [], self.rhythm, self.visual),
+            ("rhythm", self.plan, [], self.visual),
+            ("visual", self.plan, self.rhythm, []),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(ValueError, "must be a JSON object"):
+                    build_review(plan, rhythm, visual)
+
     def test_rejects_alignment_distances_outside_unit_interval(self):
         for field, value in (("visual_distance", 1.01),
                              ("relative_duration_distance", -0.01),
