@@ -335,6 +335,7 @@ class StudioWindow(QMainWindow):
         self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
         self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
         self.tool_process.finished.connect(self._tool_process_finished)
+        self.tool_process.errorOccurred.connect(self._tool_process_error)
         self.tool_process.start()
         self._log("نصب Runtime محلی Node.js شروع شد.")
 
@@ -367,6 +368,7 @@ class StudioWindow(QMainWindow):
         self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
         self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
         self.tool_process.finished.connect(self._tool_process_finished)
+        self.tool_process.errorOccurred.connect(self._tool_process_error)
         self.tool_process.start()
 
     def _launch_remotion(self) -> None:
@@ -386,6 +388,13 @@ class StudioWindow(QMainWindow):
             )
             return
         self._start_project_npm(["run", "dev"])
+
+    def _tool_process_error(self, error: QProcess.ProcessError) -> None:
+        self.tool_action_after_finish = None
+        self.tool_progress.setRange(0, 100)
+        self.tool_progress.setValue(0)
+        self._log(f"خطای اجرای ابزار داخلی: {error}")
+        self._check_toolchain()
 
     def _tool_process_finished(self, exit_code: int, exit_status: QProcess.ExitStatus) -> None:
         action = self.tool_action_after_finish
@@ -710,7 +719,11 @@ class StudioWindow(QMainWindow):
             if manifest.is_file():
                 try:
                     data = json.loads(manifest.read_text(encoding="utf-8"))
-                    rows.append(f"{session.name}\n  وضعیت: {'موفق' if data.get('success') else 'در حال اجرا/ناموفق'} | مدت: {data.get('duration_seconds', '—')} ثانیه\n  منابع: {len(data.get('sources', []))} خام | رفرنس: {len(data.get('references', []))}\n")
+                    settings = data.get("settings", {})
+                    output = ""
+                    if isinstance(settings, dict) and settings.get("width") and settings.get("height"):
+                        output = f"\n  خروجی: {settings.get('profile', '—')} | {settings['width']}×{settings['height']}"
+                    rows.append(f"{session.name}\n  وضعیت: {'موفق' if data.get('success') else 'در حال اجرا/ناموفق'} | مدت: {data.get('duration_seconds', '—')} ثانیه\n  منابع: {len(data.get('sources', []))} خام | رفرنس: {len(data.get('references', []))}" + output + "\n")
                 except (OSError, json.JSONDecodeError):
                     rows.append(session.name)
         self.report_text.setPlainText("\n".join(rows) if rows else "هنوز گزارشی ثبت نشده است.")
