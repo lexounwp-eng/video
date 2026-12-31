@@ -269,6 +269,8 @@ class StudioWindow(QMainWindow):
         move_down.clicked.connect(lambda: self._move_timeline_clip("down"))
         reset_review = QPushButton("بازگردانی به بررسی")
         reset_review.clicked.connect(lambda: self._set_timeline_review_status("pending"))
+        export_timeline = QPushButton("ساخت پروژه تدوین Premiere")
+        export_timeline.clicked.connect(self._export_edited_timeline_to_premiere)
         export_reviews = QPushButton("خروجی وضعیت بازبینی برای Premiere")
         export_reviews.clicked.connect(self._export_timeline_review_markers)
         open_folder = QPushButton("باز کردن پوشه پروژه‌های تدوین")
@@ -279,6 +281,7 @@ class StudioWindow(QMainWindow):
         actions.addWidget(move_up)
         actions.addWidget(move_down)
         actions.addWidget(reset_review)
+        actions.addWidget(export_timeline)
         actions.addWidget(export_reviews)
         actions.addWidget(open_folder)
         actions.addStretch()
@@ -378,6 +381,47 @@ class StudioWindow(QMainWindow):
             self.timeline_project_path = None
             self.timeline_project = None
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
+
+
+    def _export_edited_timeline_to_premiere(self) -> None:
+        if not self.timeline_project_path or not self.timeline_project_path.is_file() or not self.timeline_project:
+            QMessageBox.information(self, "خروجی Premiere", "ابتدا آخرین تایم‌لاین را بارگذاری کنید.")
+            return
+        if self.tool_process and self.tool_process.state() != QProcess.NotRunning:
+            QMessageBox.information(self, "ابزار فعال", "ابتدا اجرای ابزار فعلی تمام شود.")
+            return
+        sources = self.timeline_project.get("sources", [])
+        source_path = Path(sources[0].get("path", "")) if sources and isinstance(sources[0], dict) else None
+        if not source_path or not source_path.is_file():
+            QMessageBox.warning(self, "ویدئوی خام موجود نیست", "مسیر منبع ویدئو در پروژه پیدا نشد.")
+            return
+        python = self.root / "tools" / "python310" / "python.exe"
+        if not python.is_file():
+            QMessageBox.warning(self, "Python پروژه‌ای موجود نیست", "Runtime داخل tools/python310 پیدا نشد.")
+            return
+        exporter = self.root / "scripts" / "export_premiere_xml.py"
+        if not exporter.is_file():
+            QMessageBox.warning(self, "ابزار خروجی موجود نیست", str(exporter))
+            return
+        output = self.timeline_project_path.with_name(
+            self.timeline_project_path.stem.replace("_timeline_project", "_edited_premiere") + ".xml"
+        )
+        self.timeline_premiere_output = output
+        self.tool_process = QProcess(self)
+        self.tool_action_after_finish = "timeline_premiere_export"
+        self.tool_progress.setRange(0, 0)
+        self.tool_process.setWorkingDirectory(str(self.root))
+        self.tool_process.setProgram(str(python))
+        self.tool_process.setArguments([
+            str(exporter), "--timeline", str(self.timeline_project_path),
+            "--input", str(source_path), "--output", str(output),
+        ])
+        self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
+        self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
+        self.tool_process.finished.connect(self._tool_process_finished)
+        self.tool_process.errorOccurred.connect(self._tool_process_error)
+        self.tool_process.start()
+        self._log("ساخت توالی Premiere از نسخه ویرایش‌شده تایم‌لاین شروع شد.")
 
     def _export_timeline_review_markers(self) -> None:
         if not self.timeline_project_path or not self.timeline_project_path.is_file():
@@ -653,7 +697,15 @@ class StudioWindow(QMainWindow):
                     f"فایل‌های JSON و TSV نشانگرهای بازبینی ساخته شدند:\n{output}\n\nوضعیت تأیید/رد منتقل شده؛ هیچ برشی اعمال نشده است."
                 )
                 self._open_path(output.parent)
-        elif not success and action == "timeline_review_export":
+        elif success and action == "timeline_premiere_export":
+            output = getattr(self, "timeline_premiere_output", None)
+            if output and output.is_file():
+                QMessageBox.information(
+                    self, "پروژه Premiere آماده شد",
+                    f"توالی قابل ویرایش از ترتیب فعلی تایم‌لاین ساخته شد:\\n{output}\\n\\nتصویر و صدای اصلی در لایه‌های جداگانه قرار دارند."
+                )
+                self._open_path(output.parent)
+        elif not success and action in {"timeline_review_export", "timeline_premiere_export"}:
             QMessageBox.warning(self, "ساخت خروجی Premiere ناموفق بود",
                                 "گزارش خطا را در بخش گزارش‌ها و سوابق بررسی کنید.")
 
