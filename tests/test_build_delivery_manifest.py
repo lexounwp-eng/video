@@ -105,6 +105,26 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertEqual(manifest["summary"]["stale"], 1)
         self.assertFalse(manifest["ready"])
 
+    def test_empty_required_artifact_is_not_available(self):
+        path = self.touch("Out/Analysis/transcript/source.json")
+        path.write_bytes(b"")
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+        )
+        artifact = next(item for item in manifest["artifacts"]
+                        if item["name"] == "Whisper transcript (JSON)")
+        self.assertEqual(artifact["status"], "empty")
+        self.assertIn("Whisper transcript (JSON)", manifest["required_missing"])
+        self.assertEqual(manifest["summary"]["empty"], 1)
+        self.assertFalse(manifest["ready"])
+
+    def test_rejects_invalid_run_start_timestamp(self):
+        for value in (float("nan"), float("inf"), 0, True, "123"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "Run start timestamp"):
+                    build_manifest(self.workspace, self.source, run_started_at=value)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
