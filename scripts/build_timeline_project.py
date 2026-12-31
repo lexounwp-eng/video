@@ -257,6 +257,10 @@ def review_decisions_payload(project: dict) -> dict:
                     "status": clip.get("review_status", "pending"),
                     "reviewed_at": clip.get("reviewed_at"),
                     "note": clip.get("review_note", ""),
+                    "source_in_frame": clip.get("source_in_frame"),
+                    "source_out_frame": clip.get("source_out_frame"),
+                    "timeline_in_frame": clip.get("timeline_in_frame"),
+                    "timeline_out_frame": clip.get("timeline_out_frame"),
                 })
     return {
         "schema": "kaveh-video-review-decisions",
@@ -305,6 +309,10 @@ def apply_review_decisions(project: dict, payload: dict) -> dict:
         for clip in track.get("clips", []):
             item = lookup.get((track.get("id"), clip.get("id")))
             if item and clip.get("requires_human_review") is True:
+                for timing_key in ("source_in_frame", "source_out_frame",
+                                   "timeline_in_frame", "timeline_out_frame"):
+                    if item.get(timing_key) != clip.get(timing_key):
+                        raise ValueError("Review decision no longer matches the original timeline item.")
                 clip["review_status"] = item["status"]
                 clip["reviewed_at"] = item["reviewed_at"]
                 clip["review_note"] = item["note"].strip()
