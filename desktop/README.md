@@ -58,3 +58,5 @@ The production screen exposes the pipeline's crop-or-pad fit mode and optional l
 
 ## Internal multitrack timeline
 Each full analysis run now writes `Out/Analysis/edit_plan/<source>_timeline_project.json`. The versioned project stores frame-indexed video clips, linked original-audio clips, cleaned Persian subtitle cues, review markers, and reserved graphics/music tracks. Open the **تایم‌لاین تدوین** tab and choose **بارگذاری آخرین تایم‌لاین** to inspect the latest project. This is a review/inspection surface, not a full non-linear editor yet; source intervals remain intact and suggested trims are never applied automatically.
+
+The timeline review tab also supports per-item **approve**, **reject** (with an optional reason), and **return to pending** decisions. Decisions are written back to the timeline JSON with a UTC review timestamp. Approval records editorial review only: it does not apply cuts, change source ranges, or render media.
