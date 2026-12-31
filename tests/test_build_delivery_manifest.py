@@ -224,6 +224,12 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertFalse(artifact["required"])
         self.assertEqual(artifact["status"], "missing")
         self.assertNotIn("Editable After Effects subtitle JSX", manifest["required_missing"])
+        native = next(
+            item for item in manifest["artifacts"]
+            if item["name"] == "After Effects native subtitle project"
+        )
+        self.assertEqual(native["path"], "Out/Delivery/source_AfterEffects_Subtitles.aep")
+        self.assertFalse(native["required"])
 
     def test_manifest_discloses_premiere_interchange_limitations(self):
         manifest = build_manifest(
