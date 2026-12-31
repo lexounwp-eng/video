@@ -419,8 +419,7 @@ class StudioWindow(QMainWindow):
             "session_id": self.session_dir.name,
             "mode": mode,
             "started_at_utc": datetime.now(timezone.utc).isoformat(),
-            "workspace": str(self.root),
-            "application_version": "0.1.0",
+            "application_version": "0.2.0",
             "references": [p.name for p in (self.root / "رفرنس").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
             "sources": [p.name for p in (self.root / "خام").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
             "stages": [],
@@ -580,6 +579,15 @@ class StudioWindow(QMainWindow):
         self._log(f"بسته تشخیصی ساخته شد: {target}")
         QMessageBox.information(self, "آماده شد", "بسته تشخیصی با موفقیت ساخته شد.")
 
+    def _sanitize_diagnostic_data(self, value):
+        if isinstance(value, dict):
+            return {key: self._sanitize_diagnostic_data(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._sanitize_diagnostic_data(item) for item in value]
+        if isinstance(value, str):
+            return value.replace(str(self.root), "<PROJECT_ROOT>")
+        return value
+
     def _upload_diagnostics(self) -> None:
         sessions = self.root / "Out" / "Sessions"
         if not sessions.exists():
@@ -602,12 +610,35 @@ class StudioWindow(QMainWindow):
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
                 for path in session.rglob("*"):
                     if path.is_file():
-                        archive.write(path, path.relative_to(self.root))
+                        relative = path.relative_to(self.root)
+                        if path.suffix.lower() == ".json":
+                            try:
+                                data = json.loads(path.read_text(encoding="utf-8"))
+                                data = self._sanitize_diagnostic_data(data)
+                                archive.writestr(str(relative), json.dumps(data, ensure_ascii=False, indent=2))
+                                continue
+                            except (OSError, UnicodeError, json.JSONDecodeError):
+                                pass
+                        content = path.read_bytes()
+                        if path.suffix.lower() in {".txt", ".log", ".html", ".csv"}:
+                            content = content.decode("utf-8", errors="replace").replace(str(self.root), "<PROJECT_ROOT>").encode("utf-8")
+                        archive.writestr(str(relative), content)
                 analysis = self.root / "Out" / "Analysis"
                 if analysis.exists():
                     for path in analysis.rglob("*"):
                         if path.is_file() and path.suffix.lower() in {".json", ".txt", ".html", ".csv"}:
-                            archive.write(path, path.relative_to(self.root))
+                            relative = path.relative_to(self.root)
+                            if path.suffix.lower() == ".json":
+                                try:
+                                    data = self._sanitize_diagnostic_data(json.loads(path.read_text(encoding="utf-8")))
+                                    archive.writestr(str(relative), json.dumps(data, ensure_ascii=False, indent=2))
+                                    continue
+                                except (OSError, UnicodeError, json.JSONDecodeError):
+                                    pass
+                            content = path.read_bytes()
+                            if path.suffix.lower() in {".txt", ".html", ".csv"}:
+                                content = content.decode("utf-8", errors="replace").replace(str(self.root), "<PROJECT_ROOT>").encode("utf-8")
+                            archive.writestr(str(relative), content)
             payload = archive_path.read_bytes()
             if len(payload) > 25 * 1024 * 1024:
                 raise ValueError("بسته گزارش بزرگ‌تر از 25 مگابایت است؛ ابتدا گزارش‌های قدیمی را آرشیو کنید.")
