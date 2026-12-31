@@ -1,0 +1,77 @@
+{
+  "source": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
+  "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_word_highlight.ass",
+  "subtitle_format": "ass",
+  "graphics_ass": null,
+  "audio_processing": {
+    "mode": "loudnorm",
+    "requested_mode": "loudnorm",
+    "filter": "loudnorm=I=-16:TP=-1.5:LRA=11",
+    "measurements": null,
+    "target_lufs": -16.0,
+    "true_peak_dbtp": -1.5
+  },
+  "output": "E:\\AI Video Editing\\Out\\Drafts\\20260623_133727_draft.mp4",
+  "output_profile": {
+    "width": 1080,
+    "height": 1920,
+    "fit_mode": "crop"
+  },
+  "source_probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 3840,
+        "height": 2160,
+        "side_data_list": [
+          {}
+        ]
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "37.430500",
+      "size": "192398925"
+    }
+  },
+  "render": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1080,
+        "height": 1920
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "37.433333",
+      "size": "37898352"
+    }
+  },
+  "subtitle_style": {
+    "format": "ASS",
+    "source_file": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_word_highlight.ass"
+  },
+  "validation": {
+    "passed": true,
+    "checks": [
+      "video_stream",
+      "dimensions",
+      "duration",
+      "audio_preservation",
+      "non_empty_output"
+    ]
+  }
+}

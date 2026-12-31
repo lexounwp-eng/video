@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "source": {
+    "file_name": "20260623_133727.mp4",
+    "path": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
+    "size_bytes": 192398925,
+    "copied_into_delivery": false
+  },
+  "workspace": "E:\\AI Video Editing",
+  "run_started_at": 1798733828.5974207,
+  "ready": true,
+  "required_missing": [],
+  "summary": {
+    "available": 29,
+    "missing": 1,
+    "stale": 0,
+    "empty": 0,
+    "invalid": 0,
+    "not_requested": 1,
+    "required": 28
+  },
+  "artifacts": [
+    {
+      "name": "Media inventory",
+      "category": "analysis",
+      "path": "Out/Analysis/media_inventory.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 826,
+      "modified_timestamp": 1798733835.3339863,
+      "note": ""
+    },
+    {
+      "name": "Source scene boundaries",
+      "category": "analysis",
+      "path": "Out/Analysis/scenes/20260623_133727_scenes.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 375,
+      "modified_timestamp": 1798733842.7418761,
+      "note": ""
+    },
+    {
+      "name": "Source keyframe manifest",
+      "category": "analysis",
+      "path": "Out/Analysis/keyframes/20260623_133727/keyframes.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 462,
+      "modified_timestamp": 1798733844.8066902,
+      "note": ""
+    },
+    {
+      "name": "Source contact sheet",
+      "category": "analysis",
+      "path": "Out/Analysis/keyframes/20260623_133727/contact_sheet.html",
+      "status": "available",
+      "required": true,
+      "size_bytes": 1307,
+      "modified_timestamp": 1798733844.8452342,
+      "note": ""
+    },
+    {
+      "name": "Audio analysis",
+      "category": "audio",
+      "path": "Out/Analysis/audio/20260623_133727_audio.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 369,
+      "modified_timestamp": 1798733845.1446528,
+      "note": ""
+    },
+    {
+      "name": "Speech and pause map",
+      "category": "audio",
+      "path": "Out/Analysis/audio/20260623_133727_speech_map.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 5219,
+      "modified_timestamp": 1798733852.5770197,
+      "note": ""
+    },
+    {
+      "name": "Whisper transcript (JSON)",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 15709,
+      "modified_timestamp": 1798733852.1489172,
+      "note": ""
+    },
+    {
+      "name": "Whisper transcript (SRT)",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727.srt",
+      "status": "available",
+      "required": true,
+      "size_bytes": 1187,
+      "modified_timestamp": 1798733852.1499178,
+      "note": ""
+    },
+    {
+      "name": "Whisper transcript (TXT)",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727.txt",
+      "status": "available",
+      "required": true,
+      "size_bytes": 778,
+      "modified_timestamp": 1798733852.1489172,
+      "note": ""
+    },
+    {
+      "name": "Clean Persian subtitles",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727_clean.srt",
+      "status": "available",
+      "required": true,
+      "size_bytes": 1267,
+      "modified_timestamp": 1798733852.6148129,
+      "note": ""
+    },
+    {
+      "name": "Subtitle preparation report",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727_clean.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 307,
+      "modified_timestamp": 1798733852.6148129,
+      "note": ""
+    },
+    {
+      "name": "Word-highlight subtitles",
+      "category": "transcript",
+      "path": "Out/Analysis/transcript/20260623_133727_word_highlight.ass",
+      "status": "available",
+      "required": false,
+      "size_bytes": 25464,
+      "modified_timestamp": 1798733852.6536505,
+      "note": "Optional; the renderer falls back to clean SRT."
+    },
+    {
+      "name": "Reviewable edit plan",
+      "category": "edit",
+      "path": "Out/Analysis/edit_plan/20260623_133727_edit_plan.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 6211,
+      "modified_timestamp": 1798733852.691659,
+      "note": ""
+    },
+    {
+      "name": "FCPXML interchange timeline",
+      "category": "interchange",
+      "path": "Out/Analysis/edit_plan/20260623_133727_fcpxml.fcpxml",
+      "status": "available",
+      "required": true,
+      "size_bytes": 942,
+      "modified_timestamp": 1798733852.8857155,
+      "note": "Modern Final Cut Pro XML interchange; not directly importable by Premiere Pro."
+    },
+    {
+      "name": "Premiere FCP7 XML timeline",
+      "category": "adobe",
+      "path": "Out/Analysis/edit_plan/20260623_133727_premiere.xml",
+      "status": "available",
+      "required": true,
+      "size_bytes": 5374,
+      "modified_timestamp": 1798733861.255512,
+      "note": "Legacy Final Cut Pro 7 XML (XMEML v5) for Premiere Pro import; review after import."
+    },
+    {
+      "name": "Premiere review marker sidecar (TSV)",
+      "category": "adobe",
+      "path": "Out/Analysis/edit_plan/20260623_133727_premiere_markers.tsv",
+      "status": "available",
+      "required": true,
+      "size_bytes": 241,
+      "modified_timestamp": 1798733852.7714815,
+      "note": "Optional marker import in the Premiere JSX helper; all trim suggestions remain unapproved."
+    },
+    {
+      "name": "Premiere review marker report (JSON)",
+      "category": "adobe",
+      "path": "Out/Analysis/edit_plan/20260623_133727_premiere_markers.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 485,
+      "modified_timestamp": 1798733852.7714815,
+      "note": "Machine-readable source for the Premiere marker sidecar."
+    },
+    {
+      "name": "OpenTimelineIO review timeline",
+      "category": "adobe",
+      "path": "Out/Analysis/edit_plan/20260623_133727_review.otio",
+      "status": "available",
+      "required": true,
+      "size_bytes": 3259,
+      "modified_timestamp": 1798733861.4317503,
+      "note": ""
+    },
+    {
+      "name": "CMX 3600 review EDL",
+      "category": "adobe",
+      "path": "Out/Analysis/edit_plan/20260623_133727_review.edl",
+      "status": "missing",
+      "required": false,
+      "size_bytes": null,
+      "modified_timestamp": null,
+      "note": "Optional when the source frame rate is unsupported by CMX 3600."
+    },
+    {
+      "name": "Pause-trim proposal timeline",
+      "category": "edit",
+      "path": "Out/Analysis/edit_plan/20260623_133727_pause_trim_proposal.otio",
+      "status": "available",
+      "required": true,
+      "size_bytes": 2795,
+      "modified_timestamp": 1798733861.5445354,
+      "note": "Review-only proposal; no automatic cuts are applied."
+    },
+    {
+      "name": "Reference scene boundaries",
+      "category": "reference",
+      "path": "Out/Analysis/reference/IMG_4087_scenes.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 829,
+      "modified_timestamp": 1798733843.7209122,
+      "note": ""
+    },
+    {
+      "name": "Reference keyframe manifest",
+      "category": "reference",
+      "path": "Out/Analysis/keyframes/IMG_4087_reference/keyframes.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 1601,
+      "modified_timestamp": 1798733844.416904,
+      "note": ""
+    },
+    {
+      "name": "Reference contact sheet",
+      "category": "reference",
+      "path": "Out/Analysis/keyframes/IMG_4087_reference/contact_sheet.html",
+      "status": "available",
+      "required": true,
+      "size_bytes": 2029,
+      "modified_timestamp": 1798733844.455482,
+      "note": ""
+    },
+    {
+      "name": "Shot-rhythm comparison",
+      "category": "reference",
+      "path": "Out/Analysis/edit_plan/20260623_133727_rhythm_comparison.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 2605,
+      "modified_timestamp": 1798733843.7683291,
+      "note": ""
+    },
+    {
+      "name": "Visual-style comparison (JSON)",
+      "category": "reference",
+      "path": "Out/Analysis/edit_plan/20260623_133727_visual_style_comparison.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 3923,
+      "modified_timestamp": 1798733845.029328,
+      "note": ""
+    },
+    {
+      "name": "Visual-style comparison (HTML)",
+      "category": "reference",
+      "path": "Out/Analysis/edit_plan/20260623_133727_visual_style_comparison.html",
+      "status": "available",
+      "required": true,
+      "size_bytes": 4029,
+      "modified_timestamp": 1798733845.0309746,
+      "note": ""
+    },
+    {
+      "name": "Reference edit review (JSON)",
+      "category": "reference",
+      "path": "Out/Analysis/edit_plan/20260623_133727_reference_edit_review.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 9363,
+      "modified_timestamp": 1798733852.7327414,
+      "note": ""
+    },
+    {
+      "name": "Reference edit review (HTML)",
+      "category": "reference",
+      "path": "Out/Analysis/edit_plan/20260623_133727_reference_edit_review.html",
+      "status": "available",
+      "required": true,
+      "size_bytes": 5065,
+      "modified_timestamp": 1798733852.7327414,
+      "note": ""
+    },
+    {
+      "name": "Graphics overlay ASS",
+      "category": "graphics",
+      "path": "Out/Analysis/graphics/20260623_133727_graphics.ass",
+      "status": "not_requested",
+      "required": false,
+      "size_bytes": null,
+      "modified_timestamp": null,
+      "note": ""
+    },
+    {
+      "name": "Rendered draft MP4",
+      "category": "render",
+      "path": "Out/Drafts/20260623_133727_draft.mp4",
+      "status": "available",
+      "required": true,
+      "size_bytes": 37898352,
+      "modified_timestamp": 1798733886.338269,
+      "note": ""
+    },
+    {
+      "name": "Rendered draft verification report",
+      "category": "render",
+      "path": "Out/Drafts/20260623_133727_draft.json",
+      "status": "available",
+      "required": true,
+      "size_bytes": 1791,
+      "modified_timestamp": 1798733886.4774911,
+      "note": ""
+    }
+  ],
+  "limitations": [
+    "All edit decisions remain subject to human review; no automatic cuts are applied.",
+    "FCP7 XML structure, media paths, and source-matched audio metadata are preflighted, but Premiere import must be verified in the installed Premiere version.",
+    "The optional JSX conversion helper uses app.openFCPXML with XMEML v5; Adobe's API reference does not explicitly confirm this dialect, so this path is experimental until tested in Premiere.",
+    "The XMEML exporter supports one audio stream per source file; multiple language/commentary streams are rejected and must be selected or consolidated first.",
+    "Source rotation metadata is reported by preflight, but XMEML does not encode a clip-rotation transform; verify orientation after import in Premiere.",
+    "Unknown or missing source field-order metadata is rejected rather than assumed to be progressive.",
+    "The source and reference media remain in their original local folders and are not copied into this inventory.",
+    "The FCP7 XML export is an interchange file, not a native Premiere .prproj project.",
+    "RTL rasterization checks only that glyph pixels are present; Persian bidirectional ordering and glyph shaping must be visually checked in the rendered draft.",
+    "Reference visual-style matching uses low-level image descriptors and is heuristic; it does not identify semantic subjects or make automatic edit decisions."
+  ]
+}

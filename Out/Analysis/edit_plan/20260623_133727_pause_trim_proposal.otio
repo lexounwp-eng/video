@@ -1,0 +1,90 @@
+{
+  "OTIO_SCHEMA": "Timeline.1",
+  "name": "20260623_133727 - Pause Trim Proposal (REVIEW)",
+  "tracks": {
+    "OTIO_SCHEMA": "Stack.1",
+    "name": "Tracks",
+    "children": [
+      {
+        "OTIO_SCHEMA": "Track.1",
+        "name": "Proposed Assembly - Review Required",
+        "kind": "Video",
+        "children": [
+          {
+            "OTIO_SCHEMA": "Clip.2",
+            "name": "PROPOSAL 001 - 20260623_133727.mp4",
+            "source_range": {
+              "OTIO_SCHEMA": "TimeRange.1",
+              "start_time": {
+                "OTIO_SCHEMA": "RationalTime.1",
+                "value": 0,
+                "rate": 30.00227087535566
+              },
+              "duration": {
+                "OTIO_SCHEMA": "RationalTime.1",
+                "value": 1123,
+                "rate": 30.00227087535566
+              }
+            },
+            "media_reference": {
+              "OTIO_SCHEMA": "ExternalReference.1",
+              "name": "20260623_133727.mp4",
+              "target_url": "file:///E:/AI%20Video%20Editing/raw/20260623_133727.mp4",
+              "available_range": {
+                "OTIO_SCHEMA": "TimeRange.1",
+                "start_time": {
+                  "OTIO_SCHEMA": "RationalTime.1",
+                  "value": 0,
+                  "rate": 30.00227087535566
+                },
+                "duration": {
+                  "OTIO_SCHEMA": "RationalTime.1",
+                  "value": 1123,
+                  "rate": 30.00227087535566
+                }
+              },
+              "metadata": {}
+            },
+            "metadata": {
+              "review": {
+                "decision": "PROPOSED_KEEP",
+                "requires_human_review": true,
+                "proposal_only": true,
+                "source_range_frames": [
+                  0,
+                  1123
+                ]
+              }
+            }
+          }
+        ],
+        "metadata": {
+          "review": {
+            "proposal_only": true,
+            "all_clips_require_human_review": true
+          }
+        }
+      }
+    ],
+    "metadata": {}
+  },
+  "global_start_time": {
+    "OTIO_SCHEMA": "RationalTime.1",
+    "value": 0,
+    "rate": 30.00227087535566
+  },
+  "metadata": {
+    "proposal": {
+      "source_file": "20260623_133727.mp4",
+      "frame_rate_numerator": 2246000,
+      "frame_rate_denominator": 74861,
+      "source_duration_frames": 1123,
+      "proposed_removed_ranges": [],
+      "proposed_removed_frame_count": 0,
+      "preserves_source_file": true,
+      "automatic_cuts_applied": false,
+      "approval_required_before_use": true,
+      "note": "Separate review proposal only. Original edit plan and source media are unchanged."
+    }
+  }
+}

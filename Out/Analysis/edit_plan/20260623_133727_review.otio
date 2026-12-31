@@ -1,0 +1,82 @@
+{
+  "OTIO_SCHEMA": "Timeline.1",
+  "name": "20260623_133727 - Review",
+  "tracks": {
+    "OTIO_SCHEMA": "Stack.1",
+    "name": "Tracks",
+    "children": [
+      {
+        "OTIO_SCHEMA": "Track.1",
+        "name": "Video - Review Required",
+        "kind": "Video",
+        "children": [
+          {
+            "OTIO_SCHEMA": "Clip.2",
+            "name": "REVIEW 001 - 20260623_133727.mp4",
+            "source_range": {
+              "OTIO_SCHEMA": "TimeRange.1",
+              "start_time": {
+                "OTIO_SCHEMA": "RationalTime.1",
+                "value": 0,
+                "rate": 30.00227087535566
+              },
+              "duration": {
+                "OTIO_SCHEMA": "RationalTime.1",
+                "value": 1123,
+                "rate": 30.00227087535566
+              }
+            },
+            "media_reference": {
+              "OTIO_SCHEMA": "ExternalReference.1",
+              "name": "20260623_133727.mp4",
+              "target_url": "file:///E:/AI%20Video%20Editing/raw/20260623_133727.mp4",
+              "available_range": {
+                "OTIO_SCHEMA": "TimeRange.1",
+                "start_time": {
+                  "OTIO_SCHEMA": "RationalTime.1",
+                  "value": 0,
+                  "rate": 30.00227087535566
+                },
+                "duration": {
+                  "OTIO_SCHEMA": "RationalTime.1",
+                  "value": 1123,
+                  "rate": 30.00227087535566
+                }
+              },
+              "metadata": {}
+            },
+            "metadata": {
+              "review": {
+                "decision": "REVIEW",
+                "requires_human_review": true,
+                "source_segment": 1,
+                "reason": "Visual scene boundary only; no automatic removal or cut decision is made.",
+                "transcript_text": "چند جا در افتنم برین که این پیلنم نجام برین بس آوردنشه گفتنم نیمیشه. تا اخر با این مجمونا رشتون شادم خیلی تشکون کنه خمین را از سومیم که خیلی زنانکشی دن. های دوکترگ و الچین های دوکترگ و دنزه خیلی محابت کنه خیلی راز رمزشون بس ایشون در دکنه. هم به موقعه بود خارشون هم زود و خوبه خیلی عالی بود. چکر یه جام دادیشون. افتنم چی نا جام داده. یه لفکن میزنین. اشون افتنم چی فکر بارارا جام داده. یه لفکن داده بیشتن. نیرسیم و بارا کتون باشه. خیلی شکنه."
+              }
+            }
+          }
+        ],
+        "metadata": {
+          "review": {
+            "all_clips_require_human_review": true
+          }
+        }
+      }
+    ],
+    "metadata": {}
+  },
+  "global_start_time": {
+    "OTIO_SCHEMA": "RationalTime.1",
+    "value": 0,
+    "rate": 30.00227087535566
+  },
+  "metadata": {
+    "project": {
+      "source_file": "20260623_133727.mp4",
+      "frame_rate_numerator": 2246000,
+      "frame_rate_denominator": 74861,
+      "preserves_full_source": true,
+      "human_review_required": true
+    }
+  }
+}
