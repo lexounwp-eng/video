@@ -22,7 +22,7 @@
 
 ```text
 Source video ─┐
-              ├─> Metadata + contact sheets ─> Reference breakdown
+              ├─> Metadata + contact sheets + scene boundaries ─> Reference breakdown
 Reference ────┘                                      |
                                                     v
 Local Whisper transcript ─────────────────> Review transcript
@@ -37,8 +37,9 @@ Local Whisper transcript ─────────────────> Re
 ## Current implementation
 
 - Media metadata and contact-sheet generation: implemented.
+- FFmpeg scene-boundary detection with configurable threshold and minimum gap: implemented; results are candidate boundaries, not edit decisions.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
-- One-command runner for inventory, transcription, and draft render: implemented.
+- One-command runner for inventory, scene analysis, transcription, and draft render: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
 - Automatic reference matching, intelligent cut selection, animated graphics, music design, and Adobe project generation: not implemented yet.
 
