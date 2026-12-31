@@ -9,7 +9,7 @@ import json
 import sys
 import math
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 
 
@@ -238,8 +238,14 @@ def build_manifest(
 
 def _relative_html_url(artifact_path: str) -> str | None:
     """Return a report-relative URL only for workspace-relative artifact paths."""
-    normalized = artifact_path.replace("\\\\", "/")
-    if Path(normalized).is_absolute() or PureWindowsPath(artifact_path).is_absolute():
+    normalized = artifact_path.replace("\\", "/")
+    windows_path = PureWindowsPath(artifact_path)
+    if (
+        Path(normalized).is_absolute()
+        or PurePosixPath(normalized).is_absolute()
+        or windows_path.is_absolute()
+        or bool(windows_path.root)
+    ):
         return None
     return quote(os.path.relpath(
         Path(normalized), Path("Out") / "Delivery"
