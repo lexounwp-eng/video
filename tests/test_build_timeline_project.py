@@ -5,7 +5,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_timeline_project import build_timeline_project, parse_srt, update_review_status
+from build_timeline_project import (\n    apply_review_decisions, build_timeline_project, parse_srt,\n    review_decisions_payload, save_review_decisions, update_review_status,\n)
 
 
 class TimelineProjectTests(unittest.TestCase):
@@ -73,6 +73,38 @@ class TimelineProjectTests(unittest.TestCase):
         project["tracks"][0]["clips"][0]["requires_human_review"] = False
         with self.assertRaisesRegex(ValueError, "not marked"):
             update_review_status(project, "V1", "scene-0001", "approved")
+
+    def test_review_decisions_survive_timeline_rebuild_via_sidecar(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        update_review_status(project, "V1", "scene-0001", "approved", "تأیید نهایی")
+        with tempfile.TemporaryDirectory() as directory:
+            sidecar = Path(directory) / "timeline.reviews.json"
+            save_review_decisions(sidecar, project)
+            payload = __import__("json").loads(sidecar.read_text(encoding="utf-8"))
+        rebuilt = build_timeline_project(self.plan, self.source, self.media)
+        apply_review_decisions(rebuilt, payload)
+        clip = rebuilt["tracks"][0]["clips"][0]
+        self.assertEqual(clip["review_status"], "approved")
+        self.assertEqual(clip["review_note"], "تأیید نهایی")
+        self.assertFalse(clip["applied"])
+
+    def test_review_sidecar_rejects_different_source_identity(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        payload = review_decisions_payload(project)
+        payload["source_uri"] = "file:///different/source.mp4"
+        with self.assertRaisesRegex(ValueError, "different source"):
+            apply_review_decisions(project, payload)
+
+    def test_review_sidecar_rejects_duplicate_and_invalid_entries(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        payload = review_decisions_payload(project)
+        payload["decisions"].append(dict(payload["decisions"][0]))
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            apply_review_decisions(project, payload)
+        payload["decisions"] = [{"track_id": "V1", "clip_id": "scene-0001",
+                                 "status": "approved", "reviewed_at": None, "note": ""}]
+        with self.assertRaisesRegex(ValueError, "requires a timestamp"):
+            apply_review_decisions(project, payload)
 
     def test_rejects_source_gap_and_overlap(self):
         invalid = {**self.plan, "segments": [
