@@ -20,7 +20,7 @@ from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem, QInputDialog, QLineEdit, QTableWidget, QTableWidgetItem,
 )
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -81,6 +81,7 @@ class StudioWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._references_tab(), "کتابخانه رفرنس‌ها")
         self.tabs.addTab(self._production_tab(), "تولید ویدئو")
+        self.tabs.addTab(self._timeline_tab(), "تایم‌لاین تدوین")
         self.tabs.addTab(self._tools_tab(), "مرکز ابزارها")
         self.tabs.addTab(self._reports_tab(), "گزارش‌ها و سوابق")
         root_layout.addWidget(self.tabs, 1)
@@ -247,6 +248,93 @@ class StudioWindow(QMainWindow):
         config = self.root / "config" / "desktop_apps.json"
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(json.dumps(self.external_apps, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _timeline_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        panel, box = self._panel(
+            "تایم‌لاین چندلایه پروژه",
+            "نمایش تایم‌لاین داخلی با فریم‌ریت دقیق، تصویر، صدای اصلی، زیرنویس فارسی و نشانگرهای بازبینی. پیشنهادها تا زمان تأیید انسانی اعمال نمی‌شوند.",
+        )
+        actions = QHBoxLayout()
+        refresh = QPushButton("بارگذاری آخرین تایم‌لاین")
+        refresh.clicked.connect(self._refresh_timeline)
+        open_folder = QPushButton("باز کردن پوشه پروژه‌های تدوین")
+        open_folder.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "edit_plan"))
+        actions.addWidget(refresh)
+        actions.addWidget(open_folder)
+        actions.addStretch()
+        box.addLayout(actions)
+        self.timeline_summary = QLabel("هنوز تایم‌لاین ساخته نشده است.")
+        self.timeline_summary.setObjectName("muted")
+        self.timeline_summary.setWordWrap(True)
+        box.addWidget(self.timeline_summary)
+        self.timeline_table = QTableWidget(0, 6)
+        self.timeline_table.setHorizontalHeaderLabels(
+            ["لایه", "نوع", "شروع (ثانیه)", "پایان (ثانیه)", "مدت", "محتوا / وضعیت"]
+        )
+        self.timeline_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.timeline_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.timeline_table.setAlternatingRowColors(True)
+        self.timeline_table.horizontalHeader().setStretchLastSection(True)
+        self.timeline_table.setMinimumHeight(320)
+        box.addWidget(self.timeline_table, 1)
+        layout.addWidget(panel, 1)
+        return page
+
+    def _refresh_timeline(self) -> None:
+        directory = self.root / "Out" / "Analysis" / "edit_plan"
+        candidates = sorted(
+            directory.glob("*_timeline_project.json"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        ) if directory.is_dir() else []
+        if not candidates:
+            self.timeline_table.setRowCount(0)
+            self.timeline_summary.setText("تایم‌لاینی پیدا نشد؛ ابتدا تحلیل و تولید پروژه را اجرا کنید.")
+            return
+        path = candidates[0]
+        try:
+            project = json.loads(path.read_text(encoding="utf-8-sig"))
+            if project.get("schema") != "kaveh-video-timeline" or project.get("schema_version") != 1:
+                raise ValueError("نسخه یا ساختار تایم‌لاین پشتیبانی نمی‌شود.")
+            settings = project["project"]
+            fps = settings["frame_rate"]["numerator"] / settings["frame_rate"]["denominator"]
+            if fps <= 0:
+                raise ValueError("فریم‌ریت تایم‌لاین نامعتبر است.")
+            rows = []
+            for track in project.get("tracks", []):
+                track_name = str(track.get("name", track.get("id", "—")))
+                track_type = str(track.get("type", "—"))
+                for clip in track.get("clips", []):
+                    start = int(clip.get("timeline_in_frame", 0))
+                    end = int(clip.get("timeline_out_frame", start))
+                    if start < 0 or end <= start:
+                        continue
+                    if track_type == "subtitle":
+                        detail = str(clip.get("text", ""))[:500]
+                    elif track_type == "marker":
+                        detail = str(clip.get("label", "نشانگر")) + " — " + str(clip.get("note", ""))
+                    elif track_type == "audio":
+                        detail = str(clip.get("role", "صدا")) + (" — لینک‌شده به تصویر" if clip.get("linked_video_id") else "")
+                    else:
+                        detail = f"{clip.get('id', 'کلیپ')} — {'نیازمند تأیید' if clip.get('requires_human_review') else 'آماده'}"
+                    rows.append((track_name, track_type, start / fps, end / fps, (end-start) / fps, detail))
+            self.timeline_table.setRowCount(len(rows))
+            for row_index, values in enumerate(rows):
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem(f"{value:.3f}" if isinstance(value, float) else str(value))
+                    self.timeline_table.setItem(row_index, column, item)
+            self.timeline_summary.setText(
+                f"پروژه: {settings.get('name', path.stem)} | منبع: {settings.get('source_file', '—')} | "
+                f"مدت: {settings['duration_frames'] / fps:.2f} ثانیه | "
+                f"{settings['width']}×{settings['height']} | {fps:.3f} fps | "
+                f"{len(project.get('tracks', []))} لایه | {len(rows)} آیتم"
+            )
+            self.timeline_table.resizeColumnsToContents()
+        except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+            self.timeline_table.setRowCount(0)
+            self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
 
     def _tools_tab(self) -> QWidget:
         page = QWidget()
