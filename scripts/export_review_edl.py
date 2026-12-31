@@ -49,14 +49,14 @@ def probe_frame_rate(source: Path) -> float:
 
 
 def timecode_parameters(fps: float) -> tuple[int, int]:
-    if abs(fps - 24000 / 1001) < 0.01:
+    if abs(fps - 24000 / 1001) < 0.001:
         return 24, 0
-    if abs(fps - 30000 / 1001) < 0.01:
+    if abs(fps - 30000 / 1001) < 0.001:
         return 30, 2
-    if abs(fps - 60000 / 1001) < 0.01:
+    if abs(fps - 60000 / 1001) < 0.001:
         return 60, 4
     nominal = round(fps)
-    if abs(fps - nominal) > 0.01:
+    if abs(fps - nominal) > 0.001:
         raise ValueError("Unsupported fractional frame rate; use 23.976, 29.97, 59.94, or an integer rate.")
     return nominal, 0
 
