@@ -104,3 +104,8 @@ python scripts\\validate_rtl_render.py
 ```
 
 The check creates a temporary one-frame test image and removes it afterward; it does not touch source footage. Its automated assertion confirms that subtitle pixels were rendered, not that Persian bidi order or glyph shaping is visually correct. Inspect the actual draft render on the target Windows machine before approving subtitle readability.
+
+
+## Reference-derived pacing review
+
+When both source and reference scene reports are available, `analyze_edit_rhythm.py` adds `pacing_guidance` to the rhythm comparison JSON. It calculates the reference shot-duration Q1, median, and Q3, then labels each source shot as shorter than, within, or longer than the reference middle range and supplies a human-review hint. This is a duration-only comparison: it does not identify matching content, choose cut points, or apply edits. Every suggestion is marked `REVIEW`; `automatic_cuts_applied` remains zero.
