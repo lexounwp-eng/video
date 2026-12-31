@@ -53,16 +53,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events = []
     for segment_index, segment in enumerate(payload["segments"], start=1):
+        if not isinstance(segment, dict):
+            raise ValueError(f"Invalid transcript segment {segment_index}; expected an object.")
         words = segment.get("words")
         if not isinstance(words, list) or not words:
             continue
         clean_words = []
         for word in words:
-            try:
-                start, end = float(word["start"]), float(word["end"])
-                text = str(word["word"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid word timestamp in segment {segment_index}.") from exc
+            if not isinstance(word, dict):
+                raise ValueError(f"Invalid word entry in segment {segment_index}; expected an object.")
+            start_value, end_value, text = word.get("start"), word.get("end"), word.get("word")
+            if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
+                    or isinstance(end_value, bool) or not isinstance(end_value, (int, float))
+                    or not isinstance(text, str)):
+                raise ValueError(f"Invalid word data in segment {segment_index}.")
+            start, end = float(start_value), float(end_value)
             if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or not text.strip():
                 raise ValueError(f"Invalid word timing in segment {segment_index}.")
             clean_words.append({"start": start, "end": end, "text": text})

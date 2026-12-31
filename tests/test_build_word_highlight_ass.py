@@ -69,6 +69,18 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertIn(r"\{آزمایشی\}", output)
         self.assertIn("فارسی", output)
 
+    def test_rejects_invalid_word_objects_and_data_types(self):
+        for bad_segment in (None, [], {"words": [None]}):
+            with self.subTest(value=bad_segment), self.assertRaises(ValueError):
+                build_ass({"segments": [bad_segment]})
+        for field, value in (("start", True), ("end", "0.9"), ("word", 123),
+                             ("word", None)):
+            with self.subTest(field=field, value=value):
+                word = {"start": 0.0, "end": 0.5, "word": " سلام"}
+                word[field] = value
+                with self.assertRaises(ValueError):
+                    build_ass({"segments": [{"words": [word]}]})
+
     def test_rejects_out_of_order_or_overlapping_word_timestamps(self):
         payload = {"segments": [{"words": [
             {"start": 0.4, "end": 0.8, "word": " first"},
