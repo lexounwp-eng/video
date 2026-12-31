@@ -60,6 +60,20 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertEqual(complete["required_missing"], [])
         self.assertGreater(complete["summary"]["missing"], 0)
 
+    def test_premiere_marker_sidecars_are_tracked_with_scene_exports(self):
+        manifest = build_manifest(self.workspace, self.source, skip_analysis=True,
+                                  skip_render=True)
+        artifacts = {item["name"]: item for item in manifest["artifacts"]}
+        self.assertEqual(
+            artifacts["Premiere review marker sidecar (TSV)"]["path"],
+            "Out/Analysis/edit_plan/source_premiere_markers.tsv",
+        )
+        self.assertEqual(
+            artifacts["Premiere review marker report (JSON)"]["path"],
+            "Out/Analysis/edit_plan/source_premiere_markers.json",
+        )
+        self.assertEqual(artifacts["Premiere review marker sidecar (TSV)"]["status"], "missing")
+
     def test_graphics_are_not_requested_when_render_is_skipped(self):
         manifest = build_manifest(
             self.workspace, self.source, skip_scenes=True,
