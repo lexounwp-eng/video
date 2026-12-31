@@ -102,6 +102,26 @@
             return;
         }
 
+        var expectedA2ClipCount = (xmlText.match(/id=["']clipitem-a2-/g) || []).length;
+        if (expectedA2ClipCount > 0) {
+            if (!sequence.audioTracks || typeof sequence.audioTracks.numTracks !== "number") {
+                fail("Premiere imported the video, but its audio tracks could not be inspected. A2 audio verification failed.");
+                return;
+            }
+            var importedAudioClipCount = 0;
+            for (var audioTrackIndex = 0; audioTrackIndex < sequence.audioTracks.numTracks; audioTrackIndex++) {
+                var importedAudioTrack = sequence.audioTracks[audioTrackIndex];
+                if (importedAudioTrack && importedAudioTrack.clips
+                        && typeof importedAudioTrack.clips.numItems === "number") {
+                    importedAudioClipCount += importedAudioTrack.clips.numItems;
+                }
+            }
+            if (importedAudioClipCount < expectedA2ClipCount) {
+                fail("Premiere created the sequence, but fewer audio clips were detected than the XML A2 lanes declared. Check audio media relinking before treating the import as complete.");
+                return;
+            }
+        }
+
         var markerCount = 0;
         var markerFile = File.openDialog(
             "Optionally select the generated review markers TSV (Cancel to skip)",

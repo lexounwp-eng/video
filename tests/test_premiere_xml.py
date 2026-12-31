@@ -59,6 +59,29 @@ class PremiereXmemlTests(unittest.TestCase):
                     ValueError, "dimensions"):
                 build_xmeml(self.plan, self.source, {**self.media, field: value})
 
+    def test_probe_audio_media_reads_audio_only_source_metadata(self):
+        from export_premiere_xml import probe_audio_media
+        payload = (
+            '{"streams":[{"codec_type":"audio","channels":2,"sample_rate":"48000",'
+            '"duration":"3.5"}],"format":{"duration":"3.5"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            info = probe_audio_media(self.source)
+        self.assertEqual(info, {"duration": 3.5, "channels": 2, "sample_rate": 48000})
+
+    def test_probe_audio_media_rejects_multiple_audio_streams(self):
+        from export_premiere_xml import probe_audio_media
+        payload = (
+            '{"streams":[{"codec_type":"audio","channels":2,"sample_rate":"48000",'
+            '"duration":"3.5"},{"codec_type":"audio","channels":1,"sample_rate":"44100",'
+            '"duration":"3.5"}],"format":{"duration":"3.5"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "exactly one audio stream"):
+                probe_audio_media(self.source)
+
     def test_probe_media_rejects_invalid_dimensions_without_overflow(self):
         for width in (True, 1920.5, 10 ** 1000):
             payload = (
@@ -539,6 +562,8 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertIn("var actualStart = Number(marker.start.seconds);", helper)
         self.assertIn("var actualEnd = Number(marker.end.seconds);", helper)
         self.assertIn("Premiere did not preserve marker row", helper)
+        self.assertIn("expectedA2ClipCount", helper)
+        self.assertIn("sequence.audioTracks.numTracks", helper)
 
 
     def test_builds_and_validates_premiere_xml_from_reordered_internal_timeline(self):

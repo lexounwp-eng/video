@@ -567,6 +567,14 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
         sample = ET.SubElement(audio_format, "samplecharacteristics")
         ET.SubElement(sample, "depth").text = "16"
         ET.SubElement(sample, "samplerate").text = "48000"
+        outputs = ET.SubElement(audio_node, "outputs")
+        group = ET.SubElement(outputs, "group")
+        ET.SubElement(group, "index").text = "1"
+        ET.SubElement(group, "numchannels").text = "2"
+        ET.SubElement(group, "downmix").text = "0"
+        for channel_index in (1, 2):
+            channel = ET.SubElement(group, "channel")
+            ET.SubElement(channel, "index").text = str(channel_index)
     for lane_index, audio_clip in enumerate(a2_clips, 1):
         lane = ET.SubElement(audio_node, "track")
         source_path_a2 = Path(audio_clip["source_path"])

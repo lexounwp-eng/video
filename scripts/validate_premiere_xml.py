@@ -228,9 +228,21 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
                 if sorted(actual_links) != sorted(expected_links):
                     raise ValueError(f"Video clip {clip_index} is not linked to its matching audio channel clips.")
         else:
-            # A2-only timelines have no source-audio metadata or A1 channel tracks.
-            if audio_tracks and audio_node.find("outputs") is not None:
-                raise ValueError("A2-only audio must not declare source-audio channel outputs.")
+            # A2-only timelines route their independent lanes to a stereo sequence output.
+            if audio_tracks:
+                try:
+                    output_channels = int(audio_node.findtext("numOutputChannels", "0"))
+                    audio_sample_rate = int(audio_node.findtext("format/samplecharacteristics/samplerate", "0"))
+                    output_indices = [
+                        int(node.text or "0")
+                        for node in audio_node.findall("outputs/group/channel/index")
+                    ]
+                    group_channels = int(audio_node.findtext("outputs/group/numchannels", "0"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("A2 sequence audio output metadata is invalid.") from exc
+                if (output_channels != 2 or group_channels != 2 or output_indices != [1, 2]
+                        or audio_sample_rate <= 0):
+                    raise ValueError("A2 sequence audio must route to a valid stereo output.")
         for lane_index, audio_track in enumerate(audio_tracks[source_channels:], 1):
             lane_clips = audio_track.findall("clipitem")
             if len(lane_clips) != 1:
