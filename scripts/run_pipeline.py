@@ -56,6 +56,7 @@ def main() -> int:
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
+    parser.add_argument("--graphics-config", type=Path, help="Optional JSON file defining timed callout graphics")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -235,6 +236,26 @@ def main() -> int:
         ]
         if word_subtitle is not None:
             render.extend(["--ass", str(word_subtitle)])
+        if args.graphics_config is not None:
+            graphics_config = args.graphics_config.resolve()
+            if not graphics_config.is_file():
+                print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
+                return 2
+            try:
+                render_duration = get_media_duration(source, ffprobe)
+            except ValueError as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+            graphics_ass = workspace / "Out" / "Analysis" / "graphics" / f"{source.stem}_graphics.ass"
+            build_graphics = [
+                python, str(workspace / "scripts" / "build_graphics_ass.py"),
+                "--input", str(graphics_config), "--duration", str(render_duration),
+                "--output", str(graphics_ass),
+            ]
+            code = run_step("Timed callout graphics generation", build_graphics)
+            if code:
+                return code
+            render.extend(["--graphics-ass", str(graphics_ass)])
         code = run_step("Vertical draft render", render)
         if code:
             return code
