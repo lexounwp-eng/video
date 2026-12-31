@@ -408,7 +408,6 @@ def main() -> int:
             python, str(workspace / "scripts" / "build_timeline_project.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
             "--input", str(source),
-            "--subtitles", str(prepared_subtitle),
             "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_timeline_project.json"),
         ]
         code = run_step("Internal editable multitrack timeline project", internal_timeline)
