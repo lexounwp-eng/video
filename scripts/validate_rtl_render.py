@@ -16,6 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from build_word_highlight_ass import build_ass
+
 
 SAMPLE_TEXT = "آزمایش نمایش زیرنویس فارسی"
 
@@ -64,22 +66,14 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         folder = Path(temporary)
         ass_path = folder / "persian_test.ass"
         png_path = folder / "persian_test.png"
+        payload = {"segments": [{"words": [
+            {"start": 0.00, "end": 0.25, "word": " آزمایش"},
+            {"start": 0.25, "end": 0.50, "word": " نمایش"},
+            {"start": 0.50, "end": 0.75, "word": " زیرنویس"},
+            {"start": 0.75, "end": 1.00, "word": " فارسی"},
+        ]}]}
         ass_path.write_text(
-            f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: 640
-PlayResY: 360
-WrapStyle: 2
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,36,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,1,0,1,2,0,5,30,30,20,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{SAMPLE_TEXT}
-""",
+            build_ass(payload, font="Arial", font_size=36, margin_v=20),
             encoding="utf-8",
         )
         filter_value = f"subtitles='{filter_path(ass_path)}'"
