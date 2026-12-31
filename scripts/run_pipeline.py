@@ -24,6 +24,7 @@ def main() -> int:
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
+    parser.add_argument("--skip-scenes", action="store_true", help="Skip scene boundary analysis")
     parser.add_argument("--skip-render", action="store_true", help="Only create transcript files")
     args = parser.parse_args()
 
@@ -45,6 +46,14 @@ def main() -> int:
         if source:
             analyze.extend(["--input", str(source)])
         code = run_step("Media inventory", analyze)
+        if code:
+            return code
+
+    if not args.skip_scenes:
+        scene_analysis = [python, str(workspace / "scripts" / "analyze_scenes.py")]
+        if source:
+            scene_analysis.extend(["--input", str(source)])
+        code = run_step("Scene boundary analysis", scene_analysis)
         if code:
             return code
 
