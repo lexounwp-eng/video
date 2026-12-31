@@ -565,6 +565,82 @@ class PremiereXmemlTests(unittest.TestCase):
             [(50, 100, 0, 50), (0, 50, 50, 100)],
         )
 
+    def test_internal_timeline_exports_independent_overlapping_a2_audio_lanes(self):
+        timeline_media = {
+            "rate": self.media["rate"], "duration": self.media["duration"],
+            "width": self.media["width"], "height": self.media["height"],
+            "has_audio": True, "audio_channels": self.media["audio_channels"],
+            "audio_sample_rate": self.media["audio_rate"],
+        }
+        timeline = build_timeline_project(self.plan, self.source, timeline_media)
+        audio_source = self.root / "music.wav"
+        audio_source.write_bytes(b"audio-placeholder")
+        timeline["sources"].append({
+            "id": "music-source", "path": str(audio_source.resolve()), "kind": "audio"
+        })
+        a2 = next(track for track in timeline["tracks"] if track["id"] == "A2")
+        a2["clips"] = [
+            {"id": "music-1", "source_ref": "music-source", "role": "music",
+             "source_in_frame": 0, "source_out_frame": 75,
+             "timeline_in_frame": 0, "timeline_out_frame": 75,
+             "gain_db": -9, "fade_in_frames": 10, "fade_out_frames": 12,
+             "enabled": True, "muted": False, "ducking": True},
+            {"id": "sfx-1", "source_ref": "music-source", "role": "sfx",
+             "source_in_frame": 25, "source_out_frame": 50,
+             "timeline_in_frame": 50, "timeline_out_frame": 75,
+             "gain_db": -3, "fade_in_frames": 0, "fade_out_frames": 0,
+             "enabled": True, "muted": False, "ducking": False},
+        ]
+        with patch("export_premiere_xml.probe_audio_media",
+                   return_value={"duration": 4.0, "channels": 2, "sample_rate": 48000}):
+            xml = build_xmeml(None, self.source, self.media, timeline_project=timeline)
+        root = ET.fromstring(xml)
+        self.assertEqual(len(root.findall("./sequence/media/audio/track")), 4)
+        self.assertEqual(root.findtext("./sequence/media/audio/track[3]/clipitem/name"),
+                         "A2 Music - music.wav")
+        self.assertEqual(root.findtext("./sequence/media/audio/track[4]/clipitem/name"),
+                         "A2 SFX - music.wav")
+        self.assertEqual(root.findtext("./sequence/media/audio/track[3]/clipitem/start"), "0")
+        self.assertEqual(root.findtext("./sequence/media/audio/track[4]/clipitem/start"), "50")
+        self.assertEqual(
+            root.findtext("./sequence/media/audio/track[3]/clipitem/logginginfo/description"),
+            "Kaveh A2 role=music; gain_db=-9.0; fade_in_frames=10; fade_out_frames=12; ducking=true",
+        )
+        self.output.write_text(xml, encoding="utf-8")
+        report = validate_xmeml(self.output, self.source)
+        self.assertEqual(report["a2_clip_count"], 2)
+        self.assertEqual(report["a2_track_count"], 2)
+        self.assertEqual(report["audio_track_count"], 2)
+
+    def test_internal_timeline_exports_a2_when_original_video_has_no_audio(self):
+        timeline_media = {
+            "rate": self.media["rate"], "duration": self.media["duration"],
+            "width": self.media["width"], "height": self.media["height"],
+            "has_audio": False, "audio_channels": 0, "audio_sample_rate": 0,
+        }
+        timeline = build_timeline_project(self.plan, self.source, timeline_media)
+        audio_source = self.root / "silent-music.wav"
+        audio_source.write_bytes(b"audio-placeholder")
+        timeline["sources"].append({
+            "id": "music-source", "path": str(audio_source.resolve()), "kind": "audio"
+        })
+        next(track for track in timeline["tracks"] if track["id"] == "A2")["clips"] = [{
+            "id": "music-1", "source_ref": "music-source", "role": "music",
+            "source_in_frame": 0, "source_out_frame": 100,
+            "timeline_in_frame": 0, "timeline_out_frame": 100,
+            "gain_db": 0, "fade_in_frames": 0, "fade_out_frames": 0,
+            "enabled": True, "muted": False, "ducking": True,
+        }]
+        media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
+        with patch("export_premiere_xml.probe_audio_media",
+                   return_value={"duration": 4.0, "channels": 1, "sample_rate": 44100}):
+            xml = build_xmeml(None, self.source, media, timeline_project=timeline)
+        self.output.write_text(xml, encoding="utf-8")
+        report = validate_xmeml(self.output, self.source)
+        self.assertFalse(report["has_audio_track"])
+        self.assertEqual(report["a2_clip_count"], 1)
+        self.assertEqual(report["a2_track_count"], 1)
+
     def test_timeline_premiere_export_rejects_source_identity_mismatch(self):
         timeline_media = {
             "rate": self.media["rate"], "duration": self.media["duration"],

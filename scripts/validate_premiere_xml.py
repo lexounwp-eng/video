@@ -152,88 +152,131 @@ def validate_xmeml(path: Path, expected_media: Path | None = None) -> dict:
     audio_track_count = 0
     audio_sample_rate = 0
     file_audio_sample_rate = 0
+    a2_clip_count = 0
+    a2_track_count = 0
     if audio_node is not None:
         file_audio = file_node.find("media/audio")
-        if file_audio is None:
-            raise ValueError("Sequence audio exists, but linked source-file audio metadata is missing.")
-        try:
-            output_channels = int(audio_node.findtext("numOutputChannels", "0"))
-            source_channels = int(file_audio.findtext("channelcount", "0"))
-            audio_sample_rate = int(audio_node.findtext("format/samplecharacteristics/samplerate", "0"))
-            file_audio_sample_rate = int(file_audio.findtext("samplecharacteristics/samplerate", "0"))
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Audio channel count or sample rate metadata is invalid.") from exc
-        if output_channels <= 0 or source_channels <= 0:
-            raise ValueError("Audio output and source channel counts must be positive.")
-        if output_channels != source_channels:
-            raise ValueError("Sequence audio output channel count does not match linked source-file metadata.")
-        if audio_sample_rate <= 0 or file_audio_sample_rate <= 0:
-            raise ValueError("Audio and source-file sample rates must be positive.")
-        if audio_sample_rate != file_audio_sample_rate:
-            raise ValueError("Sequence audio sample rate does not match the linked source-file metadata.")
-        audio_output_channels = output_channels
         audio_tracks = audio_node.findall("track")
-        if len(audio_tracks) != source_channels:
-            raise ValueError("Premiere XML must contain one audio track for each source channel.")
-        output_indices = [
-            int(node.text or "0")
-            for node in audio_node.findall("outputs/group/channel/index")
-        ]
-        if output_indices != list(range(1, source_channels + 1)):
-            raise ValueError("Audio output channel mapping does not cover each source channel exactly once.")
-        group_channels = int(audio_node.findtext("outputs/group/numchannels", "0"))
-        if group_channels != source_channels:
-            raise ValueError("Audio output group channel count does not match source media.")
-        for channel_index, audio_track in enumerate(audio_tracks, 1):
-            audio_clips = audio_track.findall("clipitem")
-            if len(audio_clips) != len(clips):
-                raise ValueError("Audio and video tracks must contain the same number of clips.")
-            for index, (audio_clip, video_clip) in enumerate(zip(audio_clips, clips), 1):
-                try:
-                    audio_timing = tuple(int(audio_clip.findtext(tag, "-1"))
-                                         for tag in ("in", "out", "start", "end", "duration"))
-                    video_timing = tuple(int(video_clip.findtext(tag, "-1"))
-                                         for tag in ("in", "out", "start", "end", "duration"))
-                    source_track_index = int(audio_clip.findtext("sourcetrack/trackindex", "0"))
-                except ValueError as exc:
-                    raise ValueError(f"Audio clip {index} has invalid frame or source-channel metadata.") from exc
-                if audio_timing != video_timing:
-                    raise ValueError(f"Audio clip {index} does not match its corresponding video clip timing.")
-                if audio_clip.findtext("sourcetrack/mediatype") != "audio" or source_track_index != channel_index:
-                    raise ValueError(f"Audio clip {index} does not map to source channel {channel_index}.")
-                audio_file = audio_clip.find("file")
-                if audio_file is None or audio_file.get("id") != next(iter(file_ids)):
-                    raise ValueError(f"Audio clip {index} does not reference the shared source media.")
-                audio_clip_count += 1
-            audio_track_count += 1
-        for clip_index, video_clip in enumerate(clips, 1):
-            links = video_clip.findall("link")
-            expected_links = [("video", 1, clip_index, 0)] + [
-                ("audio", channel_index, clip_index, 1)
-                for channel_index in range(1, source_channels + 1)
+        source_channels = 0
+        if file_audio is not None:
+            try:
+                output_channels = int(audio_node.findtext("numOutputChannels", "0"))
+                source_channels = int(file_audio.findtext("channelcount", "0"))
+                audio_sample_rate = int(audio_node.findtext("format/samplecharacteristics/samplerate", "0"))
+                file_audio_sample_rate = int(file_audio.findtext("samplecharacteristics/samplerate", "0"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Audio channel count or sample rate metadata is invalid.") from exc
+            if output_channels <= 0 or source_channels <= 0:
+                raise ValueError("Audio output and source channel counts must be positive.")
+            if output_channels != source_channels:
+                raise ValueError("Sequence audio output channel count does not match linked source-file metadata.")
+            if audio_sample_rate <= 0 or file_audio_sample_rate <= 0:
+                raise ValueError("Audio and source-file sample rates must be positive.")
+            if audio_sample_rate != file_audio_sample_rate:
+                raise ValueError("Sequence audio sample rate does not match the linked source-file metadata.")
+            audio_output_channels = output_channels
+            if len(audio_tracks) < source_channels:
+                raise ValueError("Premiere XML must contain one audio track for each source channel.")
+            output_indices = [
+                int(node.text or "0")
+                for node in audio_node.findall("outputs/group/channel/index")
             ]
-            actual_links = []
-            for link in links:
-                try:
-                    actual_links.append((
-                        link.findtext("mediatype", ""),
-                        int(link.findtext("trackindex", "0")),
-                        int(link.findtext("clipindex", "0")),
-                        int(link.findtext("groupindex", "0")),
-                    ))
-                except ValueError as exc:
-                    raise ValueError(f"Video clip {clip_index} has invalid audio/video link metadata.") from exc
-            if sorted(actual_links) != sorted(expected_links):
-                raise ValueError(f"Video clip {clip_index} is not linked to its matching audio channel clips.")
+            if output_indices != list(range(1, source_channels + 1)):
+                raise ValueError("Audio output channel mapping does not cover each source channel exactly once.")
+            group_channels = int(audio_node.findtext("outputs/group/numchannels", "0"))
+            if group_channels != source_channels:
+                raise ValueError("Audio output group channel count does not match source media.")
+            for channel_index, audio_track in enumerate(audio_tracks[:source_channels], 1):
+                audio_clips = audio_track.findall("clipitem")
+                if len(audio_clips) != len(clips):
+                    raise ValueError("Audio and video tracks must contain the same number of clips.")
+                for index, (audio_clip, video_clip) in enumerate(zip(audio_clips, clips), 1):
+                    try:
+                        audio_timing = tuple(int(audio_clip.findtext(tag, "-1"))
+                                             for tag in ("in", "out", "start", "end", "duration"))
+                        video_timing = tuple(int(video_clip.findtext(tag, "-1"))
+                                             for tag in ("in", "out", "start", "end", "duration"))
+                        source_track_index = int(audio_clip.findtext("sourcetrack/trackindex", "0"))
+                    except ValueError as exc:
+                        raise ValueError(f"Audio clip {index} has invalid frame or source-channel metadata.") from exc
+                    if audio_timing != video_timing:
+                        raise ValueError(f"Audio clip {index} does not match its corresponding video clip timing.")
+                    if audio_clip.findtext("sourcetrack/mediatype") != "audio" or source_track_index != channel_index:
+                        raise ValueError(f"Audio clip {index} does not map to source channel {channel_index}.")
+                    audio_file = audio_clip.find("file")
+                    if audio_file is None or audio_file.get("id") != next(iter(file_ids)):
+                        raise ValueError(f"Audio clip {index} does not reference the shared source media.")
+                    audio_clip_count += 1
+                audio_track_count += 1
+            for clip_index, video_clip in enumerate(clips, 1):
+                links = video_clip.findall("link")
+                expected_links = [("video", 1, clip_index, 0)] + [
+                    ("audio", channel_index, clip_index, 1)
+                    for channel_index in range(1, source_channels + 1)
+                ]
+                actual_links = []
+                for link in links:
+                    try:
+                        actual_links.append((
+                            link.findtext("mediatype", ""),
+                            int(link.findtext("trackindex", "0")),
+                            int(link.findtext("clipindex", "0")),
+                            int(link.findtext("groupindex", "0")),
+                        ))
+                    except ValueError as exc:
+                        raise ValueError(f"Video clip {clip_index} has invalid audio/video link metadata.") from exc
+                if sorted(actual_links) != sorted(expected_links):
+                    raise ValueError(f"Video clip {clip_index} is not linked to its matching audio channel clips.")
+        else:
+            # A2-only timelines have no source-audio metadata or A1 channel tracks.
+            if audio_tracks and audio_node.find("outputs") is not None:
+                raise ValueError("A2-only audio must not declare source-audio channel outputs.")
+        for lane_index, audio_track in enumerate(audio_tracks[source_channels:], 1):
+            lane_clips = audio_track.findall("clipitem")
+            if len(lane_clips) != 1:
+                raise ValueError("Each independent A2 lane must contain exactly one audio clip.")
+            clip = lane_clips[0]
+            try:
+                source_in, source_out, start, finish, duration = (
+                    int(clip.findtext(tag, "-1")) for tag in ("in", "out", "start", "end", "duration")
+                )
+            except ValueError as exc:
+                raise ValueError("A2 clip contains invalid frame timing.") from exc
+            if (source_in < 0 or source_out <= source_in or start < 0 or finish <= start
+                    or duration != source_out - source_in or finish - start != duration
+                    or finish > sequence_duration):
+                raise ValueError("A2 clip contains invalid or inconsistent frame timing.")
+            if clip.findtext("sourcetrack/mediatype") != "audio":
+                raise ValueError("A2 clip must reference an audio source track.")
+            a2_file = clip.find("file")
+            if a2_file is None or not a2_file.get("id"):
+                raise ValueError("A2 clip has no linked source audio file.")
+            a2_uri = a2_file.findtext("pathurl", "")
+            parsed_a2 = urlparse(a2_uri)
+            if parsed_a2.scheme != "file":
+                raise ValueError("A2 source media must use a local file URL.")
+            a2_path = Path(url2pathname(parsed_a2.path))
+            if parsed_a2.netloc and parsed_a2.netloc not in ("", "localhost"):
+                a2_path = Path(f"//{parsed_a2.netloc}{url2pathname(parsed_a2.path)}")
+            if not a2_path.is_file():
+                raise ValueError(f"Referenced A2 audio source does not exist: {a2_path}")
+            if a2_file.find("media/audio") is None:
+                raise ValueError("A2 source file audio metadata is missing.")
+            if a2_file.findtext("media/video") is not None:
+                raise ValueError("A2 source file must be audio-only.")
+            a2_clip_count += 1
+            a2_track_count += 1
 
     if rate <= 0:
         raise ValueError("Invalid sequence frame rate.")
     return {"valid": True, "version": root.get("version"), "clip_count": len(clips),
             "audio_clip_count": audio_clip_count,
             "audio_track_count": audio_track_count,
-            "has_audio_track": audio_node is not None,
+            "has_audio_track": file_node.find("media/audio") is not None,
             "audio_output_channels": audio_output_channels,
             "audio_sample_rate": audio_sample_rate,
+            "a2_clip_count": a2_clip_count,
+            "a2_track_count": a2_track_count,
             "video_characteristics": sequence_characteristics,
             "sequence_duration_frames": sequence_duration,
             "sequence_duration_seconds": float(Fraction(sequence_duration, 1) / rate),

@@ -160,6 +160,57 @@ def detect_field_dominance(source: Path) -> str:
     )
 
 
+def probe_audio_media(source: Path) -> dict:
+    """Read metadata for an independent audio-only timeline source."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or f"Could not inspect audio source: {source}")
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload.get("streams")
+        if not isinstance(streams, list):
+            raise ValueError("ffprobe returned an invalid audio stream list.")
+        audio = [item for item in streams if isinstance(item, dict) and item.get("codec_type") == "audio"]
+        if len(audio) != 1:
+            raise ValueError(f"Audio source must contain exactly one audio stream: {source}")
+        stream = audio[0]
+        channels = _positive_int(stream.get("channels"), "Audio source channel count is invalid.")
+        sample_rate = _positive_int(stream.get("sample_rate"), "Audio source sample rate is invalid.")
+        fmt = payload.get("format") if isinstance(payload.get("format"), dict) else {}
+        try:
+            duration = _finite_float(stream.get("duration"), "Audio source duration is invalid.")
+        except ValueError:
+            duration = _finite_float(fmt.get("duration"), "Audio source duration is invalid.")
+        if duration <= 0:
+            raise ValueError("Audio source duration must be positive.")
+        return {"duration": duration, "channels": channels, "sample_rate": sample_rate}
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read audio source metadata for {source}: {exc}") from exc
+
+
+def add_audio_file_metadata(file_node: ET.Element, source_path: Path,
+                            file_id: str, duration_frames: int, rate: Fraction,
+                            audio_media: dict) -> None:
+    file_node.set("id", file_id)
+    ET.SubElement(file_node, "name").text = source_path.name
+    ET.SubElement(file_node, "pathurl").text = source_path.resolve().as_uri()
+    ET.SubElement(file_node, "duration").text = str(duration_frames)
+    add_rate(file_node, rate)
+    file_media = ET.SubElement(file_node, "media")
+    file_audio = ET.SubElement(file_media, "audio")
+    sample = ET.SubElement(file_audio, "samplecharacteristics")
+    ET.SubElement(sample, "depth").text = "16"
+    ET.SubElement(sample, "samplerate").text = str(audio_media["sample_rate"])
+    ET.SubElement(file_audio, "channelcount").text = str(audio_media["channels"])
+    if audio_media["channels"] == 1:
+        ET.SubElement(file_audio, "layout").text = "mono"
+    elif audio_media["channels"] == 2:
+        ET.SubElement(file_audio, "layout").text = "stereo"
+
+
 def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
     sample = ET.SubElement(parent, "samplecharacteristics")
     add_rate(sample, media["rate"])
@@ -274,6 +325,8 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
             raise ValueError("Source audio channel count and sample rate must be positive integers.")
     expected_frames = seconds_to_frames(duration, rate)
     clips = []
+    a2_clips = []
+    a2_media_by_path = {}
     if timeline_project is not None:
         if (not isinstance(timeline_project, dict)
                 or timeline_project.get("schema") != "kaveh-video-timeline"
@@ -352,6 +405,25 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
                         raise ValueError("Internal timeline audio and video clip timing is not synchronized.")
         elif audio_items:
             raise ValueError("Internal timeline has audio clips but the source has no audio stream.")
+        try:
+            from timeline_audio import resolve_audio_track
+            resolved_a2 = resolve_audio_track(timeline_project)
+        except ImportError as exc:
+            raise ValueError("Timeline A2 audio support is unavailable.") from exc
+        a2_clips = resolved_a2["clips"]
+        for audio_clip in a2_clips:
+            audio_path = Path(audio_clip["source_path"]).expanduser().resolve()
+            if not audio_path.is_file():
+                raise ValueError(f"A2 audio source does not exist: {audio_path}")
+            audio_clip["source_path"] = str(audio_path)
+            if str(audio_path) not in a2_media_by_path:
+                audio_media = probe_audio_media(audio_path)
+                source_frames = seconds_to_frames(audio_media["duration"], rate)
+                if audio_clip["source_out_frame"] > source_frames:
+                    raise ValueError(
+                        f"A2 clip {audio_clip['clip_id']} exceeds its audio source duration."
+                    )
+                a2_media_by_path[str(audio_path)] = audio_media
         source_name = Path(str(project_info.get("source_file") or source_path.name)).name
     else:
         try:
@@ -485,6 +557,50 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
                 ET.SubElement(sourcetrack, "mediatype").text = "audio"
                 ET.SubElement(sourcetrack, "trackindex").text = str(channel_index)
                 ET.SubElement(clip, "enabled").text = "TRUE"
+    # Keep each A2 clip on its own editable Premiere audio lane. This safely
+    # preserves overlaps without flattening music and sound effects together.
+    audio_node = media_node.find("audio")
+    if a2_clips and audio_node is None:
+        audio_node = ET.SubElement(media_node, "audio")
+        ET.SubElement(audio_node, "numOutputChannels").text = "2"
+        audio_format = ET.SubElement(audio_node, "format")
+        sample = ET.SubElement(audio_format, "samplecharacteristics")
+        ET.SubElement(sample, "depth").text = "16"
+        ET.SubElement(sample, "samplerate").text = "48000"
+    for lane_index, audio_clip in enumerate(a2_clips, 1):
+        lane = ET.SubElement(audio_node, "track")
+        source_path_a2 = Path(audio_clip["source_path"])
+        source_meta = a2_media_by_path[str(source_path_a2)]
+        source_duration_frames = seconds_to_frames(source_meta["duration"], rate)
+        file_id = f"file-a2-{lane_index}"
+        clip_node = ET.SubElement(lane, "clipitem", {"id": f"clipitem-a2-{lane_index}"})
+        role_label = "Music" if audio_clip["role"] == "music" else "SFX"
+        ET.SubElement(clip_node, "name").text = f"A2 {role_label} - {source_path_a2.name}"
+        length = audio_clip["duration_frames"]
+        ET.SubElement(clip_node, "duration").text = str(length)
+        add_rate(clip_node, rate)
+        ET.SubElement(clip_node, "start").text = str(audio_clip["timeline_in_frame"])
+        ET.SubElement(clip_node, "end").text = str(audio_clip["timeline_out_frame"])
+        ET.SubElement(clip_node, "in").text = str(audio_clip["source_in_frame"])
+        ET.SubElement(clip_node, "out").text = str(audio_clip["source_out_frame"])
+        file_node = ET.SubElement(clip_node, "file")
+        add_audio_file_metadata(
+            file_node, source_path_a2, file_id, source_duration_frames, rate, source_meta
+        )
+        source_track = ET.SubElement(clip_node, "sourcetrack")
+        ET.SubElement(source_track, "mediatype").text = "audio"
+        ET.SubElement(source_track, "trackindex").text = "1"
+        ET.SubElement(clip_node, "enabled").text = (
+            "TRUE" if audio_clip["enabled"] and not audio_clip["muted"] else "FALSE"
+        )
+        logging = ET.SubElement(clip_node, "logginginfo")
+        ET.SubElement(logging, "description").text = (
+            f"Kaveh A2 role={audio_clip['role']}; gain_db={audio_clip['gain_db']}; "
+            f"fade_in_frames={audio_clip['fade_in_frames']}; "
+            f"fade_out_frames={audio_clip['fade_out_frames']}; "
+            f"ducking={str(audio_clip['ducking']).lower()}"
+        )
+
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
