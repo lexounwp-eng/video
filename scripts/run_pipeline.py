@@ -64,6 +64,16 @@ def main() -> int:
         if code:
             return code
 
+        keyframes = [
+            python, str(workspace / "scripts" / "extract_scene_keyframes.py"),
+            "--input", str(source),
+            "--scenes", str(workspace / "Out" / "Analysis" / "scenes" / f"{source.stem}_scenes.json"),
+            "--output-dir", str(workspace / "Out" / "Analysis" / "keyframes" / source.stem),
+        ]
+        code = run_step("Scene keyframe extraction", keyframes)
+        if code:
+            return code
+
     transcribe = [python, str(workspace / "scripts" / "transcribe_media.py"), "--model", args.model]
     transcribe.extend(["--input", str(source)])
     code = run_step("Persian speech transcription", transcribe)
