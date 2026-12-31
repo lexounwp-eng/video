@@ -184,6 +184,25 @@ class PremiereFcpXmlTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_fcpxml(self.plan, self.source, {**self.media, "width": 0})
 
+    def test_rejects_boolean_and_non_integer_media_metadata(self):
+        for field, value in (("width", True), ("height", 1080.5), ("audio_rate", True),
+                             ("audio_channels", 2.5)):
+            media = {**self.media, field: value}
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                build_fcpxml(self.plan, self.source, media)
+
+    @patch("export_premiere_fcpxml.subprocess.run")
+    def test_probe_media_rejects_boolean_and_fractional_dimensions(self, run):
+        for width in (True, 1920.5):
+            payload = {
+                "streams": [{"codec_type": "video", "avg_frame_rate": "25/1",
+                             "duration": "4", "width": width, "height": 1080}],
+                "format": {"duration": "4"},
+            }
+            run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+            with self.subTest(width=width), self.assertRaisesRegex(ValueError, "dimensions"):
+                probe_media(Path("source.mp4"))
+
 
 if __name__ == "__main__":
     unittest.main()

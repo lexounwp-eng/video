@@ -36,6 +36,23 @@ def _finite_float(value: object, message: str) -> float:
     return number
 
 
+def _positive_int(value: object, message: str) -> int:
+    if isinstance(value, bool):
+        raise ValueError(message)
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, str) and value.isdecimal():
+        try:
+            number = int(value)
+        except ValueError as exc:
+            raise ValueError(message) from exc
+    else:
+        raise ValueError(message)
+    if number <= 0 or number > sys.maxsize:
+        raise ValueError(message)
+    return number
+
+
 def seconds_to_frames(seconds: float, rate: Fraction) -> int:
     seconds = _finite_float(seconds, "Timeline times must be finite and non-negative.")
     if seconds < 0:
@@ -89,15 +106,16 @@ def probe_media(source: Path) -> dict:
             duration = _finite_float(
                 format_data.get("duration"), "Source duration is missing or invalid."
             )
-        width, height = int(video["width"]), int(video["height"])
-        if width <= 0 or height <= 0 or not math.isfinite(duration) or duration <= 0:
+        width = _positive_int(video.get("width"), "Source video dimensions are invalid.")
+        height = _positive_int(video.get("height"), "Source video dimensions are invalid.")
+        if duration <= 0:
             raise ValueError("Source media metadata is invalid.")
 
         audio_rate, audio_channels = 48000, 2
         if audio is not None:
             try:
-                audio_rate = int(audio.get("sample_rate", 48000))
-                audio_channels = int(audio.get("channels", 2))
+                audio_rate = _positive_int(audio.get("sample_rate", 48000), "Source audio metadata is invalid.")
+                audio_channels = _positive_int(audio.get("channels", 2), "Source audio metadata is invalid.")
             except (TypeError, ValueError) as exc:
                 raise ValueError("Source audio metadata is invalid.") from exc
             if audio_rate <= 0 or audio_channels <= 0:
@@ -141,11 +159,12 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     if not isinstance(rate, Fraction) or rate <= 0 or rate > 120:
         raise ValueError("A valid source frame rate is required.")
     duration = _finite_float(media.get("duration", 0), "Source media metadata is invalid.")
-    try:
-        width, height = int(media.get("width", 0)), int(media.get("height", 0))
-    except (OverflowError, TypeError, ValueError) as exc:
-        raise ValueError("Source media metadata is invalid.") from exc
-    if duration <= 0 or width <= 0 or height <= 0:
+    width = _positive_int(media.get("width", 0), "Source media metadata is invalid.")
+    height = _positive_int(media.get("height", 0), "Source media metadata is invalid.")
+    has_audio = media.get("has_audio") is True
+    audio_rate = _positive_int(media.get("audio_rate", 48000), "Source audio metadata is invalid.")
+    audio_channels = _positive_int(media.get("audio_channels", 2), "Source audio metadata is invalid.")
+    if duration <= 0:
         raise ValueError("Source media metadata is invalid.")
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
@@ -217,10 +236,10 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
         "hasVideo": "1", "hasAudio": "1" if media.get("has_audio") else "0",
         "format": "r1",
     }
-    if media.get("has_audio"):
+    if has_audio:
         asset_attrs["audioSources"] = "1"
-        asset_attrs["audioChannels"] = str(media.get("audio_channels", 2))
-        asset_attrs["audioRate"] = audio_rate_label(int(media.get("audio_rate", 48000)))
+        asset_attrs["audioChannels"] = str(audio_channels)
+        asset_attrs["audioRate"] = audio_rate_label(audio_rate)
     ET.SubElement(resources, "asset", asset_attrs)
 
     library = ET.SubElement(root, "library")
@@ -229,8 +248,8 @@ def build_fcpxml(plan: dict, source_path: Path, media: dict) -> str:
     sequence = ET.SubElement(project, "sequence", {
         "format": "r1", "duration": frame_time(expected_frames, rate),
         "tcStart": "0s", "tcFormat": "NDF",
-        "audioLayout": audio_layout(int(media.get("audio_channels", 2))) if media.get("has_audio") else "stereo",
-        "audioRate": audio_rate_label(int(media.get("audio_rate", 48000))),
+        "audioLayout": audio_layout(audio_channels) if has_audio else "stereo",
+        "audioRate": audio_rate_label(audio_rate),
     })
     sequence.append(ET.Element("spine", spine.attrib))
     sequence[-1].extend(list(spine))
