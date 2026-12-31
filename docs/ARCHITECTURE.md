@@ -22,7 +22,7 @@
 
 ```text
 Source video ─┐
-              ├─> Metadata + contact sheets + scene boundaries ─> Reviewable edit plan
+              ├─> Metadata + contact sheets + scene boundaries + scene keyframes ─> Reviewable edit plan
 Reference ────┘                                      |
                                                     v
 Local Whisper transcript ─────────────────> Review transcript
@@ -37,7 +37,7 @@ Local Whisper transcript ─────────────────> Re
 ## Current implementation
 
 - Media metadata and contact-sheet generation: implemented.
-- FFmpeg scene-boundary detection with configurable threshold and minimum gap: implemented; results are candidate boundaries, not edit decisions.
+- FFmpeg scene-boundary detection with configurable threshold and minimum gap: implemented; results are candidate boundaries, not edit decisions.\n- One representative midpoint thumbnail per detected scene with a local JSON manifest: implemented.
 - Conservative scene/transcript edit-plan JSON with full source preservation and mandatory human review: implemented.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
 - One-command runner for inventory, scene analysis, transcription, and draft render: implemented.
