@@ -16,6 +16,27 @@ class VideoInspectionTests(unittest.TestCase):
             inspect_video(Path("audio-only.mp4"))
 
     @patch("analyze_media.run_json")
+    def test_rejects_invalid_video_dimensions(self, run_json):
+        for dimensions in ({"width": 0, "height": 1080}, {"width": 1920, "height": -1},
+                           {"width": True, "height": 1080}, {"height": 1080}):
+            with self.subTest(dimensions=dimensions):
+                run_json.return_value = {
+                    "streams": [{"codec_type": "video", **dimensions}],
+                    "format": {"duration": "4"},
+                }
+                with self.assertRaisesRegex(ValueError, "dimensions must be positive integers"):
+                    inspect_video(Path("invalid-dimensions.mp4"))
+
+    @patch("analyze_media.run_json")
+    def test_ignores_malformed_rotation_side_data(self, run_json):
+        run_json.return_value = {
+            "streams": [{"codec_type": "video", "width": 1920, "height": 1080,
+                         "side_data_list": [None, "invalid"]}],
+            "format": {"duration": "4"},
+        }
+        self.assertIsNone(inspect_video(Path("malformed-rotation.mp4"))["video"]["rotation"])
+
+    @patch("analyze_media.run_json")
     def test_rejects_non_finite_duration(self, run_json):
         run_json.return_value = {"streams": [{"codec_type": "video"}], "format": {"duration": "nan"}}
         with self.assertRaisesRegex(ValueError, "finite positive"):

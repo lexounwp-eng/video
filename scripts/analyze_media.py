@@ -51,6 +51,11 @@ def inspect_video(path: Path) -> dict[str, Any]:
     video = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"), None)
     if video is None:
         raise ValueError("Media file contains no video stream.")
+    width = video.get("width")
+    height = video.get("height")
+    if (not isinstance(width, int) or isinstance(width, bool) or width <= 0
+            or not isinstance(height, int) or isinstance(height, bool) or height <= 0):
+        raise ValueError("Video dimensions must be positive integers.")
     fmt = data.get("format", {})
     if not isinstance(fmt, dict):
         raise ValueError("ffprobe returned invalid format metadata.")
@@ -66,8 +71,8 @@ def inspect_video(path: Path) -> dict[str, Any]:
         "size_bytes": _integer(fmt.get("size")),
         "video": {
             "codec": video.get("codec_name"),
-            "width": video.get("width"),
-            "height": video.get("height"),
+            "width": width,
+            "height": height,
             "frame_rate": video.get("avg_frame_rate") or video.get("r_frame_rate"),
             "rotation": _rotation(video),
         },
@@ -98,9 +103,12 @@ def _integer(value: Any) -> int | None:
 
 
 def _rotation(stream: dict[str, Any]) -> int | None:
-    for item in stream.get("side_data_list", []):
-        if "rotation" in item:
-            return item["rotation"]
+    side_data = stream.get("side_data_list", [])
+    if not isinstance(side_data, list):
+        return None
+    for item in side_data:
+        if isinstance(item, dict) and "rotation" in item:
+            return _integer(item["rotation"])
     return None
 
 
