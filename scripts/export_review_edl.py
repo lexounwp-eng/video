@@ -48,11 +48,31 @@ def probe_frame_rate(source: Path) -> float:
         raise ValueError("Could not read source frame rate.") from exc
 
 
-def frames_to_timecode(frame_number: int, fps: float) -> str:
+def timecode_parameters(fps: float) -> tuple[int, int]:
+    if abs(fps - 30000 / 1001) < 0.01:
+        return 30, 2
+    if abs(fps - 60000 / 1001) < 0.01:
+        return 60, 4
     nominal = round(fps)
     if abs(fps - nominal) > 0.01:
-        raise ValueError("CMX 3600 export currently supports integer, non-drop frame rates only.")
-    total_seconds, frames = divmod(frame_number, nominal)
+        raise ValueError("Unsupported fractional frame rate; use 23.976, 29.97, 59.94, or an integer rate.")
+    return nominal, 0
+
+
+def frames_to_timecode(frame_number: int, fps: float) -> str:
+    nominal, drop_frames = timecode_parameters(fps)
+    if frame_number < 0:
+        raise ValueError("Frame number must be non-negative.")
+    numbered_frame = frame_number
+    if drop_frames:
+        frames_per_10_minutes = nominal * 60 * 10 - drop_frames * 9
+        frames_per_minute = nominal * 60 - drop_frames
+        ten_minute_blocks, remainder = divmod(frame_number, frames_per_10_minutes)
+        dropped = drop_frames * 9 * ten_minute_blocks
+        if remainder >= drop_frames:
+            dropped += drop_frames * ((remainder - drop_frames) // frames_per_minute)
+        numbered_frame += dropped
+    total_seconds, frames = divmod(numbered_frame, nominal)
     hours, remainder = divmod(total_seconds, 3600)
     minutes, seconds = divmod(remainder, 60)
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames:02d}"
@@ -65,8 +85,9 @@ def seconds_to_frames(seconds: float, fps: float) -> int:
 
 
 def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
-    if not math.isfinite(fps) or fps <= 0 or fps > 120 or abs(fps - round(fps)) > 0.01:
-        raise ValueError("EDL frame rate must be an integer from 1 to 120 fps.")
+    if not math.isfinite(fps) or fps <= 0 or fps > 120:
+        raise ValueError("EDL frame rate must be between 1 and 120 fps.")
+    nominal, drop_frames = timecode_parameters(fps)
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain a non-empty segments list.")
@@ -74,7 +95,7 @@ def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
     reel_name = "".join(ch for ch in reel.upper() if ch.isalnum() or ch == "_")[:8] or "AX"
     lines = [
         f"TITLE: {Path(source_file).stem[:60]} REVIEW EDIT",
-        "FCM: NON-DROP FRAME",
+        "FCM: DROP FRAME" if drop_frames else "FCM: NON-DROP FRAME",
         "",
     ]
     record_cursor = 0
