@@ -86,8 +86,8 @@ Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`; the first supp
 
 Create a copy of `config/graphics.example.json`, edit each callout's start/end time, Persian title/body, position (`top`, `middle`, or `bottom`), and ASS accent color, then run:
 
-```cmd
-python scripts\\run_pipeline.py --graphics-config "config\\graphics.json"
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\run_pipeline.py" --graphics-config "config\\graphics.json"
 ```
 
 The pipeline validates the complete graphics JSON and every callout's timing, text, position, canvas coordinates, panel dimensions, panel/typography styling, color, and actual on-screen overlap against the probed source duration before starting media analysis, so invalid configurations fail early without spending time on transcription or rendering. The graphics generator creates a separate ASS overlay with a translucent panel, accent rail, title, and body. Each callout may set `fade_in_ms` and `fade_out_ms` (0–2000 ms; both default to 0); the fade durations must fit inside the callout interval. Optional `entry_animation` supports `slide_left`, `slide_right`, `slide_up`, and `slide_down` (default `none`), with `animation_distance` from 1–300 pixels (default 60) and `animation_duration_ms` from 100–1500 ms (default 350). Optional `exit_animation` supports the same four directions independently; set `exit_animation_distance` (1–300 pixels, default 60) and `exit_animation_duration_ms` (100–1500 ms, default 350). Entry and exit durations combined must fit within the callout interval. Optional `entry_scale_percent` and `exit_scale_percent` independently animate size from/to 50–150% (100% disables scaling); `entry_scale_duration_ms` and `exit_scale_duration_ms` accept 100–1500 ms. Scale and slide effects run together, using the longer phase duration, and both phases must fit the callout interval. The renderer layers it over the subtitle track. Graphics are optional; the normal pipeline remains unchanged when no config is supplied. Keep text concise and inspect the rendered result, especially Persian shaping and overlap with captions.
@@ -96,22 +96,22 @@ The pipeline validates the complete graphics JSON and every callout's timing, te
 
 Export a CMX 3600 EDL:
 
-```cmd
-python scripts\\export_review_edl.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.edl"
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\export_review_edl.py" --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.edl"
 ```
 
 Export an OpenTimelineIO JSON timeline (no Python package dependency required by the exporter):
 
-```cmd
-python scripts\\export_review_otio.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.otio"
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\export_review_otio.py" --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_review.otio"
 ```
 
 The pipeline now generates full-source OTIO and CMX 3600 EDL automatically alongside both Premiere-compatible FCP7 XML and modern FCPXML interchange. Both review exports preserve the full source and require human review for every clip. The separate pause-trim OTIO is also generated automatically and is explicitly a proposal only; it never changes the original edit plan or source file. The EDL requires a finite source duration and validates zero-based, gap-free, overlap-free, complete source coverage at frame precision before writing; segments outside the source duration are rejected. The EDL uses SMPTE drop-frame timecode for 29.97/59.94 and non-drop for 23.976; unsupported fractional rates are rejected by CMX export. The OTIO exporter stores the exact rational frame-rate numerator/denominator and supports fractional rates without converting them to integer frame rates. Import the resulting `.otio` file into an OpenTimelineIO-compatible editor or convert it with the OpenTimelineIO tools. The OTIO export is an interchange/review timeline, not a finished edit.
 
 Export a Premiere-compatible Final Cut Pro 7 XML (XMEML v5) timeline:
 
-```cmd
-python scripts\\export_premiere_xml.py --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_premiere.xml"
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\export_premiere_xml.py" --plan "Out\\Analysis\\edit_plan\\<source>_edit_plan.json" --input "raw\\<source>.mp4" --output "Out\\Analysis\\edit_plan\\<source>_premiere.xml"
 ```
 
 The Premiere XML exporter writes legacy Final Cut Pro 7 XML (XMEML v5), which is the XML interchange format Adobe documents for Premiere import. It probes the first usable video stream, validates audio metadata, writes separate frame-accurate video/audio review clips, preserves the complete source timeline, and references the original media through a local file URL. Modern FCPXML 1.10 is retained as a separate interchange artifact for compatible applications; Adobe's current help states that Premiere cannot directly import modern FCPXML. The pipeline also writes `<source>_premiere_markers.tsv` and a JSON report, then validates their schema, row-for-row consistency, marker ordering, safety limits, and source-duration bounds before continuing. The marker sidecar contains scene-start navigation markers plus duration markers for silence/speech-pause candidates flagged `REVIEW_POSSIBLE_TRIM`. The Premiere JSX helper can optionally import these into the first sequence; cancel the marker-file prompt to skip them. Every trim marker is labelled as unapproved and requires human review. Markers do not alter clip timing or apply edits. The pipeline also writes `<source>_pause_trim_proposal.otio`, a separate OTIO proposal that excludes only ranges explicitly flagged `REVIEW_POSSIBLE_TRIM`. Its metadata lists each proposed removal in source frames and requires human approval. The original plan and full-source XML exports are not changed; when no pause qualifies, the proposal keeps the full source.
@@ -120,8 +120,8 @@ The Premiere XML exporter writes legacy Final Cut Pro 7 XML (XMEML v5), which is
 
 After exporting the Premiere review timeline, the pipeline automatically runs `validate_premiere_xml.py`. It verifies XMEML v5 structure, sequence and clip frame ranges, complete source/timeline coverage, and that the referenced local source file exists. Run it manually with:
 
-```cmd
-python scripts\\validate_premiere_xml.py --xml "Out\\Analysis\\edit_plan\\<source>_premiere.xml" --input "raw\\<source>.mp4"
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\validate_premiere_xml.py" --xml "Out\\Analysis\\edit_plan\\<source>_premiere.xml" --input "raw\\<source>.mp4"
 ```
 
 This is a structural preflight, not a substitute for importing the file in the installed Premiere Pro version. To create a native `.prproj`, run `adobe/import_fcp7_xml_to_prproj.jsx` inside Premiere through a supported ExtendScript host, then select `<source>_premiere.xml` and a new project destination. The helper verifies the input is XMEML v5 and refuses to overwrite an existing project. Its use of `app.openFCPXML(path, projPath)` with XMEML v5 is experimental: Adobe's API reference does not explicitly confirm support for this dialect. A successful static test does not prove Premiere compatibility; verify the import in the installed Premiere version. If the helper rejects the file, use Premiere's **File → Import** workflow and then **File → Save As**. See `adobe/README.md`. Native After Effects project generation remains unimplemented.
@@ -135,8 +135,8 @@ Before rendering, the pipeline validates the selected subtitle format against so
 
 Run this local check to confirm that the installed FFmpeg exposes its libass-backed `subtitles` filter and can rasterize Persian ASS text into visible pixels:
 
-```cmd
-python scripts\\validate_rtl_render.py
+```powershell
+& ".\tools\python310\python.exe" ".\scripts\\validate_rtl_render.py"
 ```
 
 The check creates a temporary one-frame test image and removes it afterward; it does not touch source footage. Its automated checks confirm visible subtitle pixels and verify right-to-left word placement by tracking the highlighted first and last words across rendered frames. Connected glyph shaping, exact DanaFaNum appearance, punctuation, and final readability still require visual inspection on the target Windows machine.
