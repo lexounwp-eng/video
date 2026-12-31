@@ -265,12 +265,15 @@ class StudioWindow(QMainWindow):
         reject.clicked.connect(lambda: self._set_timeline_review_status("rejected"))
         reset_review = QPushButton("بازگردانی به بررسی")
         reset_review.clicked.connect(lambda: self._set_timeline_review_status("pending"))
+        export_reviews = QPushButton("خروجی وضعیت بازبینی برای Premiere")
+        export_reviews.clicked.connect(self._export_timeline_review_markers)
         open_folder = QPushButton("باز کردن پوشه پروژه‌های تدوین")
         open_folder.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "edit_plan"))
         actions.addWidget(refresh)
         actions.addWidget(approve)
         actions.addWidget(reject)
         actions.addWidget(reset_review)
+        actions.addWidget(export_reviews)
         actions.addWidget(open_folder)
         actions.addStretch()
         box.addLayout(actions)
@@ -369,6 +372,41 @@ class StudioWindow(QMainWindow):
             self.timeline_project_path = None
             self.timeline_project = None
             self.timeline_summary.setText(f"خواندن تایم‌لاین ناموفق بود: {exc}")
+
+    def _export_timeline_review_markers(self) -> None:
+        if not self.timeline_project_path or not self.timeline_project_path.is_file():
+            QMessageBox.information(self, "خروجی Premiere", "ابتدا آخرین تایم‌لاین را بارگذاری کنید.")
+            return
+        if self.tool_process and self.tool_process.state() != QProcess.NotRunning:
+            QMessageBox.information(self, "ابزار فعال", "ابتدا اجرای ابزار فعلی تمام شود.")
+            return
+        python = self.root / "tools" / "python310" / "python.exe"
+        if not python.is_file():
+            QMessageBox.warning(self, "Python پروژه‌ای موجود نیست",
+                                "Runtime داخل tools/python310 پیدا نشد.")
+            return
+        exporter = self.root / "scripts" / "export_premiere_review_decisions.py"
+        if not exporter.is_file():
+            QMessageBox.warning(self, "ابزار خروجی موجود نیست", str(exporter))
+            return
+        output = self.timeline_project_path.with_name(
+            self.timeline_project_path.name.replace("_timeline_project.json", "_premiere_review_decisions.tsv")
+        )
+        self.review_export_output = output
+        self.tool_process = QProcess(self)
+        self.tool_action_after_finish = "timeline_review_export"
+        self.tool_progress.setRange(0, 0)
+        self.tool_process.setWorkingDirectory(str(self.root))
+        self.tool_process.setProgram(str(python))
+        self.tool_process.setArguments([
+            str(exporter), "--timeline", str(self.timeline_project_path), "--output", str(output),
+        ])
+        self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
+        self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
+        self.tool_process.finished.connect(self._tool_process_finished)
+        self.tool_process.errorOccurred.connect(self._tool_process_error)
+        self.tool_process.start()
+        self._log("ساخت نشانگرهای وضعیت بازبینی برای Premiere آغاز شد؛ هیچ برشی اعمال نمی‌شود.")
 
     def _set_timeline_review_status(self, status: str) -> None:
         if status not in {"pending", "approved", "rejected"}:
@@ -576,6 +614,17 @@ class StudioWindow(QMainWindow):
         self._check_toolchain()
         if success and action == "launch_remotion":
             self._launch_remotion()
+        elif success and action == "timeline_review_export":
+            output = getattr(self, "review_export_output", None)
+            if output and output.is_file():
+                QMessageBox.information(
+                    self, "خروجی Premiere آماده شد",
+                    f"فایل‌های JSON و TSV نشانگرهای بازبینی ساخته شدند:\n{output}\n\nوضعیت تأیید/رد منتقل شده؛ هیچ برشی اعمال نشده است."
+                )
+                self._open_path(output.parent)
+        elif not success and action == "timeline_review_export":
+            QMessageBox.warning(self, "ساخت خروجی Premiere ناموفق بود",
+                                "گزارش خطا را در بخش گزارش‌ها و سوابق بررسی کنید.")
 
     def _read_tool_output(self) -> None:
         if self.tool_process:
