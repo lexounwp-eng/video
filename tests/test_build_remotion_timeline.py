@@ -270,6 +270,7 @@ class BuildRemotionTimelineTests(unittest.TestCase):
             "first_seen_seconds": 0.5, "last_seen_seconds": 1.5,
             "last_x": 0.5, "last_y": 0.78, "width_ratio": 0.55,
             "height_ratio": 0.09, "average_ocr_confidence": 91.0,
+            "text_color": "#F5F5F5",
             "samples": 5, "estimated_motion": "moves_up",
         }]}}
         subtitles = [
@@ -287,6 +288,7 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         self.assertEqual(first[0]["text"], "متن زمان‌بندی‌شده")
         self.assertEqual(first[0]["style"]["y"], 0.78)
         self.assertEqual(first[0]["style"]["motion"], "moves_up")
+        self.assertEqual(first[0]["style"]["textColor"], "#F5F5F5")
         self.assertEqual(second[0]["startFrame"], 0)
         self.assertEqual(second[0]["durationInFrames"], 50)
         self.assertEqual(second[1]["startFrame"], 75)
