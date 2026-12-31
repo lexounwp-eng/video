@@ -19,6 +19,7 @@ concurrency:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -29,6 +30,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r desktop/requirements-desktop.txt pyinstaller
       - name: Build Windows executable
+        timeout-minutes: 30
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name "Kaveh Video Studio" --collect-all PySide6 desktop/app/main.py
       - name: Publish desktop application artifact
