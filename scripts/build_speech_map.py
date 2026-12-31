@@ -136,7 +136,7 @@ def main() -> int:
         report = build_speech_map(read_json(args.transcript), read_json(args.audio),
                                   args.duration, args.merge_gap, args.pause_min)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
     except (ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
