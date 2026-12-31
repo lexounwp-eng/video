@@ -19,8 +19,8 @@ def timestamp_seconds(value: str) -> float:
     hours, minutes, seconds, milliseconds = map(int, match.groups())
     if minutes >= 60 or seconds >= 60:
         raise ValueError(f"Out-of-range SRT timestamp: {value!r}")
-    total = hours * 3600 + minutes * 60 + seconds + milliseconds / 1000
     try:
+        total = hours * 3600 + minutes * 60 + seconds + milliseconds / 1000
         total = float(total)
     except OverflowError as exc:
         raise ValueError(f"Out-of-range SRT timestamp: {value!r}") from exc
@@ -65,6 +65,11 @@ def validate_srt(content: str, media_duration: float | None = None) -> list[str]
     if not cues:
         errors.append("Subtitle file contains no cues.")
         return errors
+    seen_indices = set()
+    for cue in cues:
+        if cue["index"] in seen_indices:
+            errors.append(f"Duplicate subtitle cue index {cue['index']}.")
+        seen_indices.add(cue["index"])
     seen_indices = set()
     for cue in cues:
         if cue["index"] in seen_indices:

@@ -30,7 +30,7 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertEqual(validate_srt(VALID, media_duration=3.0), [])
 
     def test_rejects_duplicate_cue_indices(self):
-        text = VALID.replace("\\n2\\n", "\\n1\\n")
+        text = VALID.replace("\n2\n", "\n1\n")
         errors = validate_srt(text)
         self.assertTrue(any("Duplicate subtitle cue index 1" in error for error in errors))
 
