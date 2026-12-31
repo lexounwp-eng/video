@@ -40,6 +40,8 @@ class TimelineProjectTests(unittest.TestCase):
         self.assertEqual(audio_clip["source_in_frame"], 0)
         self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 13)
         self.assertFalse(project["tracks"][3]["clips"][0]["applied"])
+        self.assertEqual(project["tracks"][0]["clips"][0]["review_status"], "pending")
+        self.assertIsNone(project["tracks"][0]["clips"][0]["reviewed_at"])
         self.assertEqual(project["project"]["frame_rate"], {"numerator": 25, "denominator": 1})
         self.assertTrue(project["editorial_policy"]["human_approval_required"])
 
