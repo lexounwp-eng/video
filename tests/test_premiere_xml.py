@@ -172,6 +172,27 @@ class PremiereXmemlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sample rate"):
             validate_audio_format(report, {"channels": 2, "sample_rate": 44100})
 
+    def test_exports_mono_and_multichannel_sources_without_dropping_channels(self):
+        for channels in (1, 6):
+            with self.subTest(channels=channels):
+                media = {**self.media, "audio_channels": channels}
+                xml = build_xmeml(self.plan, self.source, media)
+                root = ET.fromstring(xml)
+                self.output.write_text(xml, encoding="utf-8")
+                self.assertEqual(len(root.findall("./sequence/media/audio/track")), channels)
+                self.assertEqual(
+                    [root.findtext(f"./sequence/media/audio/track[{i}]/clipitem[1]/sourcetrack/trackindex")
+                     for i in range(1, channels + 1)],
+                    [str(i) for i in range(1, channels + 1)],
+                )
+                self.assertEqual(
+                    len(root.findall("./sequence/media/video/track/clipitem[1]/link")),
+                    channels + 1,
+                )
+                report = validate_xmeml(self.output, self.source)
+                self.assertEqual(report["audio_output_channels"], channels)
+                self.assertEqual(report["audio_track_count"], channels)
+
     def test_export_records_source_audio_channel_layout(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
         self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/file/media/audio/channelcount"), "2")
