@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "adobe" / "import_fcpxml_to_prproj.jsx"
+SCRIPT = ROOT / "adobe" / "import_fcp7_xml_to_prproj.jsx"
 
 
 class PremiereProjectHelperTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertNotIn("/\\.fcpxml$/i", self.source)
 
     def test_validates_fcp7_xmeml_version_before_opening_project(self):
-        self.assertIn('fcpxmlFile.encoding = "UTF-8"', self.source)
+        self.assertIn('fcp7XmlFile.encoding = "UTF-8"', self.source)
         self.assertIn('var xmlText = fcpxmlFile.read()', self.source)
         self.assertIn('<xmeml\\b', self.source)
         self.assertIn('version\\s*=', self.source)
