@@ -41,6 +41,9 @@ class ReviewEdlTests(unittest.TestCase):
     def test_exports_5994_drop_frame_timecode(self):
         self.assertEqual(frames_to_timecode(3600, 60000 / 1001), "00:01:00:04")
 
+    def test_exports_23976_non_drop_timecode(self):
+        self.assertEqual(frames_to_timecode(24000, 24000 / 1001), "00:16:40:00")
+
     def test_builds_drop_frame_edl(self):
         plan = {**self.plan, "source_duration": 60.06, "segments": [
             {"source_in": 0, "source_out": 60.06, "decision": "REVIEW",
