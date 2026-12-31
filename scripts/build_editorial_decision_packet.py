@@ -105,6 +105,8 @@ def build_packet(report: dict) -> dict:
     source_duration = report.get("source_duration")
     if source_duration is not None and _number(source_duration, "Source duration") <= 0:
         raise ValueError("Source duration must be positive when provided.")
+    if source_duration is not None and decisions and max(item["source_out"] for item in decisions) > float(source_duration) + 0.001:
+        raise ValueError("Scene timing extends beyond the source duration.")
     return {
         "schema_version": 1,
         "source_file": source_file,
