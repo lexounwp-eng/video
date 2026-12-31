@@ -59,8 +59,14 @@
             return;
         }
 
+        if (typeof app.isDocument === "function" && !app.isDocument(projectFile.fsName)) {
+            fail("A file was created, but Premiere does not recognize it as a valid project. Do not use it; inspect the import in Premiere and try again.");
+            return;
+        }
+
         alert(
-            "Native Premiere project created and verified.\n\n" +
+            "Native Premiere project created and verified.\n" +
+            (typeof app.isDocument === "function" ? "Premiere recognizes the project file.\n\n" : "\n") +
             projectFile.fsName +
             "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
         );
