@@ -5,7 +5,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_timeline_project import build_timeline_project, parse_srt
+from build_timeline_project import build_timeline_project, parse_srt, update_review_status
 
 
 class TimelineProjectTests(unittest.TestCase):
@@ -42,6 +42,35 @@ class TimelineProjectTests(unittest.TestCase):
         self.assertFalse(project["tracks"][3]["clips"][0]["applied"])
         self.assertEqual(project["project"]["frame_rate"], {"numerator": 25, "denominator": 1})
         self.assertTrue(project["editorial_policy"]["human_approval_required"])
+
+    def test_records_human_approval_without_applying_edits(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        updated = update_review_status(project, "V1", "scene-0001", "approved", "تأیید شد")
+        clip = updated["tracks"][0]["clips"][0]
+        self.assertEqual(clip["review_status"], "approved")
+        self.assertEqual(clip["review_note"], "تأیید شد")
+        self.assertIsNotNone(clip["reviewed_at"])
+        self.assertFalse(clip["applied"])
+        self.assertEqual(clip["source_in_frame"], 0)
+        self.assertEqual(clip["source_out_frame"], 50)
+
+    def test_can_reset_review_and_reject_invalid_status(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        update_review_status(project, "V1", "scene-0001", "approved")
+        update_review_status(project, "V1", "scene-0001", "pending")
+        clip = project["tracks"][0]["clips"][0]
+        self.assertIsNone(clip["reviewed_at"])
+        self.assertEqual(clip["review_note"], "")
+        with self.assertRaisesRegex(ValueError, "Review status"):
+            update_review_status(project, "V1", "scene-0001", "apply")
+
+    def test_review_status_rejects_unknown_or_nonreviewable_clip(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        with self.assertRaisesRegex(ValueError, "not found"):
+            update_review_status(project, "V1", "missing", "approved")
+        project["tracks"][0]["clips"][0]["requires_human_review"] = False
+        with self.assertRaisesRegex(ValueError, "not marked"):
+            update_review_status(project, "V1", "scene-0001", "approved")
 
     def test_rejects_source_gap_and_overlap(self):
         invalid = {**self.plan, "segments": [
