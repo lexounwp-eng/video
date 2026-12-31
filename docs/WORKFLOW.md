@@ -24,7 +24,7 @@ Scene boundary reports are written to `Out/Analysis/scenes`. These are candidate
 
 ## Stage 4 — First-pass draft
 
-The current renderer creates a full-length vertical H.264/AAC MP4 with the SRT burned in. It uses a center crop and keeps the original audio. Output is written to `Out/Drafts`; source footage is never overwritten. The renderer requires an FFmpeg build with libass support.
+Before rendering, SRT syntax, cue ordering, overlaps, empty cues, and cue end times are validated against source duration. Invalid subtitle files stop the render. The current renderer creates a full-length vertical H.264/AAC MP4 with the SRT burned in. It uses a center crop and keeps the original audio. Output is written to `Out/Drafts`; source footage is never overwritten. The renderer requires an FFmpeg build with libass support.
 
 This is a technical pipeline test, not a finished reference-matched edit. Animated word emphasis, insert graphics, music/SFX, intelligent cut selection, and precise reference matching are not yet implemented.
 
