@@ -16,8 +16,8 @@
 | FFmpeg / ffprobe | Media inspection, frame sampling, audio/video processing |
 | Whisper | Local speech-to-text, timestamped segments, and word-level timings |
 | OpenTimelineIO interchange | Portable review timeline JSON with rational frame rates |
-| FCPXML export + Premiere JSX helper | Premiere-importable review sequence and Premiere-native PRPROJ creation through Premiere's own API |
-| Premiere Pro | Final editorial refinement; a JSX helper asks the running application to convert FCPXML into a native PRPROJ |
+| FCP7 XML export + Premiere JSX helper | Premiere-importable review sequence and Premiere-native PRPROJ creation through Premiere's own API |
+| Premiere Pro | Final editorial refinement; a JSX helper asks the running application to convert legacy FCP7 XML into a native PRPROJ |
 | After Effects | Final motion-graphics work; native project automation is not implemented |
 | GitHub | Version control for scripts, documentation, and selected analysis images |
 
@@ -55,7 +55,7 @@ Local Whisper transcript ─────────────────> Re
 - Premiere-native PRPROJ creation helper: implemented as a Premiere-side JSX script using `app.openFCPXML(path, projPath)` with the legacy FCP7 XML file. It refuses to overwrite an existing destination and verifies the resulting file and sequence; Premiere must be running and the first import must be visually reviewed on the target installation.
 - Local Whisper transcription to JSON, SRT, and TXT with word-level timestamps enabled by default: implemented.
 - Word-highlight ASS subtitle generation and draft rendering: implemented; active word is highlighted separately while the phrase remains visible.
-- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCPXML export, and draft rendering: implemented.
+- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCP7 XML/FCPXML interchange export, and draft rendering: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass and applies configurable single-pass loudness normalization by default (off switch available).
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
 - Automatic semantic reference matching, intelligent cut selection, animated graphics, music design, and native After Effects project generation: not implemented yet. Native Premiere PRPROJ creation is available through the user-run JSX helper, but is not a headless pipeline stage.
