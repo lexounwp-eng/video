@@ -33,7 +33,7 @@ class AfterEffectsSubtitleTests(unittest.TestCase):
         self.assertIn("app.project.items.addComp", script)
         self.assertIn('comp.layers.addText(cue.text)', script)
         self.assertIn("app.project.save(projectFile)", script)
-        self.assertIn("Vazirmatn", script)
+        self.assertIn("DanaFaNum Bold", script)
         self.assertIn("ParagraphDirection.DIRECTION_RIGHT_TO_LEFT", script)
         self.assertIn("DigitSet.FARSI_DIGITS", script)
         self.assertIn("ComposerEngine.UNIVERSAL_TYPE_ENGINE", script)
