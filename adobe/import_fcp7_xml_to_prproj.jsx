@@ -183,6 +183,18 @@
                     if (markerData.duration > 0) {
                         marker.end = markerData.time + markerData.duration;
                     }
+                    var actualStart = Number(marker.start.seconds);
+                    var actualEnd = Number(marker.end.seconds);
+                    var expectedEnd = markerData.time + markerData.duration;
+                    if (marker.name !== markerData.name
+                            || marker.comments !== markerData.comments
+                            || isNaN(actualStart) || !isFinite(actualStart)
+                            || isNaN(actualEnd) || !isFinite(actualEnd)
+                            || Math.abs(actualStart - markerData.time) > 0.001
+                            || Math.abs(actualEnd - expectedEnd) > 0.001) {
+                        throw new Error("Premiere did not preserve marker row " +
+                            (createIndex + 1) + " exactly.");
+                    }
                     markerCount++;
                 }
                 if (sequence.markers.numMarkers - markerCountBefore !== markerCount) {

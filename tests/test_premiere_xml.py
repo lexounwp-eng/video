@@ -419,6 +419,9 @@ class PremiereXmemlTests(unittest.TestCase):
         helper = (Path(__file__).resolve().parents[1] / "adobe" /
                   "import_fcp7_xml_to_prproj.jsx").read_text(encoding="utf-8")
         self.assertIn('String(value).replace(/\\\\/g, "/").toLowerCase()', helper)
+        self.assertIn("var actualStart = Number(marker.start.seconds);", helper)
+        self.assertIn("var actualEnd = Number(marker.end.seconds);", helper)
+        self.assertIn("Premiere did not preserve marker row", helper)
 
 
 if __name__ == "__main__":
