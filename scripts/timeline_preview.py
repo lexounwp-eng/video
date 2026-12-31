@@ -227,3 +227,101 @@ def resolve_preview_sequence(project: dict) -> dict:
         "segments": segments,
         "has_audio": bool(audio_by_video),
     }
+
+
+def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
+    """Build one frame-rate-consistent FFmpeg proxy for a resolved V1/A1 sequence."""
+    if not isinstance(sequence, dict) or not isinstance(sequence.get("segments"), list):
+        raise ValueError("Resolved preview sequence is invalid.")
+    segments = sequence["segments"]
+    if not segments:
+        raise ValueError("Preview sequence has no video segments.")
+    frame_rate = Fraction(sequence.get("frame_rate", 0))
+    if frame_rate <= 0 or not output:
+        raise ValueError("Preview sequence frame rate and output are required.")
+    has_audio = bool(sequence.get("has_audio"))
+    sources = []
+    source_indexes = {}
+    for segment in segments:
+        path = segment.get("source_path")
+        if not isinstance(path, str) or not path:
+            raise ValueError("Preview segment source path is invalid.")
+        if path not in source_indexes:
+            source_indexes[path] = len(sources)
+            sources.append(path)
+        start = Fraction(segment.get("source_start_seconds", 0))
+        duration = Fraction(segment.get("duration_seconds", 0))
+        if start < 0 or duration <= 0:
+            raise ValueError("Preview segment timing is invalid.")
+        for key in ("gain_db", "fade_in_frames", "fade_out_frames"):
+            value = segment.get(key, 0)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError("Preview audio settings are invalid.")
+        if segment.get("fade_in_frames", 0) < 0 or segment.get("fade_out_frames", 0) < 0:
+            raise ValueError("Preview audio fades cannot be negative.")
+
+    args = ["-hide_banner", "-loglevel", "error"]
+    for path in sources:
+        args.extend(["-i", path])
+    filters = []
+    concat_inputs = []
+    fps_value = f"{frame_rate.numerator}/{frame_rate.denominator}"
+    for index, segment in enumerate(segments):
+        source_index = source_indexes[segment["source_path"]]
+        start = Fraction(segment["source_start_seconds"])
+        duration = Fraction(segment["duration_seconds"])
+        end = start + duration
+        video_label = f"v{index}"
+        filters.append(
+            f"[{source_index}:v:0]trim=start={float(start):.9f}:end={float(end):.9f},"
+            f"setpts=PTS-STARTPTS,fps={fps_value},"
+            "scale=960:540:force_original_aspect_ratio=decrease,"
+            "pad=960:540:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
+            f"[{video_label}]"
+        )
+        concat_inputs.append(f"[{video_label}]")
+        if has_audio:
+            audio_label = f"a{index}"
+            if segment.get("has_audio"):
+                audio_filter = (
+                    f"[{source_index}:a:0]atrim=start={float(start):.9f}:end={float(end):.9f},"
+                    "asetpts=PTS-STARTPTS"
+                )
+                gain = float(segment.get("gain_db", 0.0))
+                if gain:
+                    audio_filter += f",volume={gain:.6f}dB"
+                fade_in = int(segment.get("fade_in_frames", 0))
+                fade_out = int(segment.get("fade_out_frames", 0))
+                if fade_in:
+                    audio_filter += f",afade=t=in:st=0:d={float(Fraction(fade_in, 1) / frame_rate):.9f}"
+                if fade_out:
+                    fade_start = max(0.0, float(duration - Fraction(fade_out, 1) / frame_rate))
+                    audio_filter += f",afade=t=out:st={fade_start:.9f}:d={float(Fraction(fade_out, 1) / frame_rate):.9f}"
+                filters.append(audio_filter + f"[{audio_label}]")
+            else:
+                filters.append(
+                    f"anullsrc=r=48000:cl=stereo,atrim=duration={float(duration):.9f}"
+                    f"[{audio_label}]"
+                )
+            concat_inputs.append(f"[{audio_label}]")
+    if has_audio:
+        filters.append(
+            "".join(concat_inputs) + f"concat=n={len(segments)}:v=1:a=1[outv][outa]"
+        )
+    else:
+        filters.append(
+            "".join(concat_inputs) + f"concat=n={len(segments)}:v=1:a=0[outv]"
+        )
+    args.extend([
+        "-filter_complex", ";".join(filters),
+        "-map", "[outv]",
+    ])
+    if has_audio:
+        args.extend(["-map", "[outa]", "-c:a", "aac", "-b:a", "128k"])
+    else:
+        args.append("-an")
+    args.extend([
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-y", output,
+    ])
+    return args
