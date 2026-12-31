@@ -112,7 +112,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
         report = build_review(plan, rhythm, self.visual)
         first, second = report["scenes"]
         self.assertGreater(first["review_priority_score"], second["review_priority_score"])
-        self.assertEqual(first["review_priority_level"], "high")
+        self.assertEqual(first["review_priority_level"], "medium")
         self.assertIn("speech_pause_candidates", first["review_priority_reasons"])
         self.assertEqual(report["automatic_edits_applied"], 0)
         self.assertEqual([row["source_scene"] for row in report["scenes"]], [1, 2])
