@@ -46,26 +46,56 @@ def probe_media(source: Path) -> dict:
         raise RuntimeError(result.stderr.strip() or "ffprobe media query failed.")
     try:
         data = json.loads(result.stdout)
-        streams = data.get("streams", [])
-        video = next((item for item in streams if item.get("codec_type") == "video"), None)
+        if not isinstance(data, dict) or not isinstance(data.get("streams"), list):
+            raise ValueError("ffprobe returned an invalid stream list.")
+        streams = [item for item in data["streams"] if isinstance(item, dict)]
+        video = next((
+            item for item in streams
+            if item.get("codec_type") == "video"
+            and not (item.get("disposition") or {}).get("attached_pic", 0)
+        ), None)
         if not video:
-            raise ValueError("Source has no video stream.")
+            raise ValueError("Source has no usable video stream.")
         audio = next((item for item in streams if item.get("codec_type") == "audio"), None)
-        rate_text = video.get("avg_frame_rate") or video.get("r_frame_rate")
+
+        rate_text = video.get("avg_frame_rate")
         if not rate_text or rate_text == "0/0":
             rate_text = video.get("r_frame_rate")
-        duration = float(video.get("duration") or data.get("format", {}).get("duration"))
+        rate = parse_rate(rate_text)
+
+        format_data = data.get("format")
+        if not isinstance(format_data, dict):
+            format_data = {}
+        duration_value = video.get("duration")
+        try:
+            duration = float(duration_value)
+        except (TypeError, ValueError):
+            try:
+                duration = float(format_data.get("duration"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Source duration is missing or invalid.") from exc
         width, height = int(video["width"]), int(video["height"])
         if width <= 0 or height <= 0 or not math.isfinite(duration) or duration <= 0:
             raise ValueError("Source media metadata is invalid.")
+
+        audio_rate, audio_channels = 48000, 2
+        if audio is not None:
+            try:
+                audio_rate = int(audio.get("sample_rate", 48000))
+                audio_channels = int(audio.get("channels", 2))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Source audio metadata is invalid.") from exc
+            if audio_rate <= 0 or audio_channels <= 0:
+                raise ValueError("Source audio metadata must be positive.")
+
         return {
-            "rate": parse_rate(rate_text),
+            "rate": rate,
             "duration": duration,
             "width": width,
             "height": height,
             "has_audio": audio is not None,
-            "audio_rate": int(audio.get("sample_rate", 48000)) if audio else 48000,
-            "audio_channels": int(audio.get("channels", 2)) if audio else 2,
+            "audio_rate": audio_rate,
+            "audio_channels": audio_channels,
         }
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read source media metadata: {exc}") from exc
