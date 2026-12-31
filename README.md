@@ -10,8 +10,10 @@ The repository root is `E:\\AI Video Editing`:
 AI Video Editing/
 ├── scripts/              # Analysis, transcription, rendering, pipeline runner
 ├── docs/
-├── raw/                  # Original source video (local only)
-├── reference/               # Reference video (local only)
+├── خام/                   # Original source video (local only)
+├── رفرنس/                 # Reference video (local only)
+├── raw/                   # Optional English alias
+├── reference/             # Optional English alias
 └── Out/
     ├── Analysis/         # Metadata, contact sheets, transcript
     └── Drafts/           # Rendered test output (local only)
@@ -26,6 +28,16 @@ Video and audio formats are ignored by Git. Analysis images and text reports can
 - Python package `openai-whisper`
 - FFmpeg build with libass support for burned-in subtitles
 
+## Install the local video toolchain
+
+Run in Windows PowerShell 5.1 from the repository root. This installs project-local Node.js, yt-dlp, Remotion, HyperFrames, their browser runtimes, and Codex skills without replacing system Python or Node:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install_video_toolchain.ps1
+```
+
+All runtime downloads, browser binaries, npm packages, and caches are kept under the project.
+
 ## Environment preflight
 
 Before running the pipeline, check required local dependencies in PowerShell:
@@ -36,33 +48,36 @@ powershell -ExecutionPolicy Bypass -File .\\scripts\\check_environment.ps1
 
 The check verifies Python 3.10+, `openai-whisper`, FFmpeg/ffprobe/Git, and FFmpeg's libass subtitle filter. Premiere Pro and After Effects are reported as optional because the analysis/render pipeline can run without Adobe applications.
 
-## One-command test
+## One-command pipeline
 
-From CMD:
+Run in Windows PowerShell 5.1 from the project root:
 
-```cmd
-cd /d "E:\\AI Video Editing"
-python scripts\\run_pipeline.py
+```powershell
+Set-Location "E:\\AI Video Editing"
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py"
 ```
 
-This runs media inventory, FFmpeg scene-boundary analysis for the source and first reference video, quantitative shot-rhythm comparison, one midpoint keyframe per source scene, audio level and silence analysis, Persian transcription with Whisper `small`, transcript-aligned speech/pause review map, a conservative reviewable edit plan, Premiere-compatible Final Cut Pro 7 XML (XMEML v5), modern FCPXML interchange, full-source OpenTimelineIO, CMX 3600 EDL, and separate pause-trim proposal exports, Persian subtitle cleanup/wrapping, word-level highlighted ASS captions (white text with red active-word emphasis), and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
+The default draft profile is full-HD landscape (1920×1080); use `--width 1080 --height 1920` for vertical social video. The pipeline analyzes source footage and, when exactly one reference is present, compares its scene rhythm and visual style. If multiple source or reference videos are present, it asks for an explicit `--input` or `--reference` path rather than silently choosing the wrong file.
+
+The pipeline performs media inventory, scene-boundary analysis, reference rhythm/style comparison, keyframe extraction, audio level and silence analysis, Persian transcription with Whisper `small`, speech/pause mapping, a reviewable edit plan, Premiere-compatible interchange exports, subtitle cleanup and word-level highlighting, audio mixing, and a full-length draft render. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
 
 Useful alternatives:
 
-```cmd
-python scripts\\run_pipeline.py --model base
-python scripts\\run_pipeline.py --skip-analysis
-python scripts\\run_pipeline.py --skip-render
-python scripts\\run_pipeline.py --input "E:\\path\\to\\source.mp4"
-python scripts\\run_pipeline.py --reference "E:\\path\\to\\reference.mp4"
+```powershell
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --model base
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --skip-analysis
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --skip-render
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --input "E:\\path\\to\\source.mp4"
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --reference "E:\\path\\to\\reference.mp4"
+& ".\\tools\\python310\\python.exe" ".\\scripts\\run_pipeline.py" --width 1080 --height 1920
 ```
 
 ## Individual stages
 
-```cmd
-python scripts\\analyze_media.py
-python scripts\\transcribe_media.py --model small
-python scripts\\render_draft.py --font "Vazirmatn" --font-size 58 --primary-color "&H0000FFFF" --outline-color "&H00101010" --outline 3 --shadow 1 --alignment 2 --margin-v 115
+```powershell
+& ".\\tools\\python310\\python.exe" ".\\scripts\\analyze_media.py"
+& ".\\tools\\python310\\python.exe" ".\\scripts\\transcribe_media.py" --model small
+& ".\\tools\\python310\\python.exe" ".\\scripts\\render_draft.py" --width 1920 --height 1080 --font "Vazirmatn" --font-size 58 --primary-color "&H0000FFFF" --outline-color "&H00101010" --outline 3 --shadow 1 --alignment 2 --margin-v 115
 ```
 
 Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`; the first supported reference video is analyzed by default (or choose one explicitly with `--reference "E:\\path\\to\\reference.mp4"`) separately under `Out\\Analysis\\reference`. A shot-rhythm comparison report records cut rate, average/median shot duration, and shot-length buckets for source and reference under `Out\\Analysis\\edit_plan`. Midpoint keyframes, a `keyframes.json` manifest, and a browser-viewable `contact_sheet.html` are generated for both source and reference under `Out\\Analysis\\keyframes`. Manifests are validated for ordered scene IDs/timestamps, complete and contiguous scene intervals, midpoint consistency, and declared-duration coverage before visual comparison. The reference assets are stored separately with a `_reference` suffix. Open both HTML files to compare scene framing and visual continuity. These images and the shot-rhythm metrics are descriptive review aids, not automatic cut instructions. Audio stream presence is checked explicitly with ffprobe before silence analysis; sources without an audio stream receive a valid `has_audio: false` report, while real FFmpeg decoding failures remain errors. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. After transcription, `build_speech_map.py` validates the transcript/audio report schemas, records whether an audio stream exists, aligns Whisper timestamp ranges with detected silence when available, and saves `<source>_speech_map.json` in the same folder. Audio-free reports must explicitly contain `has_audio: false` and no silence intervals. It highlights leading, between-cue, and trailing pause candidates and how much FFmpeg-detected silence overlaps each pause; it is a review aid, not a neural voice-activity detector or automatic cut instruction. A reviewable edit plan combining scene intervals, transcript cues, detected silence overlaps, and transcript-aligned speech pauses is saved under `Out\\Analysis\\edit_plan`; pauses crossing scene boundaries are split proportionally and retained as review-only annotations. The plan preserves all source footage and marks every segment for human review. Silence intervals of at least 0.6 seconds that do not overlap Whisper transcript timings are separately flagged as possible trim candidates. The edit-plan `review_summary` reports candidate count, total candidate duration, scene count, mandatory review count, preserved source coverage, and confirms that zero automatic cuts were applied; these are advisory only and never alter the timeline. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT; the JSON includes Whisper word-level timestamps for active-word highlighting. A normalized, wrapped `_clean.srt` plus a preparation report is generated separately; the original Whisper transcript remains unchanged. Word-level timestamps are converted into `_word_highlight.ass`, with the active word highlighted in red while the rest of the phrase remains white. Long Whisper segments are split into short word groups (34 characters by default) to keep captions readable; this ASS file is used for draft rendering. Premiere-compatible Final Cut Pro 7 XML (XMEML v5) is saved under `Out\\Analysis\\edit_plan` as `<source>_premiere.xml`; modern FCPXML 1.10 interchange is saved separately as `<source>_fcpxml.fcpxml`. Premiere's documented import path uses the legacy FCP XML format; modern `.fcpxml` is not directly importable by Premiere. The linked source media remains local. Draft MP4 and its verification report are saved under `Out\\Drafts`. At the end of each successful pipeline run, `build_delivery_manifest.py` writes a JSON inventory and an HTML report under `Out\\Delivery`. The report distinguishes available, missing, empty, invalid JSON, stale, optional, and skipped artifacts; required outputs must have been created or updated during the current run, so leftovers from an earlier run cannot falsely make a delivery appear complete. It never copies source/reference media and flags the remaining manual review requirements.
