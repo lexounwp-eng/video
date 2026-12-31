@@ -22,6 +22,18 @@ PIXELS = WIDTH * HEIGHT
 WEIGHTS = {"histogram": 0.55, "brightness": 0.15, "saturation": 0.10, "warmth": 0.10, "edge": 0.10}
 
 
+def _finite_number(value: object, message: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
 def describe_rgb(data: bytes) -> dict:
     if len(data) != PIXELS * 3:
         raise ValueError(f"Expected exactly {PIXELS * 3} RGB bytes.")
@@ -70,7 +82,11 @@ def validate_descriptor(descriptor: dict, label: str = "descriptor") -> None:
     for value in values:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{label} contains a non-numeric descriptor value.")
-        if not math.isfinite(value) or not 0 <= value <= 1:
+        try:
+            normalized = float(value)
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise ValueError(f"{label} values must be finite and within [0, 1].") from exc
+        if not math.isfinite(normalized) or not 0 <= normalized <= 1:
             raise ValueError(f"{label} values must be finite and within [0, 1].")
 
 
@@ -110,7 +126,10 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
             timestamp = item.get("timestamp")
             if isinstance(scene, bool) or not isinstance(scene, int) or scene <= previous_scene:
                 raise ValueError(f"{label} scene numbers must be positive and strictly increasing.")
-            if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or not math.isfinite(timestamp) or timestamp < 0 or timestamp < previous_timestamp:
+            timestamp = _finite_number(
+                timestamp, f"{label} timestamps must be finite, non-negative, and non-decreasing."
+            )
+            if timestamp < 0 or timestamp < previous_timestamp:
                 raise ValueError(f"{label} timestamps must be finite, non-negative, and non-decreasing.")
             previous_scene, previous_timestamp = scene, timestamp
     for index, descriptor in enumerate(source_descriptors, 1):
@@ -129,16 +148,16 @@ def align_visual_sequences(source_items: list[dict], reference_items: list[dict]
         previous_end = None
         for index, item in enumerate(items, 1):
             start_value, end_value = item.get("start"), item.get("end")
-            if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
-                    or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
-                raise ValueError(f"Shot {index} duration metadata must be numeric.")
-            start, end = float(start_value), float(end_value)
-            if (not math.isfinite(start) or not math.isfinite(end)
-                    or start < 0 or end <= start):
+            start = _finite_number(start_value, f"Shot {index} has invalid finite duration metadata.")
+            end = _finite_number(end_value, f"Shot {index} has invalid finite duration metadata.")
+            timestamp = _finite_number(
+                item["timestamp"], f"Shot {index} timestamp must be finite."
+            )
+            if start < 0 or end <= start:
                 raise ValueError(f"Shot {index} has invalid finite duration metadata.")
             if previous_end is not None and abs(start - previous_end) > 0.06:
                 raise ValueError("Scene intervals must be chronological and contiguous.")
-            if abs((start + end) / 2 - float(item["timestamp"])) > 0.06:
+            if abs((start + end) / 2 - timestamp) > 0.06:
                 raise ValueError(f"Shot {index} timestamp does not match its interval midpoint.")
             durations.append(end - start)
             previous_end = end
@@ -277,12 +296,13 @@ def read_manifest(path: Path) -> list[dict]:
         entry = {"scene": scene, "timestamp": timestamp, "file": filename, "path": image}
         if "start" in item or "end" in item:
             start_value, end_value = item.get("start"), item.get("end")
-            if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
-                    or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
-                raise ValueError(f"Manifest entry {index} scene interval values must be numeric.")
-            start, end = float(start_value), float(end_value)
-            if (not math.isfinite(start) or not math.isfinite(end)
-                    or start < 0 or end <= start
+            start = _finite_number(
+                start_value, f"Manifest entry {index} has invalid scene interval."
+            )
+            end = _finite_number(
+                end_value, f"Manifest entry {index} has invalid scene interval."
+            )
+            if (start < 0 or end <= start
                     or abs((start + end) / 2 - timestamp) > 0.06):
                 raise ValueError(f"Manifest entry {index} has invalid scene interval.")
             if previous_end is not None and abs(start - previous_end) > 0.06:
@@ -294,10 +314,10 @@ def read_manifest(path: Path) -> list[dict]:
         raise ValueError("Keyframe scene intervals must start at zero.")
     manifest_duration = manifest.get("duration_seconds")
     if interval_mode and manifest_duration is not None:
-        if isinstance(manifest_duration, bool) or not isinstance(manifest_duration, (int, float)):
-            raise ValueError("Keyframe manifest duration must be numeric, finite, and positive.")
-        manifest_duration = float(manifest_duration)
-        if (not math.isfinite(manifest_duration) or manifest_duration <= 0
+        manifest_duration = _finite_number(
+            manifest_duration, "Keyframe manifest duration must be numeric, finite, and positive."
+        )
+        if (manifest_duration <= 0
                 or abs(result[-1]["end"] - manifest_duration) > 0.06):
             raise ValueError("Keyframe scene intervals must cover the manifest duration.")
     return result

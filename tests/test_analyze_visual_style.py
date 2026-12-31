@@ -108,6 +108,18 @@ class VisualStyleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "strictly increasing"):
             align_visual_sequences(items, items, [descriptor, descriptor], [descriptor, descriptor])
 
+    def test_sequence_alignment_rejects_timestamps_that_overflow_float(self):
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        items = [{"scene": 1, "timestamp": 10**400}]
+        with self.assertRaisesRegex(ValueError, "timestamps"):
+            align_visual_sequences(items, items, [descriptor], [descriptor])
+
+    def test_sequence_alignment_rejects_duration_values_that_overflow_float(self):
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        items = [{"scene": 1, "timestamp": 0.5, "start": 0, "end": 10**400}]
+        with self.assertRaisesRegex(ValueError, "duration metadata"):
+            align_visual_sequences(items, items, [descriptor], [descriptor])
+
     def test_sequence_alignment_rejects_invalid_timestamps(self):
         items = [{"scene": 1, "timestamp": 0.5}, {"scene": 2, "timestamp": float("nan")}]
         descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
@@ -119,6 +131,13 @@ class VisualStyleTests(unittest.TestCase):
         malformed = {"histogram": [0.5], "brightness": 0.5, "saturation": 0.5, "warmth": 0.5, "edge": 0.5}
         with self.assertRaisesRegex(ValueError, "24 values"):
             align_visual_sequences(items, items, [malformed], [malformed])
+
+    def test_descriptor_distance_rejects_values_that_overflow_float(self):
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        invalid = dict(descriptor)
+        invalid["brightness"] = 10**400
+        with self.assertRaisesRegex(ValueError, "finite"):
+            descriptor_distance(descriptor, invalid)
 
     def test_descriptor_distance_rejects_non_finite_values(self):
         descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
@@ -224,6 +243,22 @@ class VisualStyleTests(unittest.TestCase):
                     ]}), encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "must be numeric"):
                         read_manifest(manifest)
+
+    def test_manifest_rejects_oversized_interval_and_duration_values(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            for payload in (
+                {"keyframes": [{"scene": 1, "timestamp": 0.5,
+                                "start": 0, "end": 10**400, "file": "a.jpg"}]},
+                {"duration_seconds": 10**400,
+                 "keyframes": [{"scene": 1, "timestamp": 0.5,
+                                "start": 0, "end": 1, "file": "a.jpg"}]},
+            ):
+                manifest.write_text(json.dumps(payload), encoding="utf-8")
+                with self.subTest(payload=payload), self.assertRaises(ValueError):
+                    read_manifest(manifest)
 
     def test_manifest_rejects_boolean_or_string_duration(self):
         with tempfile.TemporaryDirectory() as temp:
