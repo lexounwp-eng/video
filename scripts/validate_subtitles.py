@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 TIMESTAMP = re.compile(
-    r"^(\d{2,}):(\d{2}):(\d{2}),(\d{3})$"
+    r"^(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})$"
 )
 
 
@@ -30,8 +30,8 @@ def timestamp_seconds(value: str) -> float:
 
 
 def parse_srt(content: str) -> list[dict]:
-    normalized = content.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    blocks = re.split(r"\n\s*\n", normalized.strip()) if normalized.strip() else []
+    normalized = content.lstrip("\\ufeff").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    blocks = re.split(r"\\n\\s*\\n", normalized.strip()) if normalized.strip() else []
     cues = []
     for block_index, block in enumerate(blocks, start=1):
         lines = block.splitlines()
@@ -42,7 +42,7 @@ def parse_srt(content: str) -> list[dict]:
             raise ValueError(f"Malformed SRT block {block_index}: invalid timing line")
         start = timestamp_seconds(timing[0])
         end = timestamp_seconds(timing[1])
-        text = "\n".join(lines[2:]).strip()
+        text = "\\n".join(lines[2:]).strip()
         if end <= start:
             raise ValueError(f"Cue {lines[0].strip()} has a non-positive duration")
         if not text:
@@ -57,11 +57,15 @@ def parse_srt(content: str) -> list[dict]:
 
 
 def validate_srt(content: str, media_duration: float | None = None) -> list[str]:
+    normalized_duration = None
     if media_duration is not None:
-        if (isinstance(media_duration, bool)
-                or not isinstance(media_duration, (int, float))
-                or not math.isfinite(media_duration)
-                or media_duration <= 0):
+        if isinstance(media_duration, bool) or not isinstance(media_duration, (int, float)):
+            return ["Media duration must be a finite positive number."]
+        try:
+            normalized_duration = float(media_duration)
+        except (OverflowError, TypeError, ValueError):
+            return ["Media duration must be a finite positive number."]
+        if not math.isfinite(normalized_duration) or normalized_duration <= 0:
             return ["Media duration must be a finite positive number."]
     try:
         cues = parse_srt(content)
@@ -83,10 +87,10 @@ def validate_srt(content: str, media_duration: float | None = None) -> list[str]
                 errors.append(f"Cue {cue['index']} is out of chronological order.")
             if cue["start"] < previous["end"]:
                 errors.append(f"Cue {cue['index']} overlaps the previous cue.")
-        if media_duration is not None and cue["end"] > media_duration + 0.05:
+        if normalized_duration is not None and cue["end"] > normalized_duration + 0.05:
             errors.append(
                 f"Cue {cue['index']} ends at {cue['end']:.3f}s, "
-                f"after media duration {media_duration:.3f}s."
+                f"after media duration {normalized_duration:.3f}s."
             )
         previous = cue
     return errors

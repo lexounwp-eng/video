@@ -22,15 +22,16 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertEqual(timestamp_seconds("01:02:03,450"), 3723.45)
 
     def test_parses_utf8_bom_and_multiline_cues(self):
-        cues = parse_srt("\ufeff" + VALID.replace("\n", "\r\n"))
+        cues = parse_srt("\\ufeff" + VALID.replace("\\n", "\\r\\n"))
         self.assertEqual(len(cues), 2)
         self.assertEqual(cues[0]["text"], "سلام")
 
     def test_accepts_valid_non_overlapping_cues(self):
         self.assertEqual(validate_srt(VALID, media_duration=3.0), [])
+        self.assertEqual(validate_srt(VALID, media_duration=3), [])
 
     def test_rejects_duplicate_cue_indices(self):
-        text = VALID.replace("\n2\n", "\n1\n")
+        text = VALID.replace("\\n2\\n", "\\n1\\n")
         errors = validate_srt(text)
         self.assertTrue(any("Duplicate subtitle cue index 1" in error for error in errors))
 
@@ -45,8 +46,12 @@ class SubtitleValidationTests(unittest.TestCase):
         self.assertTrue(any("chronological order" in error for error in errors))
 
     def test_rejects_invalid_media_duration(self):
-        for duration in (float("nan"), float("inf"), -float("inf"), True, False, 0, -1, "3.0"):
-            with self.subTest(duration=duration):
+        invalid_durations = (
+            float("nan"), float("inf"), -float("inf"), True, False,
+            0, -1, "3.0", [], 10**400,
+        )
+        for duration in invalid_durations:
+            with self.subTest(duration=type(duration).__name__):
                 errors = validate_srt(VALID, duration)
                 self.assertIn("Media duration must be a finite positive number.", errors)
 
