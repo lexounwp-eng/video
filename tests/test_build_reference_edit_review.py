@@ -371,6 +371,23 @@ class ReferenceEditReviewTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid timing"):
                     build_review(plan, self.rhythm, self.visual)
 
+    def test_rejects_invalid_speech_pause_review_metadata(self):
+        invalid_updates = (
+            {"kind": []},
+            {"review_hint": 12},
+            {"suggested_action": "AUTO_TRIM"},
+            {"requires_human_review": False},
+        )
+        for update in invalid_updates:
+            with self.subTest(update=update):
+                pauses = [
+                    {**self.plan["segments"][0]["speech_pause_candidates"][0], **update}
+                ]
+                segment = {**self.plan["segments"][0], "speech_pause_candidates": pauses}
+                plan = {**self.plan, "segments": [segment, self.plan["segments"][1]]}
+                with self.assertRaisesRegex(ValueError, "Speech pause .* (invalid|must remain)"):
+                    build_review(plan, self.rhythm, self.visual)
+
     def test_rejects_invalid_segment_timing(self):
         plan = {**self.plan, "segments": [
             self.plan["segments"][0],

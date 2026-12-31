@@ -226,6 +226,17 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                     or pause_start < start - 0.05 or pause_end > end + 0.05
                     or pause_start < previous_pause_end - 0.001 or pause_end <= pause_start):
                 raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid or overlapping timing.")
+            pause_kind = pause.get("kind")
+            review_hint = pause.get("review_hint")
+            suggested_action = pause.get("suggested_action")
+            if pause_kind is not None and (not isinstance(pause_kind, str) or not pause_kind.strip()):
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid kind.")
+            if review_hint is not None and (not isinstance(review_hint, str) or not review_hint.strip()):
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid review hint.")
+            if suggested_action is not None and suggested_action not in {"KEEP_OR_REVIEW", "REVIEW_POSSIBLE_TRIM"}:
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} has invalid suggested action.")
+            if "requires_human_review" in pause and pause["requires_human_review"] is not True:
+                raise ValueError(f"Speech pause {pause_index} in scene {scene} must remain marked for human review.")
             normalized_pauses.append({
                 **pause, "start": round(pause_start, 3), "end": round(pause_end, 3),
                 "duration": round(pause_end - pause_start, 3),
