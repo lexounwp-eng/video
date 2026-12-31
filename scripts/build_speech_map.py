@@ -126,7 +126,10 @@ def build_speech_map(transcript: dict, audio: dict, duration: float,
         if (start < 0 or start < previous_end - 0.001
                 or end <= start or end > duration + 0.05):
             raise ValueError(f"Audio silence interval {index} has invalid or overlapping timing.")
-        normalized_silences.append((start, min(end, duration)))
+        clipped_start = min(start, duration)
+        clipped_end = min(end, duration)
+        if clipped_end > clipped_start:
+            normalized_silences.append((clipped_start, clipped_end))
         previous_end = end
 
     for pause in pauses:

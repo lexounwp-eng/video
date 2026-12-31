@@ -74,6 +74,22 @@ class SpeechMapTests(unittest.TestCase):
         report = build_speech_map(transcript, self.audio, 7)
         self.assertEqual(report["speech_intervals"][0]["text"], "")
 
+    def test_clips_rounding_tolerance_at_source_end_without_reversed_intervals(self):
+        audio = {**self.audio, "silence_intervals": [
+            {"start": 7.02, "end": 7.04}
+        ]}
+        report = build_speech_map(self.transcript, audio, 7.0)
+        self.assertTrue(all(
+            overlap["end"] > overlap["start"]
+            for pause in report["pause_candidates"]
+            for overlap in pause["detected_audio_silence"]
+        ))
+        self.assertTrue(all(
+            overlap["start"] >= 0 and overlap["end"] <= 7.0
+            for pause in report["pause_candidates"]
+            for overlap in pause["detected_audio_silence"]
+        ))
+
     def test_rejects_overlapping_silence_intervals(self):
         audio = {**self.audio, "silence_intervals": [
             {"start": 1, "end": 2}, {"start": 1.5, "end": 3}
