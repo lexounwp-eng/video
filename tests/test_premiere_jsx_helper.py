@@ -15,6 +15,12 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn("/\\.xml$/i", self.source)
         self.assertNotIn("/\\.fcpxml$/i", self.source)
 
+    def test_validates_fcp7_xmeml_version_before_opening_project(self):
+        self.assertIn('fcpxmlFile.encoding = "UTF-8"', self.source)
+        self.assertIn('var xmlText = fcpxmlFile.read()', self.source)
+        self.assertIn(r'/<xmeml\\b[^>]*\\bversion\\s*=\\s*["\']5["\'][^>]*>/i.test(xmlText)', self.source)
+        self.assertIn('Modern FCPXML and unrelated XML files are not accepted', self.source)
+
     def test_uses_documented_premiere_fcpxml_api(self):
         self.assertIn("app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName)", self.source)
 
