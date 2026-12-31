@@ -691,10 +691,10 @@ class StudioWindow(QMainWindow):
             for item in track.get("clips", []) if isinstance(item, dict)
         }
         used_sources.update(
-            item.get("source_ref")
-            for item in self.timeline_project.get("tracks", [])
-            if isinstance(item, dict) and item.get("id") != "A2"
-            for item in item.get("clips", []) if isinstance(item, dict)
+            clip_item.get("source_ref")
+            for other_track in self.timeline_project.get("tracks", [])
+            if isinstance(other_track, dict) and other_track.get("id") != "A2"
+            for clip_item in other_track.get("clips", []) if isinstance(clip_item, dict)
         )
         self.timeline_project["sources"] = [
             item for item in self.timeline_project.get("sources", [])
