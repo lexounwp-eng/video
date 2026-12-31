@@ -65,6 +65,8 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             raise ValueError(f"Callout {index} has invalid start/end timing.") from exc
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.001:
             raise ValueError(f"Callout {index} timing is outside the source duration.")
+        if round(end * 100) <= round(start * 100):
+            raise ValueError(f"Callout {index} duration is below ASS centisecond precision.")
         position = item.get("position", "top")
         if position not in POSITIONS:
             raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
