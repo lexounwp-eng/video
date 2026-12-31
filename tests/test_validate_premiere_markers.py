@@ -116,6 +116,29 @@ class PremiereMarkerValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected source duration"):
             validate_marker_sidecars(self.report, self.tsv, 10 ** 1000)
 
+    def test_rejects_boolean_and_non_finite_timing_values(self):
+        self.data["source_duration"] = True
+        self.write()
+        with self.assertRaisesRegex(ValueError, "source duration"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+        self.data["source_duration"] = 4.0
+        self.data["markers"][0]["time"] = False
+        self.write()
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+        self.data["markers"][0]["time"] = 0.0
+        self.data["markers"][0]["duration"] = float("inf")
+        self.write()
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
+        self.data["markers"][0]["duration"] = 0.0
+        self.write()
+        with self.assertRaisesRegex(ValueError, "Expected source duration"):
+            validate_marker_sidecars(self.report, self.tsv, True)
+
     def test_rejects_non_string_marker_kind(self):
         self.data["markers"][0]["kind"] = []
         self.write()
