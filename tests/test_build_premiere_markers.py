@@ -47,6 +47,12 @@ class PremiereMarkerTests(unittest.TestCase):
         self.assertEqual(result["markers"][1]["duration"], 0.8)
         self.assertIn("NOT approved", result["markers"][1]["comments"])
 
+    def test_marker_text_removes_bidi_controls_but_preserves_persian_joiner(self):
+        text = "متن" + chr(0x202E) + "فارسی" + chr(0x200C) + "درست"
+        plan = {**self.plan, "segments": [{**self.plan["segments"][0], "transcript_text": text}, self.plan["segments"][1]]}
+        scene = next(item for item in build_markers(plan)["markers"] if item["kind"] == "scene")
+        self.assertNotIn(chr(0x202E), scene["name"])
+        self.assertIn(chr(0x200C), scene["name"])
     def test_marker_text_removes_control_characters_and_preserves_unicode(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "transcript_text": "سلام" + chr(0) + "دنیا" + chr(27)},
@@ -168,6 +174,17 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "priority"):
             build_markers(self.plan, reference_review=review)
 
+    def test_rejects_unhashable_review_levels_and_continuity_risks(self):
+        review = {"scenes": [
+            {"source_scene": 1, "review_priority_score": 72, "review_priority_level": [], "review_priority_reasons": [], "alternate_shot_proposals": []},
+            {"source_scene": 2, "review_priority_score": 10, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []},
+        ]}
+        with self.assertRaisesRegex(ValueError, "priority"):
+            build_markers(self.plan, reference_review=review)
+        review["scenes"][0]["review_priority_level"] = "high"
+        review["scenes"][0]["alternate_shot_proposals"] = [{"source_scene": 2, "continuity_risk": [], "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False}]
+        with self.assertRaisesRegex(ValueError, "alternate shot"):
+            build_markers(self.plan, reference_review=review)
     def test_rejects_invalid_alternate_shot_metadata(self):
         invalid_alternates = [
             {"source_scene": 2, "continuity_risk": "unknown", "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False},
