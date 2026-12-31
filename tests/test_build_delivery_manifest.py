@@ -60,6 +60,16 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertEqual(complete["required_missing"], [])
         self.assertGreater(complete["summary"]["missing"], 0)
 
+    def test_graphics_are_not_requested_when_render_is_skipped(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True, has_graphics=True,
+        )
+        artifact = next(item for item in manifest["artifacts"]
+                        if item["name"] == "Graphics overlay ASS")
+        self.assertEqual(artifact["status"], "not_requested")
+        self.assertFalse(artifact["required"])
+
     def test_html_escapes_artifact_names_and_paths(self):
         manifest = build_manifest(self.workspace, self.source, skip_scenes=True,
                                   skip_analysis=True, skip_render=True)
