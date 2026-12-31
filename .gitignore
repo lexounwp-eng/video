@@ -12,12 +12,7 @@ venv/
 .env.*
 !.env.example
 
-# Local media workspace (sibling folders may also be present here)
-Out/
-خام/
-رفرنس/
-
-# Video and audio media
+# Video and audio media (keep these files local)
 *.mp4
 *.mov
 *.m4v
