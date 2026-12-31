@@ -151,6 +151,15 @@ class PipelineReferenceTests(unittest.TestCase):
                 find_reference(folder)
 
 
+class PipelineReferenceColorHandoffTests(unittest.TestCase):
+    def test_remotion_export_receives_visual_style_report_when_reference_exists(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        remotion_block = source[source.index("remotion_props = ["):source.index('code = run_step("Reference-aware Remotion timeline export"')]
+        self.assertIn('"--visual-style"', remotion_block)
+        self.assertIn('f"{stem}_visual_style_comparison.json"', remotion_block)
+        self.assertIn('"--reference-review"', remotion_block)
+
+
 class PipelineReferenceValidationTests(unittest.TestCase):
     def test_rejects_source_as_its_own_reference(self):
         with tempfile.TemporaryDirectory() as directory:
