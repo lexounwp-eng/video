@@ -14,6 +14,13 @@ export type RemotionTimelineClip = {
   sourceInSeconds: number;
   sourceOutSeconds: number;
   transcriptText: string;
+  colorAdjustment?: {
+    brightness: number;
+    saturation: number;
+    warmthDelta: number;
+    visualSimilarity: number;
+    requiresHumanReview: boolean;
+  };
   referenceScene?: number | null;
   referenceSimilarity?: number | null;
   referenceTimestampSeconds?: number | null;
@@ -65,8 +72,26 @@ export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
             src={sourcePath}
             startFrom={clip.sourceInFrame}
             endAt={clip.sourceOutFrame}
-            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+              filter: clip.colorAdjustment
+                ? `brightness(${clip.colorAdjustment.brightness}) saturate(${clip.colorAdjustment.saturation})`
+                : undefined,
+            }}
           />
+          {clip.colorAdjustment && Math.abs(clip.colorAdjustment.warmthDelta) >= 0.015 ? (
+            <AbsoluteFill
+              style={{
+                pointerEvents: "none",
+                backgroundColor: clip.colorAdjustment.warmthDelta > 0
+                  ? `rgba(255, 166, 90, ${Math.min(Math.abs(clip.colorAdjustment.warmthDelta) * 0.5, 0.12)})`
+                  : `rgba(90, 145, 255, ${Math.min(Math.abs(clip.colorAdjustment.warmthDelta) * 0.5, 0.12)})`,
+                mixBlendMode: "soft-light",
+              }}
+            />
+          ) : null}
         </AbsoluteFill>
       </Sequence>
     ))}
