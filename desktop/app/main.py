@@ -638,13 +638,16 @@ class StudioWindow(QMainWindow):
                         label = str(event.get("label", STAGES[stage][1]))
                         if event_type == "stage_start":
                             self._set_stage(stage)
+                            self.stage_list.item(stage).setText("●  " + STAGES[stage][1])
                             self.progress_label.setText(f"در حال اجرا: {label}")
                         elif event_type == "stage_complete":
                             self._set_stage(stage)
+                            self.stage_list.item(stage).setText("✓  " + STAGES[stage][1])
                             completed = sum(weight for _, _, weight in STAGES[:stage + 1])
                             self.progress.setValue(max(self.progress.value(), completed))
                             self.progress_label.setText(f"تکمیل شد: {label}")
                         else:
+                            self.stage_list.item(stage).setText("✕  " + STAGES[stage][1])
                             self.progress_label.setText(f"خطا در مرحله: {label}")
                     elif event_type == "render_progress":
                         percent = max(0, min(100, int(event.get("percent", 0))))
