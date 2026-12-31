@@ -83,6 +83,22 @@ class EditRhythmTests(unittest.TestCase):
             with self.subTest(duration=value), self.assertRaises(ValueError):
                 summarize({**self.source, "duration_seconds": value}, "source")
 
+    def test_rejects_boolean_or_string_duration(self):
+        for value in (True, "8"):
+            with self.subTest(duration=value), self.assertRaises(ValueError):
+                summarize({**self.source, "duration_seconds": value}, "source")
+
+    def test_rejects_boolean_or_string_scene_boundaries(self):
+        for start, end in ((False, 2), (0, "3")):
+            bad = {**self.source, "scenes": [{"start": start, "end": end}]}
+            with self.subTest(start=start, end=end), self.assertRaises(ValueError):
+                summarize(bad, "source")
+
+    def test_rejects_non_object_scene(self):
+        bad = {**self.source, "scenes": [None]}
+        with self.assertRaisesRegex(ValueError, "must be an object"):
+            summarize(bad, "source")
+
     def test_rejects_non_finite_scene_boundaries(self):
         for start, end in ((float("nan"), 2), (0, float("inf")), (float("-inf"), 2)):
             bad = {**self.source, "scenes": [{"start": start, "end": end}]}

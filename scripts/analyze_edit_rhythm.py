@@ -12,22 +12,26 @@ from pathlib import Path
 
 
 def summarize(report: dict, label: str) -> dict:
-    try:
-        duration = float(report["duration_seconds"])
-        scenes = report["scenes"]
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"{label} report is missing valid duration or scenes.") from exc
+    if not isinstance(report, dict):
+        raise ValueError(f"{label} report must be an object.")
+    duration_value = report.get("duration_seconds")
+    scenes = report.get("scenes")
+    if isinstance(duration_value, bool) or not isinstance(duration_value, (int, float)):
+        raise ValueError(f"{label} report is missing a numeric duration.")
+    duration = float(duration_value)
     if not math.isfinite(duration) or duration <= 0 or not isinstance(scenes, list) or not scenes:
         raise ValueError(f"{label} report must have finite positive duration and at least one scene.")
 
     lengths = []
     previous_end = 0.0
     for index, scene in enumerate(scenes, start=1):
-        try:
-            start = float(scene["start"])
-            end = float(scene["end"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"{label} scene {index} has invalid timing.") from exc
+        if not isinstance(scene, dict):
+            raise ValueError(f"{label} scene {index} must be an object.")
+        start_value, end_value = scene.get("start"), scene.get("end")
+        if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
+                or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
+            raise ValueError(f"{label} scene {index} timing must be numeric.")
+        start, end = float(start_value), float(end_value)
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
             raise ValueError(f"{label} scene {index} has invalid finite timing.")
         if index == 1 and abs(start) > 0.05:
