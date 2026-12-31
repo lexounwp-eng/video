@@ -357,6 +357,7 @@ class StudioWindow(QMainWindow):
             self.tool_progress.setValue(0)
         self.tool_process.setWorkingDirectory(str(self.root / "motion" / "remotion"))
         environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("PATH", str(node_home) + os.pathsep + os.environ.get("PATH", ""))
         environment.insert("npm_config_cache", str(self.root / "tools" / "node" / "npm-cache"))
         environment.insert("npm_config_audit", "false")
         environment.insert("npm_config_fund", "false")
