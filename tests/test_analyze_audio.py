@@ -1,9 +1,11 @@
 import sys
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_audio import parse_audio_log
+from analyze_audio import analyze_audio, parse_audio_log
 
 
 class AudioAnalysisTests(unittest.TestCase):
@@ -58,6 +60,32 @@ silence_start: 4.0
     def test_rejects_non_finite_duration(self):
         with self.assertRaises(ValueError):
             parse_audio_log("", float("nan"))
+
+    @patch("analyze_audio.subprocess.run")
+    def test_returns_clean_no_audio_report_when_ffprobe_finds_no_audio_stream(self, run):
+        run.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
+        report = analyze_audio(Path("silent.mp4"), 4.0, -35.0, 0.35)
+        self.assertFalse(report["has_audio"])
+        self.assertEqual(report["duration_seconds"], 4.0)
+        self.assertEqual(report["silence_intervals"], [])
+        self.assertEqual(report["non_silent_intervals"], [])
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("-select_streams", run.call_args.args[0])
+
+    @patch("analyze_audio.subprocess.run")
+    def test_does_not_hide_ffmpeg_failure_for_media_with_audio(self, run):
+        run.side_effect = [
+            SimpleNamespace(returncode=0, stdout="1\\n", stderr=""),
+            SimpleNamespace(returncode=1, stdout="", stderr="decoder failed"),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "decoder failed"):
+            analyze_audio(Path("broken-audio.mp4"), 4.0, -35.0, 0.35)
+
+    @patch("analyze_audio.subprocess.run")
+    def test_rejects_ffprobe_audio_stream_detection_failure(self, run):
+        run.return_value = SimpleNamespace(returncode=1, stdout="", stderr="probe failed")
+        with self.assertRaisesRegex(RuntimeError, "probe failed"):
+            analyze_audio(Path("unreadable.mp4"), 4.0, -35.0, 0.35)
 
 
 if __name__ == "__main__":
