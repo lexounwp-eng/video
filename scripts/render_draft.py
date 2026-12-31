@@ -378,12 +378,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--subtitle", type=Path)
-    parser.add_argument("--ass", type=Path, help="Optional prebuilt ASS subtitle file; overrides --subtitle")
+    parser.add_argument("--ass", type=Path, help="Optional animated ASS overlay rendered in addition to the full SRT subtitles")
     parser.add_argument("--graphics-ass", type=Path, help="Optional timed ASS callout graphics overlay")
     parser.add_argument("--audio-override", type=Path, help="Optional pre-mixed audio track to use instead of source audio")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--width", type=int, default=1920, help="Output width in pixels (default: 1920, landscape)")
-    parser.add_argument("--height", type=int, default=1080, help="Output height in pixels (default: 1080, landscape)")
+    parser.add_argument("--width", type=int, default=1080, help="Output width in pixels (default: 1080, portrait)")
+    parser.add_argument("--height", type=int, default=1920, help="Output height in pixels (default: 1920, portrait)")
     parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
                         help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
@@ -430,7 +430,7 @@ def main() -> int:
     if audio_override is not None and not audio_override.is_file():
         print(f"Audio override file not found: {audio_override}", file=sys.stderr)
         return 2
-    if ass_subtitle is None and not subtitle.is_file():
+    if not subtitle.is_file():
         print(f"Subtitle file not found: {subtitle}", file=sys.stderr)
         print("Run scripts/transcribe_media.py first, then review the SRT.", file=sys.stderr)
         return 2
@@ -474,7 +474,9 @@ def main() -> int:
                   file=sys.stderr)
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
-    subtitle_errors = validate_ass_file(ass_subtitle, source_duration) if ass_subtitle else validate_srt_file(subtitle, source_duration)
+    subtitle_errors = validate_srt_file(subtitle, source_duration)
+    if ass_subtitle is not None:
+        subtitle_errors.extend(validate_ass_file(ass_subtitle, source_duration))
     if graphics_ass is not None:
         subtitle_errors.extend(validate_graphics_ass_file(graphics_ass, source_duration))
     if subtitle_errors:
@@ -484,20 +486,19 @@ def main() -> int:
         return 2
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    subtitle_path = ffmpeg_filter_path(ass_subtitle or subtitle)
+    subtitle_path = ffmpeg_filter_path(subtitle)
     fonts_dir = workspace / "assets" / "fonts"
     fonts_option = (
         f":fontsdir='{ffmpeg_filter_path(fonts_dir)}'"
         if fonts_dir.is_dir() else ""
     )
-    subtitle_filter = (
-        f"subtitles='{subtitle_path}'{fonts_option}" if ass_subtitle
-        else f"subtitles='{subtitle_path}'{fonts_option}:force_style='{style}'"
-    )
-    graphics_filter = (
-        f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}"
-        if graphics_ass else None
-    )
+    subtitle_filter = f"subtitles='{subtitle_path}'{fonts_option}:force_style='{style}'"
+    overlay_filters = []
+    if ass_subtitle is not None:
+        overlay_filters.append(f"subtitles='{ffmpeg_filter_path(ass_subtitle)}'{fonts_option}")
+    if graphics_ass is not None:
+        overlay_filters.append(f"subtitles='{ffmpeg_filter_path(graphics_ass)}'{fonts_option}")
+    graphics_filter = ",".join(overlay_filters) if overlay_filters else None
     video_stream = next((stream for stream in source_metadata.get("streams", [])
                          if stream.get("codec_type") == "video"), {})
     source_fps = video_stream.get("avg_frame_rate")
@@ -553,8 +554,9 @@ def main() -> int:
     report = output.with_suffix(".json")
     report.write_text(json.dumps({
         "source": str(source),
-        "subtitle": str(ass_subtitle or subtitle),
-        "subtitle_format": "ass" if ass_subtitle else "srt",
+        "subtitle": str(subtitle),
+        "subtitle_format": "srt",
+        "animated_ass_overlay": str(ass_subtitle) if ass_subtitle else None,
         "graphics_ass": str(graphics_ass) if graphics_ass else None,
         "audio_override": str(audio_override) if audio_override else None,
         "audio_processing": {"mode": audio_mode_used, "requested_mode": args.audio_normalization, "filter": audio_filter, "measurements": audio_measurements,
