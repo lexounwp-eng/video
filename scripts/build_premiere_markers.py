@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def _safe_text(value: object, limit: int) -> str:
-    text = " ".join(str(value or "").replace("\\t", " ").replace("\\r", " ").replace("\\n", " ").split())
+    text = " ".join(str(value or "").replace("\t", " ").replace("\r", " ").replace("\n", " ").split())
     return text[:limit]
 
 
@@ -113,9 +113,9 @@ def write_tsv(data: dict, path: Path) -> None:
     for item in data["markers"]:
         fields = (f'{item["time"]:.3f}', f'{item["duration"]:.3f}',
                   item["name"], item["comments"])
-        lines.append("\\t".join(_safe_text(value, 400) for value in fields))
+        lines.append("\t".join(_safe_text(value, 400) for value in fields))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\\n".join(lines) + ("\\n" if lines else ""), encoding="utf-8")
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
 def main() -> int:
@@ -129,7 +129,7 @@ def main() -> int:
         result = build_markers(plan, max_markers=args.max_markers)
         write_tsv(result, args.output)
         report = args.output.with_suffix(".json")
-        report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n",
+        report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
         parser.exit(2, f"Error: {exc}\\n")
