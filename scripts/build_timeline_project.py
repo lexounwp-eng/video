@@ -212,6 +212,113 @@ def build_timeline_project(plan: dict, source: Path, media: dict,
 
 
 
+
+def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
+    """Move one complete V1 scene non-destructively and keep linked tracks aligned."""
+    if not isinstance(project, dict) or project.get("schema") != "kaveh-video-timeline" or project.get("schema_version") != 1:
+        raise ValueError("Unsupported timeline project.")
+    if direction not in {"up", "down"}:
+        raise ValueError("Direction must be up or down.")
+    tracks = {track.get("id"): track for track in project.get("tracks", []) if isinstance(track, dict)}
+    video_track = tracks.get("V1")
+    audio_track = tracks.get("A1")
+    if not isinstance(video_track, dict) or not isinstance(video_track.get("clips"), list):
+        raise ValueError("Video track V1 is missing or invalid.")
+    video = video_track["clips"]
+    if not video or any(not isinstance(clip, dict) for clip in video):
+        raise ValueError("Video track contains invalid clips.")
+    video.sort(key=lambda clip: clip.get("timeline_in_frame", -1))
+    duration = project.get("project", {}).get("duration_frames")
+    if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+        raise ValueError("Timeline duration is invalid.")
+    cursor = 0
+    seen_ids = set()
+    for clip in video:
+        start, end = clip.get("timeline_in_frame"), clip.get("timeline_out_frame")
+        source_start, source_end = clip.get("source_in_frame"), clip.get("source_out_frame")
+        if (not isinstance(clip.get("id"), str) or clip["id"] in seen_ids
+                or any(isinstance(value, bool) or not isinstance(value, int)
+                       for value in (start, end, source_start, source_end))
+                or start != cursor or end <= start or source_start < 0
+                or source_end - source_start != end - start):
+            raise ValueError("Video clips must have unique IDs and continuous frame-accurate ranges.")
+        seen_ids.add(clip["id"])
+        cursor = end
+    if cursor != duration:
+        raise ValueError("Video track must cover the complete timeline without gaps.")
+    current = next((index for index, clip in enumerate(video) if clip["id"] == clip_id), None)
+    if current is None:
+        raise ValueError("Selected video clip was not found.")
+    target = current - 1 if direction == "up" else current + 1
+    if target < 0 or target >= len(video):
+        return project
+    for track_id in ("T2", "A2"):
+        track = tracks.get(track_id, {})
+        if track.get("clips"):
+            raise ValueError(f"Reordering is paused until {track_id} graphics/audio can be source-linked safely.")
+    audio = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
+    audio_by_video = {}
+    for clip in audio:
+        if not isinstance(clip, dict):
+            raise ValueError("Original audio track contains an invalid clip.")
+        linked = clip.get("linked_video_id")
+        if linked in audio_by_video:
+            raise ValueError("Original audio has duplicate video links.")
+        audio_by_video[linked] = clip
+    if audio and set(audio_by_video) != seen_ids:
+        raise ValueError("Original audio must have exactly one linked clip per video scene.")
+
+    old_ranges = []
+    cursor = 0
+    for clip in video:
+        length = clip["timeline_out_frame"] - clip["timeline_in_frame"]
+        old_ranges.append((clip, cursor, cursor + length))
+        cursor += length
+    reordered = list(video)
+    moved = reordered.pop(current)
+    reordered.insert(target, moved)
+    new_starts = {}
+    cursor = 0
+    for clip in reordered:
+        length = clip["timeline_out_frame"] - clip["timeline_in_frame"]
+        new_starts[clip["id"]] = cursor
+        clip["timeline_in_frame"] = cursor
+        clip["timeline_out_frame"] = cursor + length
+        cursor += length
+    for linked_id, audio_clip in audio_by_video.items():
+        video_clip = next(item for item in reordered if item["id"] == linked_id)
+        audio_clip["timeline_in_frame"] = video_clip["timeline_in_frame"]
+        audio_clip["timeline_out_frame"] = video_clip["timeline_out_frame"]
+
+    for track_id in ("T1", "M1"):
+        track = tracks.get(track_id, {})
+        clips = track.get("clips", []) if isinstance(track, dict) else []
+        for item in clips:
+            if not isinstance(item, dict):
+                raise ValueError(f"{track_id} contains an invalid timeline item.")
+            start, end = item.get("timeline_in_frame"), item.get("timeline_out_frame")
+            if (isinstance(start, bool) or not isinstance(start, int)
+                    or isinstance(end, bool) or not isinstance(end, int)
+                    or start < 0 or end <= start or end > duration):
+                raise ValueError(f"{track_id} contains invalid frame timing.")
+            owner = [entry for entry in old_ranges if start >= entry[1] and end <= entry[2]]
+            if len(owner) != 1:
+                raise ValueError(f"{track_id} item crosses a scene boundary; split or review it before reordering.")
+            source_clip, old_start, _ = owner[0]
+            offset_start, offset_end = start - old_start, end - old_start
+            new_start = new_starts[source_clip["id"]]
+            item["timeline_in_frame"] = new_start + offset_start
+            item["timeline_out_frame"] = new_start + offset_end
+
+    video_track["clips"] = reordered
+    project.setdefault("editorial_policy", {})["timeline_reordered"] = True
+    project["editorial_policy"]["note"] = (
+        "Scene order was changed manually in the internal timeline. Source frames remain intact; "
+        "linked audio, subtitles and review markers were remapped. No source media was overwritten."
+    )
+    return project
+
+
 def update_review_status(project: dict, track_id: str, clip_id: str,
                          status: str, note: str = "") -> dict:
     """Record a human review decision without applying edits or changing source timing."""
