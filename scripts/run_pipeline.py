@@ -138,7 +138,7 @@ def main() -> int:
         return 2
 
     if source is None:
-        source_folder = find_media_folder(workspace, ("raw", "خام"))
+        source_folder = find_media_folder(workspace, ("خام", "raw"))
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
         candidates = sorted(
             path for path in source_folder.iterdir()
@@ -159,7 +159,7 @@ def main() -> int:
     reference = None
     if not args.skip_scenes:
         try:
-            reference_folder = find_media_folder(workspace, ("reference", "رفرنس"))
+            reference_folder = find_media_folder(workspace, ("رفرنس", "reference"))
             reference = find_reference(reference_folder, args.reference)
             validate_distinct_media(source, reference)
         except ValueError as exc:

@@ -61,7 +61,7 @@ class PipelineMediaFolderTests(unittest.TestCase):
             persian = workspace / "خام"
             persian.mkdir()
             (persian / "clip.mp4").write_bytes(b"video")
-            self.assertEqual(find_media_folder(workspace, ("raw", "خام")), persian)
+            self.assertEqual(find_media_folder(workspace, ("خام", "raw")), persian)
 
     def test_keeps_english_folder_when_it_contains_media(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -70,7 +70,7 @@ class PipelineMediaFolderTests(unittest.TestCase):
             english.mkdir()
             (english / "ref.mp4").write_bytes(b"video")
             (workspace / "رفرنس").mkdir()
-            self.assertEqual(find_media_folder(workspace, ("reference", "رفرنس")), english)
+            self.assertEqual(find_media_folder(workspace, ("رفرنس", "reference")), english)
 
 
 class PipelineReferenceTests(unittest.TestCase):
@@ -184,7 +184,7 @@ class PipelinePreflightOrderTests(unittest.TestCase):
 
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
-        reference_check = source.index('reference_folder = find_media_folder(workspace, ("reference", "رفرنس"))')
+        reference_check = source.index('reference_folder = find_media_folder(workspace, ("رفرنس", "reference"))')
         inventory = source.index('run_step("Media inventory", analyze)')
         scenes = source.index('run_step("Scene boundary analysis", scene_analysis)')
         self.assertLess(reference_check, inventory)
