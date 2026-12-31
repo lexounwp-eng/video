@@ -78,6 +78,18 @@ if (-not $nodeExe) {
 }
 $nodeBin = Split-Path -Parent $nodeExe
 $env:PATH = "$nodeBin;$env:PATH"
+
+# Install the Python audio-enhancement runtime into the project-local interpreter.
+$projectPython = Join-Path $tools "python310\python.exe"
+if (Test-Path $projectPython -PathType Leaf) {
+    Write-Host "Installing DeepFilterNet3 Python runtime into the project-local Python..." -ForegroundColor Cyan
+    & $projectPython -m pip install deepfilternet soundfile
+    if ($LASTEXITCODE -ne 0) { throw "DeepFilterNet3 Python dependencies could not be installed." }
+    & $projectPython -c "from df.enhance import init_df; import soundfile; print('DeepFilterNet3 runtime: OK')"
+    if ($LASTEXITCODE -ne 0) { throw "DeepFilterNet3 runtime verification failed." }
+} else {
+    Write-Warning "Project-local Python was not found at $projectPython; DeepFilterNet3 runtime installation was skipped."
+}
 $npmCmd = Join-Path $nodeBin "npm.cmd"
 if (-not (Test-Path $npmCmd)) { throw "npm.cmd not found beside project-local Node.js." }
 Write-Host "Node.js: $nodeExe" -ForegroundColor Green
