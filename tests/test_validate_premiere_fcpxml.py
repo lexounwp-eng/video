@@ -39,6 +39,16 @@ class ValidatePremiereFCPXMLTests(unittest.TestCase):
         self.assertEqual(report["clip_count"], 2)
         self.assertEqual(report["sequence_duration_seconds"], 2.0)
 
+    def test_invalid_or_oversized_format_dimensions_are_rejected(self):
+        for value in ("1920.5", "+1920", "0", str(10**400)):
+            with self.subTest(value=value):
+                tree = ET.parse(self.xml)
+                tree.find("./resources/format").set("width", value)
+                tree.write(self.xml, encoding="utf-8", xml_declaration=True)
+                with self.assertRaisesRegex(ValueError, "Format width"):
+                    validate_fcpxml(self.xml)
+                self.write_xml()
+
     def test_gap_or_overlap_is_rejected(self):
         self.write_xml(second_offset="3/2s")
         with self.assertRaisesRegex(ValueError, "gap, overlap"):

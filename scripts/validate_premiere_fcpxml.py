@@ -24,6 +24,18 @@ def parse_time(value: str) -> Fraction:
         raise ValueError("FCPXML times cannot be negative.")
     return result
 
+def _positive_xml_int(value: str | None, label: str) -> int:
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
+        raise ValueError(f"{label} must be a positive integer.")
+    try:
+        number = int(value)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a positive integer.") from exc
+    if number <= 0 or number > sys.maxsize:
+        raise ValueError(f"{label} must be a positive integer.")
+    return number
+
+
 
 def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     try:
@@ -48,11 +60,8 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
         frame_duration = parse_time(fmt.get("frameDuration", ""))
         if frame_duration <= 0:
             raise ValueError("Format frameDuration must be positive.")
-        try:
-            if int(fmt.get("width", "0")) <= 0 or int(fmt.get("height", "0")) <= 0:
-                raise ValueError("Format dimensions must be positive.")
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Format dimensions must be positive integers.") from exc
+        _positive_xml_int(fmt.get("width"), "Format width")
+        _positive_xml_int(fmt.get("height"), "Format height")
     for asset in assets.values():
         if asset.get("format") not in formats:
             raise ValueError("An asset references an unknown format.")
