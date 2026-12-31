@@ -15,7 +15,7 @@ A Premiere-side helper is available at `adobe/import_fcpxml_to_prproj.jsx`. Desp
 2. Open Premiere Pro.
 3. Execute the JSX inside Premiere using a supported ExtendScript host, such as the VS Code Adobe ExtendScript Debugger or a CEP panel. Adobe recommends CEP panels for deployed ExtendScript workflows.
 4. Select `<source>_premiere.xml` when prompted.
-5. Choose a new `.prproj` destination. The helper refuses to overwrite an existing project.
+5. Choose a new `.prproj` destination. The helper reads the selected XML as UTF-8 and verifies that its root is `xmeml` version `5` before calling Premiere; modern FCPXML and unrelated XML files are rejected. It also refuses to overwrite an existing project.
 6. When prompted, optionally select `<source>_premiere_markers.tsv` from the same edit-plan folder. Cancel to skip markers.
 7. Wait for the success message. It is shown only after Premiere reports success, the destination project exists and is non-empty, and the active project contains at least one sequence with at least one video clip. The helper counts clips across the sequence's video tracks and reports that count before declaring success.
 8. Open/review the resulting project. Verify that media is online and inspect sequence dimensions, frame rate, audio, clip boundaries, captions, and the imported markers.
