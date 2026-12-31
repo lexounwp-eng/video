@@ -264,6 +264,20 @@ def build_html_report(report: dict, source_manifest: Path, reference_manifest: P
             f'<div><strong>Source scene {match["source_scene"]}</strong><br><small>{match["source_timestamp"]:.2f}s</small></div></div>'
             f'<div class="candidates">{"".join(candidates)}</div></section>'
         )
+    alignment = report.get("sequence_alignment", {})
+    alignment_path = alignment.get("path", [])
+    alignment_rows = "".join(
+        f'<tr><td>{item["source_scene"]}</td><td>{item["reference_scene"]}</td>'
+        f'<td>{item["visual_distance"]:.4f}</td></tr>'
+        for item in alignment_path
+    )
+    alignment_html = (
+        '<h2>Monotonic sequence alignment</h2>'
+        '<p>This preserves shot order across the two sequences. It is a visual-only review aid.</p>'
+        f'<p>Mean visual distance: {alignment.get("mean_visual_distance", "n/a")}</p>'
+        '<table><thead><tr><th>Source scene</th><th>Reference scene</th><th>Visual distance</th></tr></thead>'
+        f'<tbody>{alignment_rows}</tbody></table>'
+    ) if alignment_path else ""
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -276,13 +290,14 @@ h1{{font-size:24px}} .notice{{padding:14px;background:#fff4d6;border-radius:8px;
 .source img{{width:180px;max-width:42%;height:auto;object-fit:contain;background:#111}}
 .candidates{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 .candidate{{display:block}} .candidate img{{width:100%;height:auto;max-height:180px;object-fit:contain;background:#111}}
-small{{color:#687586}} ul{{line-height:1.6}}
+small{{color:#687586}} ul{{line-height:1.6}} table{{border-collapse:collapse;background:white;width:100%;max-width:680px}} th,td{{padding:8px 12px;border:1px solid #dce2e8;text-align:left}}
 @media(max-width:720px){{.match{{grid-template-columns:1fr}}.candidates{{grid-template-columns:1fr}}.source img{{width:120px}}}}
 </style></head><body>
 <h1>Source / Reference Visual Style Review</h1>
 <p class="notice">Similarity is based only on broad color and tonal descriptors. It does not identify subjects or editorial meaning. Treat every match as a manual review suggestion; no edits were applied.</p>
 <p>Source keyframes: {report["source_keyframe_count"]} · Reference keyframes: {report["reference_keyframe_count"]}</p>
 {"".join(rows)}
+{alignment_html}
 <h2>Limitations</h2><ul>{limitations}</ul>
 </body></html>
 """
