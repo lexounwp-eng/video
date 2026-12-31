@@ -33,7 +33,7 @@ The executable contains the desktop interface, not the multi-gigabyte AI runtime
 - Never include credentials, private source footage, or unrelated personal files in diagnostic reports.
 
 ## Current limitations
-- Pipeline progress is based on recognized processing stages, not exact frame-level render progress.
+- Analysis progress is stage-based; render progress is measured from FFmpeg's actual output timestamps.
 - Reference OCR and motion measurements are analytical evidence and may need visual confirmation.
 - Adobe applications are launched through their configured executable paths; direct timeline/project automation is a separate integration milestone.
 - The tool center only launches Remotion when project-local Node/npm and its dependencies are present.
