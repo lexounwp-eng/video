@@ -236,7 +236,12 @@ class StudioWindow(QMainWindow):
         if not path or not Path(path).is_file():
             return
         media = Path(path)
-        self.media_info.setText(media.name + "\\n" + f"{media.stat().st_size / (1024 * 1024):.1f} MB" + "\\n" + str(media))
+        self.media_info.setText(
+            f"{media.name}\n"
+            f"حجم: {media.stat().st_size / (1024 * 1024):.1f} MB\n"
+            f"مسیر: {media}"
+        )
+        self.media_info.setToolTip(str(media))
         self.media_player.setSource(QUrl.fromLocalFile(str(media)))
         self.media_player.pause()
 
@@ -1963,14 +1968,26 @@ class StudioWindow(QMainWindow):
 
     def _analyze_references(self) -> None:
         refs = self.root / "رفرنس"
-        if not any(p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS for p in refs.iterdir()):
+        refs.mkdir(parents=True, exist_ok=True)
+        reference_files = sorted(
+            p for p in refs.iterdir()
+            if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
+        )
+        if not reference_files:
             QMessageBox.information(self, "رفرنس موجود نیست", "ابتدا ویدئوهای رفرنس را اضافه کنید.")
             return
         python = self.root / "tools" / "python310" / "python.exe"
         if not python.is_file():
             python = Path(sys.executable)
         script = self.root / "scripts" / "analyze_reference_motion.py"
-        self._start_process("reference_analysis", [str(python), str(script)])
+        if not script.is_file():
+            QMessageBox.warning(self, "ابزار تحلیل موجود نیست", f"فایل تحلیل پیدا نشد:\n{script}")
+            return
+        self._start_process(
+            "reference_analysis",
+            [str(python), str(script), "--folder", str(refs)],
+            {"reference_count": len(reference_files)}
+        )
 
     def _choose_music(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -2033,9 +2050,31 @@ class StudioWindow(QMainWindow):
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.status.setText("پایان موفق" if success else "پایان با خطا")
-        if success:
+        if self.current_mode == "reference_analysis":
+            summary_path = self.root / "Out" / "Analysis" / "reference_motion" / "references_summary.json"
+            try:
+                summary = json.loads(summary_path.read_text(encoding="utf-8"))
+                results = summary.get("results", [])
+                completed = sum(1 for item in results if item.get("status") == "completed")
+                failed = [item for item in results if item.get("status") != "completed"]
+                total = len(results)
+                self.progress.setValue(round((completed + len(failed)) * 100 / max(1, total)))
+                if success and not failed:
+                    self.progress_label.setText(f"تحلیل همه رفرنس‌ها کامل شد: {completed} از {total}")
+                else:
+                    self.progress_label.setText(
+                        f"تحلیل تمام شد: {completed} موفق، {len(failed)} ناموفق از {total}؛ جزئیات در گزارش‌ها ثبت شد."
+                    )
+                    for item in failed:
+                        self._log(f"رفرنس ناموفق: {item.get('file', 'نامشخص')} | {item.get('error', 'خطای نامشخص')}")
+            except (OSError, UnicodeError, json.JSONDecodeError, TypeError):
+                self.progress_label.setText(
+                    "تحلیل رفرنس‌ها با موفقیت پایان یافت" if success
+                    else f"تحلیل رفرنس‌ها متوقف شد یا خطا داشت (کد خروج: {exit_code})"
+                )
+        elif success:
             self.progress.setValue(100)
-            self.progress_label.setText("تحلیل رفرنس‌ها با موفقیت پایان یافت" if self.current_mode == "reference_analysis" else "عملیات با موفقیت پایان یافت")
+            self.progress_label.setText("عملیات با موفقیت پایان یافت")
         else:
             self.progress_label.setText(f"عملیات متوقف شد یا خطا داشت (کد خروج: {exit_code})")
         self._log(f"پایان عملیات؛ exit_code={exit_code}; success={success}")
