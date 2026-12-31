@@ -185,6 +185,20 @@ class PremiereMarkerTests(unittest.TestCase):
         review["scenes"][0]["alternate_shot_proposals"] = [{"source_scene": 2, "continuity_risk": [], "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False}]
         with self.assertRaisesRegex(ValueError, "alternate shot"):
             build_markers(self.plan, reference_review=review)
+    def test_rejects_duplicate_alternate_source_scenes(self):
+        alternate = {
+            "source_scene": 2, "continuity_risk": "low", "review_rank_score": 80,
+            "visual_similarity": 0.8, "requires_human_approval": True, "applied": False,
+        }
+        review = {"scenes": [
+            {"source_scene": 1, "review_priority_score": 72, "review_priority_level": "high",
+             "review_priority_reasons": [], "alternate_shot_proposals": [alternate, dict(alternate)]},
+            {"source_scene": 2, "review_priority_score": 10, "review_priority_level": "low",
+             "review_priority_reasons": [], "alternate_shot_proposals": []},
+        ]}
+        with self.assertRaisesRegex(ValueError, "duplicate source scenes"):
+            build_markers(self.plan, reference_review=review)
+
     def test_rejects_invalid_alternate_shot_metadata(self):
         invalid_alternates = [
             {"source_scene": 2, "continuity_risk": "unknown", "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False},
