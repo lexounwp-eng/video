@@ -79,3 +79,29 @@ def resolve_preview_clip(project: dict, clip_id: str) -> dict:
         "duration_seconds": Fraction(duration_frames, 1) / rate,
         "frame_rate": rate,
     }
+
+
+
+def build_preview_proxy_arguments(source: str, output: str, start_seconds: Fraction,
+                                  duration_seconds: Fraction) -> list[str]:
+    """Build a low-resolution clip proxy while retaining optional source audio."""
+    if not source or not output:
+        raise ValueError("Preview source and output paths are required.")
+    start = Fraction(start_seconds)
+    duration = Fraction(duration_seconds)
+    if start < 0 or duration <= 0:
+        raise ValueError("Preview proxy timing must be non-negative with positive duration.")
+    return [
+        "-hide_banner", "-loglevel", "error",
+        "-ss", f"{float(start):.9f}",
+        "-i", source,
+        "-t", f"{float(duration):.9f}",
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
+        "-vf", "scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart",
+        "-y", output,
+    ]

@@ -4,7 +4,9 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from timeline_preview import resolve_preview_clip, resolve_preview_frame
+from timeline_preview import (
+    build_preview_proxy_arguments, resolve_preview_clip, resolve_preview_frame,
+)
 
 
 class TimelinePreviewTests(unittest.TestCase):
@@ -69,6 +71,21 @@ class TimelinePreviewTests(unittest.TestCase):
         invalid["tracks"][0]["clips"][0]["timeline_out_frame"] = 270
         with self.assertRaisesRegex(ValueError, "inconsistent"):
             resolve_preview_frame(invalid, "scene-1", 0)
+
+    def test_preview_proxy_keeps_optional_source_audio(self):
+        args = build_preview_proxy_arguments(
+            "source.mp4", "proxy.mp4", Fraction(3, 2), Fraction(5, 2)
+        )
+        self.assertEqual(args[args.index("-map") + 1], "0:v:0")
+        audio_map = args.index("-map", args.index("-map") + 1)
+        self.assertEqual(args[audio_map + 1], "0:a:0?")
+        self.assertEqual(args[args.index("-c:a") + 1], "aac")
+        self.assertEqual(args[args.index("-ss") + 1], "1.500000000")
+        self.assertEqual(args[args.index("-t") + 1], "2.500000000")
+
+    def test_preview_proxy_rejects_invalid_timing(self):
+        with self.assertRaises(ValueError):
+            build_preview_proxy_arguments("source.mp4", "proxy.mp4", Fraction(0), Fraction(0))
 
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)

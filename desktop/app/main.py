@@ -63,6 +63,7 @@ class StudioWindow(QMainWindow):
         self.timeline_audio_output = QAudioOutput(self)
         self.timeline_audio_output.setMuted(True)
         self.timeline_player.setAudioOutput(self.timeline_audio_output)
+        self.timeline_preview_audio_enabled = False
         self.timeline_player.positionChanged.connect(self._on_timeline_player_position_changed)
         self.timeline_player.playbackStateChanged.connect(self._on_timeline_player_state_changed)
         self.timeline_player.errorOccurred.connect(self._on_timeline_player_error)
@@ -352,6 +353,11 @@ class StudioWindow(QMainWindow):
         self.timeline_play_button.setEnabled(False)
         self.timeline_play_button.clicked.connect(self._toggle_timeline_playback)
         preview_controls.addWidget(self.timeline_play_button)
+        self.timeline_audio_button = QPushButton("صدای خاموش")
+        self.timeline_audio_button.setCheckable(True)
+        self.timeline_audio_button.setChecked(False)
+        self.timeline_audio_button.clicked.connect(self._toggle_timeline_preview_audio)
+        preview_controls.addWidget(self.timeline_audio_button)
         preview_button = QPushButton("نمایش فریم")
         preview_button.clicked.connect(self._render_timeline_preview)
         preview_controls.addWidget(preview_button)
@@ -570,6 +576,18 @@ class StudioWindow(QMainWindow):
         else:
             self._render_timeline_preview()
 
+    def _toggle_timeline_preview_audio(self, enabled: bool) -> None:
+        self.timeline_preview_audio_enabled = bool(enabled)
+        self.timeline_audio_output.setMuted(not self.timeline_preview_audio_enabled)
+        self.timeline_audio_button.setText(
+            "صدای روشن" if self.timeline_preview_audio_enabled else "صدای خاموش"
+        )
+        self.timeline_preview_info.setText(
+            "صدای اصلی فایل خام فعال است؛ میکس لایه‌های تدوین اعمال نشده است."
+            if self.timeline_preview_audio_enabled
+            else "صدای پیش‌نمایش خاموش است."
+        )
+
     def _toggle_timeline_playback(self) -> None:
         clip = self._selected_timeline_video_clip()
         if not clip or not self.timeline_project:
@@ -592,7 +610,7 @@ class StudioWindow(QMainWindow):
             scripts_dir = str(self.root / "scripts")
             if scripts_dir not in sys.path:
                 sys.path.insert(0, scripts_dir)
-            from timeline_preview import resolve_preview_clip
+            from timeline_preview import build_preview_proxy_arguments, resolve_preview_clip
             preview = resolve_preview_clip(self.timeline_project, str(clip.get("id", "")))
             source_entry = next((item for item in self.timeline_project.get("sources", [])
                                  if isinstance(item, dict) and item.get("kind") == "video"), None)
@@ -609,7 +627,7 @@ class StudioWindow(QMainWindow):
             output = cache_dir / (
                 f"{self.timeline_project_path.stem}_{clip_token}_"
                 f"{clip['source_in_frame']}_{clip['source_out_frame']}_"
-                f"{source_path.stat().st_mtime_ns}.mp4"
+                f"{source_path.stat().st_mtime_ns}_av2.mp4"
             )
             temporary = output.with_name(output.stem + ".part.mp4")
             self._stop_timeline_proxy_process()
@@ -627,17 +645,10 @@ class StudioWindow(QMainWindow):
             process = QProcess(self)
             self.timeline_proxy_process = process
             process.setProgram(str(ffmpeg))
-            process.setArguments([
-                "-hide_banner", "-loglevel", "error",
-                "-ss", f"{float(preview['source_start_seconds']):.9f}",
-                "-i", str(source_path),
-                "-t", f"{float(preview['duration_seconds']):.9f}",
-                "-an", "-vf",
-                "scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                "-y", str(temporary),
-            ])
+            process.setArguments(build_preview_proxy_arguments(
+                str(source_path), str(temporary),
+                preview["source_start_seconds"], preview["duration_seconds"]
+            ))
             process.setProcessChannelMode(QProcess.MergedChannels)
             process.finished.connect(
                 lambda code, status, current=process, target=output, temp=temporary:
@@ -689,7 +700,12 @@ class StudioWindow(QMainWindow):
         self.timeline_player.setPosition(0)
         self.timeline_player.play()
         self.timeline_play_button.setEnabled(True)
-        self.timeline_preview_info.setText("پیش‌نمایش ویدئویی آماده است | صدای پیش‌نمایش خاموش است.")
+        self.timeline_audio_output.setMuted(not self.timeline_preview_audio_enabled)
+        self.timeline_preview_info.setText(
+            "پیش‌نمایش آماده است؛ صدای اصلی فایل خاموش است."
+            if not self.timeline_preview_audio_enabled
+            else "پیش‌نمایش آماده است؛ صدای اصلی فایل خام فعال است، بدون میکس لایه‌ها."
+        )
 
     def _on_timeline_player_position_changed(self, position_ms: int) -> None:
         clip = self._selected_timeline_video_clip()
