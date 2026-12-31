@@ -22,7 +22,7 @@ class PipelineProgressClassificationTests(unittest.TestCase):
 
     def test_remotion_and_edit_decision_steps_map_to_their_stages(self):
         self.assertEqual(run_pipeline._stage_index_for_label("Reference-aware Remotion timeline export"), 7)
-        self.assertEqual(run_pipeline._stage_index_for_label("Selective animated Persian phrase overlays"), 7)
+        self.assertEqual(run_pipeline._stage_index_for_label("Selective animated Persian phrase overlays"), 5)
         self.assertEqual(run_pipeline._stage_index_for_label("DeepFilterNet3 speech denoising"), 7)
         self.assertEqual(run_pipeline._stage_index_for_label("Editorial decision packet"), 6)
         self.assertEqual(run_pipeline._stage_index_for_label("Draft render"), 8)
