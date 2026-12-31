@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,28 @@ def validate_render(source: dict, rendered: dict, width: int, height: int) -> li
     return errors
 
 
+ASS_COLOR_RE = re.compile(r"^&H[0-9A-Fa-f]{8}$")
+
+
+def build_subtitle_style(font="Arial", font_size=54, primary_color="&H00FFFFFF",
+                         outline_color="&H00101010", outline=3.0, shadow=1.0,
+                         alignment=2, margin_v=115, bold=True):
+    if not font or any(char in font for char in ",:'\\r\\n"):
+        raise ValueError("Invalid font name.")
+    if not 8 <= font_size <= 200:
+        raise ValueError("Font size must be between 8 and 200.")
+    if not ASS_COLOR_RE.fullmatch(primary_color) or not ASS_COLOR_RE.fullmatch(outline_color):
+        raise ValueError("ASS colors must use &HAABBGGRR format.")
+    if not 0 <= outline <= 20 or not 0 <= shadow <= 20:
+        raise ValueError("Outline and shadow must be between 0 and 20.")
+    if alignment not in range(1, 10) or not 0 <= margin_v <= 1000:
+        raise ValueError("Invalid subtitle alignment or vertical margin.")
+    return (f"FontName={font},FontSize={font_size},PrimaryColour={primary_color},"
+            f"OutlineColour={outline_color},BorderStyle=1,Outline={outline:g},"
+            f"Shadow={shadow:g},Alignment={alignment},MarginV={margin_v},"
+            f"Bold={1 if bold else 0},WrapStyle=2")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
@@ -69,6 +92,13 @@ def main() -> int:
     parser.add_argument("--height", type=int, default=1920)
     parser.add_argument("--font", default="Arial")
     parser.add_argument("--font-size", type=int, default=54)
+    parser.add_argument("--primary-color", default="&H00FFFFFF")
+    parser.add_argument("--outline-color", default="&H00101010")
+    parser.add_argument("--outline", type=float, default=3.0)
+    parser.add_argument("--shadow", type=float, default=1.0)
+    parser.add_argument("--alignment", type=int, choices=range(1, 10), default=2)
+    parser.add_argument("--margin-v", type=int, default=115)
+    parser.add_argument("--no-bold", action="store_true")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -88,8 +118,15 @@ def main() -> int:
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("FFmpeg and ffprobe must both be available on PATH.", file=sys.stderr)
         return 2
-    if args.width <= 0 or args.height <= 0 or args.font_size <= 0:
-        print("Width, height, and font size must be positive.", file=sys.stderr)
+    if args.width <= 0 or args.height <= 0:
+        print("Width and height must be positive.", file=sys.stderr)
+        return 2
+    try:
+        style = build_subtitle_style(args.font, args.font_size, args.primary_color,
+                                     args.outline_color, args.outline, args.shadow,
+                                     args.alignment, args.margin_v, not args.no_bold)
+    except ValueError as error:
+        print(f"Invalid subtitle style: {error}", file=sys.stderr)
         return 2
 
     try:
@@ -108,12 +145,6 @@ def main() -> int:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     subtitle_path = ffmpeg_filter_path(subtitle)
-    style = (
-        f"FontName={args.font},FontSize={args.font_size},"
-        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
-        "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=115,"
-        "Bold=1,WrapStyle=2"
-    )
     video_filter = (
         f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
         f"crop={args.width}:{args.height},"
@@ -153,6 +184,10 @@ def main() -> int:
         "output": str(output),
         "source_probe": source_metadata,
         "render": metadata,
+        "subtitle_style": {"font": args.font, "font_size": args.font_size,
+            "primary_color": args.primary_color, "outline_color": args.outline_color,
+            "outline": args.outline, "shadow": args.shadow, "alignment": args.alignment,
+            "margin_v": args.margin_v, "bold": not args.no_bold},
         "validation": {"passed": True, "checks": ["video_stream", "dimensions", "duration", "audio_preservation", "non_empty_output"]},
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Draft: {output}")
