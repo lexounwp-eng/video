@@ -60,6 +60,26 @@ def build_packet(report: dict) -> dict:
                              (trims, "edit proposals"), (alternates, "alternate shots")):
             if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
                 raise ValueError(f"Scene {scene} {label} must be a list of objects.")
+        for pause_index, pause in enumerate(pauses, start=1):
+            pause_start = _number(pause.get("start"), f"Scene {scene} speech pause {pause_index} start")
+            pause_end = _number(pause.get("end"), f"Scene {scene} speech pause {pause_index} end")
+            if pause_start < start - 0.05 or pause_end <= pause_start or pause_end > end + 0.05:
+                raise ValueError(f"Scene {scene} speech pause {pause_index} has invalid timing.")
+            if "duration" in pause:
+                pause_duration = _number(pause["duration"], f"Scene {scene} speech pause {pause_index} duration")
+                if pause_duration <= 0 or abs(pause_duration - (pause_end - pause_start)) > 0.05:
+                    raise ValueError(f"Scene {scene} speech pause {pause_index} has inconsistent duration.")
+        for silence_index, silence in enumerate(silences, start=1):
+            silence_duration = _number(silence.get("duration"), f"Scene {scene} audio silence {silence_index} duration")
+            if silence_duration < 0:
+                raise ValueError(f"Scene {scene} audio silence {silence_index} has a negative duration.")
+            if "start" in silence or "end" in silence:
+                silence_start = _number(silence.get("start"), f"Scene {scene} audio silence {silence_index} start")
+                silence_end = _number(silence.get("end"), f"Scene {scene} audio silence {silence_index} end")
+                if silence_start < start - 0.05 or silence_end <= silence_start or silence_end > end + 0.05:
+                    raise ValueError(f"Scene {scene} audio silence {silence_index} has invalid timing.")
+                if abs(silence_duration - (silence_end - silence_start)) > 0.05:
+                    raise ValueError(f"Scene {scene} audio silence {silence_index} has inconsistent duration.")
         references = row.get("closest_reference_scenes", [])
         if not isinstance(references, list) or any(not isinstance(item, dict) for item in references):
             raise ValueError(f"Scene {scene} reference candidates must be a list of objects.")
