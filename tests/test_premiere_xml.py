@@ -50,6 +50,20 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(media["pixel_aspect_ratio"], "PAL-CCIR-601")
         self.assertTrue(media["anamorphic"])
 
+    def test_probe_media_rejects_multiple_audio_streams(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
+            '"duration":"4.0","width":1920,"height":1080,'
+            '"sample_aspect_ratio":"1:1","field_order":"progressive"},'
+            '{"codec_type":"audio","channels":2,"sample_rate":"48000"},'
+            '{"codec_type":"audio","channels":2,"sample_rate":"44100"}],'
+            '"format":{"duration":"4.0"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "Multiple source audio streams"):
+                probe_media(self.source)
+
     def test_probe_media_rejects_unrepresentable_source_pixel_aspect(self):
         payload = (
             '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
