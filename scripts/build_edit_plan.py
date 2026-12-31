@@ -20,7 +20,8 @@ def load_json(path: Path) -> dict:
     return data
 
 
-def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict | None = None) -> dict:
+def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict | None = None,
+                    silence_review_min: float = 0.6) -> dict:
     duration = float(scenes_data.get("duration_seconds", 0))
     scenes = scenes_data.get("scenes", [])
     cues = transcript_data.get("segments", [])
@@ -28,6 +29,9 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         raise ValueError("Scene report must contain a finite positive duration and at least one scene.")
     if not isinstance(cues, list):
         raise ValueError("Transcript segments must be a list.")
+
+    if not math.isfinite(silence_review_min) or silence_review_min <= 0:
+        raise ValueError("silence_review_min must be finite and positive.")
 
     normalized_audio_silences = []
     if audio_data is not None:
@@ -113,6 +117,21 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                         "duration": round(silence_end - silence_start, 3),
                     })
         silence_duration = sum(item["duration"] for item in audio_silences)
+        pause_review_candidates = []
+        for silence in audio_silences:
+            if silence["duration"] < silence_review_min:
+                continue
+            overlaps_speech = any(
+                cue["start"] < silence["end"] and cue["end"] > silence["start"]
+                for cue in normalized_cues
+            )
+            if not overlaps_speech:
+                pause_review_candidates.append({
+                    **silence,
+                    "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                    "reason": "Detected silence outside Whisper transcript timing; verify audio and visual continuity before any trim.",
+                    "requires_human_review": True,
+                })
         plan_segments.append({
             "segment": index,
             "source_in": round(source_in, 3),
@@ -124,6 +143,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             "transcript_text": " ".join(cue["text"] for cue in overlapping if cue["text"]),
             "audio_silence_intervals": audio_silences,
             "audio_silence_duration": round(silence_duration, 3),
+            "pause_review_candidates": pause_review_candidates,
             "decision": "REVIEW",
             "reason": "Visual scene boundary only; no automatic removal or cut decision is made.",
             "requires_human_review": True,
@@ -135,7 +155,8 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         "source_file": scenes_data.get("source_file") or transcript_data.get("source_file"),
         "source_duration": round(duration, 3),
         "sequence_duration": round(sequence_cursor, 3),
-        "decision_policy": "Conservative: preserve all source intervals; require human review.",
+        "decision_policy": "Conservative: preserve all source intervals; silence-based trim candidates are advisory and require human review.",
+        "silence_review_min_seconds": silence_review_min,
         "audio_analysis_included": audio_data is not None,
         "segments": plan_segments,
     }
@@ -146,12 +167,15 @@ def main() -> int:
     parser.add_argument("--scenes", type=Path, required=True)
     parser.add_argument("--transcript", type=Path, required=True)
     parser.add_argument("--audio", type=Path)
+    parser.add_argument("--silence-review-min", type=float, default=0.6,
+                        help="Minimum silence duration to flag for manual trim review (default: 0.6s)")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     try:
         audio_data = load_json(args.audio) if args.audio else None
-        plan = build_edit_plan(load_json(args.scenes), load_json(args.transcript), audio_data)
+        plan = build_edit_plan(load_json(args.scenes), load_json(args.transcript), audio_data,
+                               args.silence_review_min)
     except (ValueError, TypeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
