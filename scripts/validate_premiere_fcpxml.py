@@ -8,7 +8,8 @@ import sys
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 
 def parse_time(value: str) -> Fraction:
@@ -85,9 +86,9 @@ def validate_fcpxml(path: Path, expected_media: Path | None = None) -> dict:
     parsed = urlparse(uri)
     if parsed.scheme != "file":
         raise ValueError("Source media must use a local file:// URI.")
-    media_path = Path(unquote(parsed.path))
+    media_path = Path(url2pathname(parsed.path))
     if parsed.netloc and parsed.netloc not in ("", "localhost"):
-        media_path = Path(f"//{parsed.netloc}{unquote(parsed.path)}")
+        media_path = Path(f"//{parsed.netloc}{url2pathname(parsed.path)}")
     if not media_path.is_file():
         raise ValueError(f"Referenced source media does not exist: {media_path}")
     if expected_media is not None and media_path.resolve() != expected_media.resolve():
