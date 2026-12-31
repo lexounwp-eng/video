@@ -45,6 +45,30 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertIn("six", dialogues[2])
         self.assertIn("ten", dialogues[2])
 
+    def test_preserves_persian_word_order_and_spacing_in_ass_events(self):
+        payload = {"segments": [{"words": [
+            {"start": 0.0, "end": 0.3, "word": " سلام"},
+            {"start": 0.3, "end": 0.7, "word": " دنیا"},
+            {"start": 0.7, "end": 1.0, "word": "!"}
+        ]}]}
+        output = build_ass(payload)
+        dialogues = [line for line in output.splitlines() if line.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 3)
+        self.assertIn("سلام", dialogues[0])
+        self.assertIn("دنیا", dialogues[0])
+        self.assertIn("سلام", dialogues[1])
+        self.assertIn("دنیا", dialogues[1])
+        self.assertIn("!", dialogues[2])
+
+    def test_escapes_ass_override_characters_in_persian_word_text(self):
+        payload = {"segments": [{"words": [
+            {"start": 0.0, "end": 0.5, "word": " متن{آزمایشی}"},
+            {"start": 0.5, "end": 1.0, "word": " \u0641\u0627\u0631\u0633\u06cc"}
+        ]}]}
+        output = build_ass(payload)
+        self.assertIn(r"\{آزمایشی\}", output)
+        self.assertIn("فارسی", output)
+
     def test_rejects_out_of_order_or_overlapping_word_timestamps(self):
         payload = {"segments": [{"words": [
             {"start": 0.4, "end": 0.8, "word": " first"},
