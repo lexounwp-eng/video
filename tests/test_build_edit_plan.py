@@ -70,6 +70,35 @@ class EditPlanTests(unittest.TestCase):
         self.assertEqual(plan["segments"][1]["audio_silence_duration"], 2.0)
         self.assertTrue(plan["audio_analysis_included"])
 
+    def test_flags_long_silence_outside_transcript_for_manual_review(self):
+        audio = {"has_audio": True, "silence_intervals": [
+            {"start": 2.0, "end": 3.0},
+            {"start": 4.8, "end": 5.8},
+            {"start": 8.0, "end": 9.0},
+        ]}
+        plan = build_edit_plan(self.scenes, self.transcript, audio)
+        first = plan["segments"][0]["pause_review_candidates"]
+        second = plan["segments"][1]["pause_review_candidates"]
+        self.assertEqual(len(first), 1)
+        self.assertEqual((first[0]["start"], first[0]["end"]), (2.0, 3.0))
+        self.assertEqual(first[0]["suggested_action"], "REVIEW_POSSIBLE_TRIM")
+        self.assertTrue(first[0]["requires_human_review"])
+        self.assertEqual(len(second), 1)
+        self.assertEqual((second[0]["start"], second[0]["end"]), (8.0, 9.0))
+
+    def test_does_not_flag_short_silence_or_silence_overlapping_speech(self):
+        audio = {"has_audio": True, "silence_intervals": [
+            {"start": 0.2, "end": 0.7},
+            {"start": 1.2, "end": 1.8},
+        ]}
+        plan = build_edit_plan(self.scenes, self.transcript, audio)
+        self.assertEqual(plan["segments"][0]["pause_review_candidates"], [])
+
+    def test_validates_silence_review_threshold(self):
+        for threshold in (0, -1, float("nan"), float("inf")):
+            with self.subTest(threshold=threshold), self.assertRaisesRegex(ValueError, "silence_review_min"):
+                build_edit_plan(self.scenes, self.transcript, None, threshold)
+
     def test_handles_source_without_audio(self):
         plan = build_edit_plan(self.scenes, self.transcript, {"has_audio": False})
         self.assertEqual(plan["segments"][0]["audio_silence_intervals"], [])
