@@ -3,6 +3,8 @@ import {
   AbsoluteFill,
   OffthreadVideo,
   Sequence,
+  interpolate,
+  useCurrentFrame,
 } from "remotion";
 
 export type RemotionTimelineClip = {
@@ -33,6 +35,19 @@ export type RemotionTimelineClip = {
     samples: number;
     requiresHumanReview: boolean;
   };
+  captions?: {
+    startFrame: number;
+    durationInFrames: number;
+    text: string;
+    style: {
+      x: number;
+      y: number;
+      widthRatio: number;
+      heightRatio: number;
+      motion: "moves_up" | "moves_down" | "mostly_static";
+      requiresHumanReview: boolean;
+    };
+  }[];
   referenceScene?: number | null;
   referenceSimilarity?: number | null;
   referenceTimestampSeconds?: number | null;
@@ -67,9 +82,60 @@ export type ReferenceTimelineProps = {
   automaticCutsApplied?: number;
 };
 
+type ReferenceCaptionProps = {
+  text: string;
+  style: NonNullable<RemotionTimelineClip["captions"]>[number]["style"];
+  compositionHeight: number;
+};
+
+const ReferenceCaption: FC<ReferenceCaptionProps> = ({
+  text,
+  style,
+  compositionHeight,
+}) => {
+  const frame = useCurrentFrame();
+  const initialOffset = style.motion === "moves_up" ? 22 : style.motion === "moves_down" ? -22 : 0;
+  const offset = initialOffset === 0
+    ? 0
+    : interpolate(frame, [0, 8], [initialOffset, 0], { extrapolateRight: "clamp" });
+  const opacity = initialOffset === 0
+    ? 1
+    : interpolate(frame, [0, 8], [0.35, 1], { extrapolateRight: "clamp" });
+  const fontSize = Math.max(24, Math.min(82, style.heightRatio * compositionHeight * 0.78));
+
+  return (
+    <div
+      dir="rtl"
+      style={{
+        position: "absolute",
+        left: `${style.x * 100}%`,
+        top: `${style.y * 100}%`,
+        width: `${Math.max(0.12, Math.min(style.widthRatio, 0.96)) * 100}%`,
+        maxHeight: `${Math.max(0.04, Math.min(style.heightRatio * 2.8, 0.32)) * 100}%`,
+        transform: `translate(-50%, calc(-50% + ${offset}px))`,
+        opacity,
+        color: "#ffffff",
+        fontFamily: '"DanaFaNum Bold", "Tahoma", sans-serif',
+        fontWeight: 700,
+        fontSize,
+        lineHeight: 1.35,
+        textAlign: "center",
+        whiteSpace: "pre-line",
+        overflow: "hidden",
+        overflowWrap: "anywhere",
+        textShadow: "0 2px 8px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95)",
+        pointerEvents: "none",
+      }}
+    >
+      {text}
+    </div>
+  );
+};
+
 export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
   sourcePath,
   clips,
+  height,
 }) => (
   <AbsoluteFill style={{ backgroundColor: "#111820" }}>
     {clips.map((clip) => (
@@ -93,6 +159,20 @@ export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
                 : undefined,
             }}
           />
+          {clip.captions?.map((caption, captionIndex) => (
+            <Sequence
+              key={`${clip.id}-caption-${captionIndex}`}
+              from={caption.startFrame}
+              durationInFrames={caption.durationInFrames}
+              name={`Caption ${captionIndex + 1}`}
+            >
+              <ReferenceCaption
+                text={caption.text}
+                style={caption.style}
+                compositionHeight={height}
+              />
+            </Sequence>
+          ))}
           {clip.colorAdjustment && Math.abs(clip.colorAdjustment.warmthDelta) >= 0.015 ? (
             <AbsoluteFill
               style={{
