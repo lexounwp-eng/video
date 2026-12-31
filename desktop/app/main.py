@@ -601,11 +601,13 @@ class StudioWindow(QMainWindow):
         self.timeline_audio_button.setText(
             "صدای روشن" if self.timeline_preview_audio_enabled else "صدای خاموش"
         )
-        self.timeline_preview_info.setText(
-            "صدای اصلی فایل خام فعال است؛ میکس لایه‌های تدوین اعمال نشده است."
-            if self.timeline_preview_audio_enabled
-            else "صدای پیش‌نمایش خاموش است."
-        )
+        if not self.timeline_preview_audio_enabled:
+            message = "صدای پیش‌نمایش خاموش است."
+        elif self.timeline_proxy_mode == "sequence":
+            message = "صدای اصلی، موسیقی و افکت‌های فعال A2 پخش می‌شوند."
+        else:
+            message = "صدای اصلی فایل خام فعال است."
+        self.timeline_preview_info.setText(message)
 
     def _toggle_timeline_sequence_playback(self) -> None:
         if not self.timeline_project or not self.timeline_project_path:

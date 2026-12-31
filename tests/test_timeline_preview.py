@@ -233,6 +233,68 @@ class TimelinePreviewTests(unittest.TestCase):
         self.assertIn("[a2mix]anull[mixed_audio]", graph)
         self.assertIn("-c:a", args)
 
+
+    def test_ffmpeg_renders_full_sequence_with_a2_ducking_when_available(self):
+        import json
+        import shutil
+        import subprocess
+        import tempfile
+        if not shutil.which("ffmpeg"):
+            self.skipTest("FFmpeg is not installed.")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            video = root / "raw.mp4"
+            music = root / "music.wav"
+            output = root / "preview.mp4"
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "testsrc=size=160x90:rate=25:duration=2",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(video),
+            ], check=True)
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=2",
+                "-c:a", "pcm_s16le", str(music),
+            ], check=True)
+            project = {
+                "schema": "kaveh-video-timeline", "schema_version": 1,
+                "project": {"duration_frames": 50,
+                            "frame_rate": {"numerator": 25, "denominator": 1}},
+                "sources": [
+                    {"id": "video-1", "kind": "video", "path": str(video)},
+                    {"id": "music-1", "kind": "audio", "path": str(music)},
+                ],
+                "tracks": [
+                    {"id": "V1", "clips": [{
+                        "id": "scene-1", "source_ref": "video-1",
+                        "source_in_frame": 0, "source_out_frame": 50,
+                        "timeline_in_frame": 0, "timeline_out_frame": 50,
+                        "duration_frames": 50,
+                    }]},
+                    {"id": "A1", "clips": [{
+                        "id": "voice-1", "source_ref": "video-1", "linked_video_id": "scene-1",
+                        "source_in_frame": 0, "source_out_frame": 50,
+                        "timeline_in_frame": 0, "timeline_out_frame": 50,
+                        "duration_frames": 50, "gain_db": 0,
+                        "fade_in_frames": 0, "fade_out_frames": 0,
+                    }]},
+                    {"id": "A2", "clips": [{
+                        "id": "music-clip", "source_ref": "music-1", "role": "music",
+                        "source_in_frame": 0, "source_out_frame": 50,
+                        "timeline_in_frame": 0, "timeline_out_frame": 50,
+                        "gain_db": -9, "fade_in_frames": 5, "fade_out_frames": 5,
+                    }]},
+                ],
+            }
+            sequence = resolve_preview_sequence(project)
+            subprocess.run(
+                ["ffmpeg", *build_sequence_proxy_arguments(sequence, str(output))[1:]],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)
         invalid["tracks"][0]["clips"][0]["duration_frames"] = 49
