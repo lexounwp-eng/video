@@ -72,8 +72,8 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
         panel = r"{\an7\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
-        rail = (r"{\\an7\\pos(" + f"{x},{y}" +
-                r")\\p1\\bord0\\shad0\\1c&H" + accent[4:] + r"&\\1a&H" + accent[2:4] + r"&}" +
+        rail = (r"{\an7\pos(" + f"{x},{y}" +
+                r")\p1\bord0\shad0\1c&H" + accent[4:] + r"&\1a&H" + accent[2:4] + r"&}" +
                 "m 0 0 l 12 0 12 190 0 190")
         title_text = r"{\an7\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
         body_text = r"{\an7\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
