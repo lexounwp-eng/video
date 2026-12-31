@@ -61,9 +61,75 @@ def summarize(report: dict, label: str) -> dict:
     }
 
 
+def percentile(values: list[float], fraction: float) -> float:
+    """Return a linearly interpolated percentile for a non-empty numeric list."""
+    if not values or not 0 <= fraction <= 1:
+        raise ValueError("Percentile requires values and a fraction between zero and one.")
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * fraction
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] * (1 - weight) + ordered[upper] * weight
+
+
+def build_pacing_guidance(source_report: dict, reference_report: dict) -> dict:
+    source = summarize(source_report, "source")
+    reference = summarize(reference_report, "reference")
+    reference_lengths = [
+        float(scene["end"]) - float(scene["start"])
+        for scene in reference_report["scenes"]
+    ]
+    lower = percentile(reference_lengths, 0.25)
+    upper = percentile(reference_lengths, 0.75)
+    median = percentile(reference_lengths, 0.50)
+    guidance = []
+    for index, scene in enumerate(source_report["scenes"], start=1):
+        start, end = float(scene["start"]), float(scene["end"])
+        length = end - start
+        if length > upper:
+            category = "longer_than_reference_typical"
+            action = "Review whether this long shot needs a deliberate hold, a cutaway, or a tighter edit."
+        elif length < lower:
+            category = "shorter_than_reference_typical"
+            action = "Review whether this brief shot is intentional or makes the sequence feel rushed."
+        else:
+            category = "within_reference_middle_range"
+            action = "Shot duration is within the reference interquartile range; review visual content and speech before deciding."
+        guidance.append({
+            "source_scene": index,
+            "source_in": round(start, 3),
+            "source_out": round(end, 3),
+            "duration_seconds": round(length, 3),
+            "reference_duration_category": category,
+            "review_hint": action,
+            "decision": "REVIEW",
+            "requires_human_review": True,
+        })
+    return {
+        "method": "Compare each source shot duration with the reference shot-duration interquartile range (linear percentile interpolation).",
+        "reference_shot_duration_seconds": {
+            "q1": round(lower, 3),
+            "median": round(median, 3),
+            "q3": round(upper, 3),
+        },
+        "source_scene_guidance": guidance,
+        "automatic_cuts_applied": 0,
+        "requires_human_review": True,
+        "limitations": [
+            "Duration similarity does not establish semantic, visual, or speech alignment.",
+            "A long or short shot may be intentional; guidance is a review prompt, not an edit instruction.",
+            "Scene detection can mistake motion or lighting changes for cuts and can miss subtle edits.",
+        ],
+    }
+
+
 def compare_rhythm(source_report: dict, reference_report: dict) -> dict:
     source = summarize(source_report, "source")
     reference = summarize(reference_report, "reference")
+    pacing_guidance = build_pacing_guidance(source_report, reference_report)
     return {
         "schema_version": 1,
         "method": "Descriptive comparison of detected scene intervals; not an automatic edit decision.",
@@ -74,6 +140,7 @@ def compare_rhythm(source_report: dict, reference_report: dict) -> dict:
             "average_shot_seconds": round(source["average_shot_seconds"] - reference["average_shot_seconds"], 3),
             "median_shot_seconds": round(source["median_shot_seconds"] - reference["median_shot_seconds"], 3),
         },
+        "pacing_guidance": pacing_guidance,
         "limitations": [
             "FFmpeg scene thresholds may miss subtle edits or detect motion/lighting changes.",
             "Cadence statistics do not describe framing, subject motion, graphics, or semantic emphasis.",
