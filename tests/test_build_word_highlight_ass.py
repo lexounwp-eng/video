@@ -17,7 +17,7 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertEqual(ass_time(1.239), "0:00:01.24")
 
     def test_ass_time_rejects_non_finite_and_unrepresentable_values(self):
-        for value in (float("nan"), float("inf"), -float("inf"), 1e308, True, "1.0"):
+        for value in (float("nan"), float("inf"), -float("inf"), 1e308, 10**400, True, "1.0"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 ass_time(value)
 

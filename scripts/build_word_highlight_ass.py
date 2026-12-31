@@ -12,7 +12,13 @@ from pathlib import Path
 
 
 def ass_time(seconds: float) -> str:
-    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise ValueError("ASS timestamp must be a finite number.")
+    try:
+        seconds = float(seconds)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("ASS timestamp must be a finite number.") from exc
+    if not math.isfinite(seconds):
         raise ValueError("ASS timestamp must be a finite number.")
     try:
         centiseconds = max(0, round(seconds * 100))
