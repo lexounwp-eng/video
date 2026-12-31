@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -16,8 +17,8 @@ def summarize(report: dict, label: str) -> dict:
         scenes = report["scenes"]
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"{label} report is missing valid duration or scenes.") from exc
-    if duration <= 0 or not isinstance(scenes, list) or not scenes:
-        raise ValueError(f"{label} report must have positive duration and at least one scene.")
+    if not math.isfinite(duration) or duration <= 0 or not isinstance(scenes, list) or not scenes:
+        raise ValueError(f"{label} report must have finite positive duration and at least one scene.")
 
     lengths = []
     previous_end = 0.0
@@ -27,8 +28,8 @@ def summarize(report: dict, label: str) -> dict:
             end = float(scene["end"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"{label} scene {index} has invalid timing.") from exc
-        if start < 0 or end <= start or end > duration + 0.05:
-            raise ValueError(f"{label} scene {index} has invalid timing.")
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
+            raise ValueError(f"{label} scene {index} has invalid finite timing.")
         if index == 1 and abs(start) > 0.05:
             raise ValueError(f"{label} scenes do not start at zero.")
         if abs(start - previous_end) > 0.05:
