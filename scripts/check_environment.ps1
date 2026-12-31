@@ -9,6 +9,7 @@ $projectNodeVersionFile = Join-Path $workspace "tools\node\current.txt"
 $projectYtDlp = Join-Path $workspace "tools\yt-dlp\yt-dlp.exe"
 $projectRemotionCli = Join-Path $workspace "motion\remotion\node_modules\.bin\remotion.cmd"
 $projectHyperFramesCli = Join-Path $workspace "motion\hyperframes\node_modules\.bin\hyperframes.cmd"
+$projectCodexSkills = Join-Path $workspace ".agents\skills"
 $projectNode = $null
 if (Test-Path $projectNodeVersionFile -PathType Leaf) {
     $nodeVersion = (Get-Content $projectNodeVersionFile -Raw).Trim()
@@ -107,7 +108,8 @@ $optionalTools = @(
     @{ Name = "Project Node.js"; Path = $projectNode },
     @{ Name = "Project yt-dlp"; Path = $(if (Test-Path $projectYtDlp -PathType Leaf) { $projectYtDlp } else { $null }) },
     @{ Name = "Remotion CLI"; Path = $(if (Test-Path $projectRemotionCli -PathType Leaf) { $projectRemotionCli } else { $null }) },
-    @{ Name = "HyperFrames CLI"; Path = $(if (Test-Path $projectHyperFramesCli -PathType Leaf) { $projectHyperFramesCli } else { $null }) }
+    @{ Name = "HyperFrames CLI"; Path = $(if (Test-Path $projectHyperFramesCli -PathType Leaf) { $projectHyperFramesCli } else { $null }) },
+    @{ Name = "Codex project skills"; Path = $(if (Test-Path $projectCodexSkills -PathType Container) { $projectCodexSkills } else { $null }) }
 )
 foreach ($item in $optionalTools) {
     if ($item.Path) {

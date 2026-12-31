@@ -52,3 +52,7 @@ After installation, render from the repository root:
 ```
 
 The HyperFrames route runs its project check before rendering. Remotion requires the composition ID shown by its compositions command. Both routes write to `Out/Drafts` by default and refuse to claim success unless an output file exists.
+
+## Codex skills
+
+The installer also installs project-scoped Remotion and HyperFrames Agent Skills for Codex under the repository root at `.agents/skills/`. This teaches Codex the supported composition formats and render workflows. The skill files remain local-only; `skills-lock.json` records their sources for later restoration. Restart the Codex session after installation so the new skills are discovered.

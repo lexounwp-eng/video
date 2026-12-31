@@ -26,7 +26,7 @@ New-Item -ItemType Directory -Force -Path $env:npm_config_cache | Out-Null
 Write-Host "=== AI Video Editing local toolchain ===" -ForegroundColor Cyan
 Write-Host "Workspace: $workspace"
 
-# HyperFrames requires Node >=22.19. Install the official Windows x64 LTS ZIP locally.
+# HyperFrames requires Node >=22.20. Install the official Windows x64 LTS ZIP locally.
 $nodeExe = $null
 if (-not $ForceNodeRefresh -and (Test-Path $nodeVersionFile)) {
     $recorded = (Get-Content $nodeVersionFile -Raw).Trim()
@@ -37,9 +37,9 @@ if (-not $nodeExe) {
     Write-Host "[1/4] Downloading project-local Node.js LTS..." -ForegroundColor Cyan
     $index = Invoke-RestMethod -Uri "https://nodejs.org/dist/index.json"
     $release = $index | Where-Object {
-        $_.lts -and ([version]$_.version.TrimStart("v") -ge [version]"22.19.0")
+        $_.lts -and ([version]$_.version.TrimStart("v") -ge [version]"22.20.0")
     } | Select-Object -First 1
-    if (-not $release) { throw "No supported Node.js LTS release >=22.19.0 was found." }
+    if (-not $release) { throw "No supported Node.js LTS release >=22.20.0 was found." }
     $version = $release.version
     $archiveName = "node-$version-win-x64.zip"
     $archivePath = Join-Path $downloadCache $archiveName
@@ -108,4 +108,15 @@ if (-not $SkipHyperFrames) {
         if ($LASTEXITCODE -ne 0) { throw "HyperFrames npm install failed." }
     } finally { Pop-Location }
 }
+# Install project-scoped Agent Skills at the repository root so Codex discovers both toolchains
+# when the workspace itself is opened. Copies are kept local and .agents/skills is git-ignored.
+Write-Host "Installing Codex project skills..." -ForegroundColor Cyan
+Push-Location $workspace
+try {
+    & $npmCmd exec --yes --package=skills@latest -- skills add remotion-dev/skills --agent codex --copy --yes --no-gitignore
+    if ($LASTEXITCODE -ne 0) { throw "Remotion Codex skills installation failed." }
+    & $npmCmd exec --yes --package=skills@latest -- skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli --skill media-use --skill hyperframes-registry --skill reverse-any-video --skill style-sampling --skill slideshow --agent codex --copy --yes --no-gitignore
+    if ($LASTEXITCODE -ne 0) { throw "HyperFrames Codex skills installation failed." }
+} finally { Pop-Location }
+
 Write-Host "Toolchain setup finished. System Python/Node and original media were not modified." -ForegroundColor Green
