@@ -578,8 +578,20 @@ class StudioWindow(QMainWindow):
             return
         self._new_session(mode, settings)
         self.current_mode = mode
+        self.current_stage = 0
+        self.progress.setValue(0)
+        self.progress_label.setText("آماده‌سازی عملیات")
+        for index, (_, stage_name, _) in enumerate(STAGES):
+            self.stage_list.item(index).setText("○  " + stage_name)
         self.process = QProcess(self)
         self.process.setWorkingDirectory(str(self.root))
+        environment = QProcessEnvironment.systemEnvironment()
+        ffmpeg_bin = self.root / "tools" / "ffmpeg" / "bin"
+        if ffmpeg_bin.is_dir():
+            environment.insert("PATH", str(ffmpeg_bin) + os.pathsep + os.environ.get("PATH", ""))
+        environment.insert("PYTHONUTF8", "1")
+        environment.insert("PYTHONIOENCODING", "utf-8")
+        self.process.setProcessEnvironment(environment)
         self.process.setProgram(command[0])
         self.process.setArguments(command[1:])
         self.process.setProcessChannelMode(QProcess.MergedChannels)
@@ -601,7 +613,21 @@ class StudioWindow(QMainWindow):
             if line.startswith("KAVEH_PROGRESS:"):
                 try:
                     event = json.loads(line.split(":", 1)[1])
-                    if event.get("event") == "render_progress":
+                    event_type = event.get("event")
+                    if event_type in {"stage_start", "stage_complete", "stage_failed"}:
+                        stage = max(0, min(len(STAGES) - 1, int(event.get("stage", 0))))
+                        label = str(event.get("label", STAGES[stage][1]))
+                        if event_type == "stage_start":
+                            self._set_stage(stage)
+                            self.progress_label.setText(f"در حال اجرا: {label}")
+                        elif event_type == "stage_complete":
+                            self._set_stage(stage)
+                            completed = sum(weight for _, _, weight in STAGES[:stage + 1])
+                            self.progress.setValue(max(self.progress.value(), completed))
+                            self.progress_label.setText(f"تکمیل شد: {label}")
+                        else:
+                            self.progress_label.setText(f"خطا در مرحله: {label}")
+                    elif event_type == "render_progress":
                         percent = max(0, min(100, int(event.get("percent", 0))))
                         self._set_stage(8)
                         overall = 89 + round(11 * percent / 100)
