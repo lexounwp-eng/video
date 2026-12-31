@@ -28,6 +28,24 @@ class SceneAnalysisTests(unittest.TestCase):
             {"scene": 1, "start": 0.0, "end": 5.0, "duration": 5.0}
         ])
 
+    def test_rejects_non_finite_duration_and_gap(self):
+        for duration in (float("nan"), float("inf"), float("-inf"), 0):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                parse_scene_timestamps("", duration)
+        with self.assertRaises(ValueError):
+            parse_scene_timestamps("", 5, float("nan"))
+
+    def test_rejects_non_finite_or_out_of_range_boundaries(self):
+        for boundary in (float("nan"), float("inf"), -1, 5):
+            with self.subTest(boundary=boundary), self.assertRaises(ValueError):
+                build_scenes(5, [boundary])
+
+    def test_rejects_non_finite_scene_duration(self):
+        for duration in (float("nan"), float("inf")):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                build_scenes(duration, [])
+
+
 
 if __name__ == "__main__":
     unittest.main()
