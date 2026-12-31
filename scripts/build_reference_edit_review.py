@@ -34,9 +34,15 @@ def index_unique(items: list, key: str, label: str) -> dict:
 
 
 def strict_number(value, label: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be a finite number.")
-    return float(value)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError(f"{label} must be a finite number.") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite number.")
+    return number
 
 
 def require_object(value, label: str) -> dict:
