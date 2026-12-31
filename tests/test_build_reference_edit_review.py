@@ -46,6 +46,11 @@ class ReferenceEditReviewTests(unittest.TestCase):
     def test_combines_visual_pacing_transcript_and_pause_context(self):
         report = build_review(self.plan, self.rhythm, self.visual)
         self.assertEqual(report["scene_count"], 2)
+        self.assertEqual(report["summary"]["scenes_with_visual_matches"], 1)
+        self.assertEqual(report["summary"]["visual_candidate_count"], 1)
+        self.assertEqual(report["summary"]["average_best_visual_similarity"], 0.9)
+        self.assertEqual(report["summary"]["mean_sequence_alignment_distance"], 0.16)
+        self.assertEqual(report["summary"]["speech_pause_candidate_count"], 1)
         first = report["scenes"][0]
         self.assertEqual(first["transcript_text"], "متن فارسی <script>")
         self.assertEqual(first["closest_reference_scenes"][0]["reference_scene"], 3)
@@ -60,6 +65,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         page = build_html(report, Path("review.html"))
         self.assertIn("&lt;script&gt;", page)
         self.assertNotIn("<script>", page)
+        self.assertIn("Review summary", page)
+        self.assertIn("Average best-match similarity", page)
         self.assertIn("Closest visual references", page)
         self.assertIn("Speech pauses for review", page)
         self.assertIn("no automatic cuts", page)
@@ -85,6 +92,24 @@ class ReferenceEditReviewTests(unittest.TestCase):
         ]}
         with self.assertRaisesRegex(ValueError, "invalid distance breakdown"):
             build_review(self.plan, self.rhythm, visual)
+
+
+    def test_rejects_invalid_alignment_distance(self):
+        visual = {**self.visual, "sequence_alignment": {"path": [
+            {**self.visual["sequence_alignment"]["path"][0], "alignment_distance": float("inf")},
+            self.visual["sequence_alignment"]["path"][1],
+        ]}}
+        with self.assertRaisesRegex(ValueError, "invalid distance"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_summary_handles_missing_visual_candidates(self):
+        visual = {**self.visual, "matches": [
+            {"source_scene": 1, "closest_reference_scenes": []},
+            {"source_scene": 2, "closest_reference_scenes": []},
+        ]}
+        report = build_review(self.plan, self.rhythm, visual)
+        self.assertIsNone(report["summary"]["average_best_visual_similarity"])
+        self.assertEqual(report["summary"]["visual_candidate_count"], 0)
 
     def test_rejects_missing_scene_coverage(self):
         visual = {**self.visual, "matches": self.visual["matches"][:1]}

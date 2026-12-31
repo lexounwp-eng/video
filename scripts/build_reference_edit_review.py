@@ -52,6 +52,15 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         scene = pair.get("source_scene")
         if isinstance(scene, bool) or not isinstance(scene, int) or scene < 1 or scene in alignment_by_scene:
             raise ValueError("Sequence alignment contains invalid or duplicate source scenes.")
+        try:
+            alignment_distance = float(pair["alignment_distance"])
+            reference_scene = pair["reference_scene"]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Sequence alignment contains invalid distance or reference scene.") from exc
+        if (not math.isfinite(alignment_distance) or alignment_distance < 0
+                or isinstance(reference_scene, bool) or not isinstance(reference_scene, int)
+                or reference_scene < 1):
+            raise ValueError("Sequence alignment contains invalid distance or reference scene.")
         alignment_by_scene[scene] = pair
 
     try:
@@ -168,8 +177,26 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     expected = set(range(1, len(segments) + 1))
     if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
         raise ValueError("Review report scene coverage does not exactly match the edit plan.")
+    similarities = [
+        row["closest_reference_scenes"][0]["visual_similarity"]
+        for row in rows
+        if row["closest_reference_scenes"]
+        and row["closest_reference_scenes"][0]["visual_similarity"] is not None
+    ]
+    alignment_distances = [float(row["sequence_alignment"]["alignment_distance"]) for row in rows]
+    visual_candidate_count = sum(len(row["closest_reference_scenes"]) for row in rows)
+    summary = {
+        "scene_count": len(rows),
+        "scenes_with_visual_matches": sum(bool(row["closest_reference_scenes"]) for row in rows),
+        "visual_candidate_count": visual_candidate_count,
+        "average_best_visual_similarity": round(sum(similarities) / len(similarities), 4) if similarities else None,
+        "mean_sequence_alignment_distance": round(sum(alignment_distances) / len(alignment_distances), 4),
+        "speech_pause_candidate_count": sum(len(row["speech_pause_candidates"]) for row in rows),
+        "human_review_required": True,
+    }
     return {
         "schema_version": 1,
+        "summary": summary,
         "source_file": edit_plan.get("source_file"),
         "source_duration": edit_plan.get("source_duration"),
         "method": "Consolidated visual-neighbor, monotonic sequence-alignment, reference shot-duration, transcript, and pause review.",
@@ -228,6 +255,13 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 </style></head><body><h1>Reference Edit Review</h1>
 <p class="notice">Review-only report. All source footage is preserved; no automatic cuts, replacements, or rearrangements were applied.</p>
 <p>Source: {html.escape(str(report.get("source_file") or "Unknown"))} · Scenes: {report["scene_count"]}</p>
+<section class="notice"><b>Review summary</b><ul>
+<li>Scenes with visual matches: {report["summary"]["scenes_with_visual_matches"]} / {report["summary"]["scene_count"]}</li>
+<li>Visual candidates inspected: {report["summary"]["visual_candidate_count"]}</li>
+<li>Average best-match similarity: {f'{report["summary"]["average_best_visual_similarity"]:.1%}' if report["summary"]["average_best_visual_similarity"] is not None else 'Not available'}</li>
+<li>Mean sequence-alignment distance: {report["summary"]["mean_sequence_alignment_distance"]:.4f}</li>
+<li>Speech-pause candidates: {report["summary"]["speech_pause_candidate_count"]}</li>
+</ul></section>
 {"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
 
 
