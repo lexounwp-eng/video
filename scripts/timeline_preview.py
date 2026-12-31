@@ -175,6 +175,8 @@ def resolve_preview_sequence(project: dict) -> dict:
             raise ValueError("V1 clips must have unique IDs, valid sources, and continuous frame-accurate ranges.")
         seen_ids.add(clip_id)
         source = source_by_id[source_ref]
+        if source.get("kind") != "video":
+            raise ValueError("V1 clips must reference video sources.")
         segments.append({
             "clip_id": clip_id,
             "source_ref": source_ref,
@@ -343,7 +345,11 @@ def build_sequence_proxy_arguments(sequence: dict, output: str) -> list[str]:
             if has_a1:
                 filters.append("[outa][a2mix]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[mixed_audio]")
             else:
-                filters.append("[a2mix]anull[mixed_audio]")
+                total_duration = Fraction(audio_track["duration_frames"], 1) / frame_rate
+                filters.append(
+                    f"[a2mix]apad=whole_dur={float(total_duration):.9f},"
+                    f"atrim=duration={float(total_duration):.9f}[mixed_audio]"
+                )
             audio_output = "[mixed_audio]"
         else:
             audio_output = "[outa]" if has_a1 else None
