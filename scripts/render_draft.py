@@ -87,6 +87,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--subtitle", type=Path)
+    parser.add_argument("--ass", type=Path, help="Optional prebuilt ASS subtitle file; overrides --subtitle")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--width", type=int, default=1080)
     parser.add_argument("--height", type=int, default=1920)
@@ -106,12 +107,16 @@ def main() -> int:
     transcript_dir = analysis / "transcript"
     source = args.input.resolve() if args.input else find_source(workspace / "خام")
     subtitle = args.subtitle.resolve() if args.subtitle else transcript_dir / f"{source.stem}.srt"
+    ass_subtitle = args.ass.resolve() if args.ass else None
     output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
 
     if not source.is_file():
         print(f"Input video not found: {source}", file=sys.stderr)
         return 2
-    if not subtitle.is_file():
+    if ass_subtitle is not None and not ass_subtitle.is_file():
+        print(f"ASS subtitle file not found: {ass_subtitle}", file=sys.stderr)
+        return 2
+    if ass_subtitle is None and not subtitle.is_file():
         print(f"Subtitle file not found: {subtitle}", file=sys.stderr)
         print("Run scripts/transcribe_media.py first, then review the SRT.", file=sys.stderr)
         return 2
@@ -136,7 +141,7 @@ def main() -> int:
         return 2
 
     source_duration = float(source_metadata.get("format", {}).get("duration", 0))
-    subtitle_errors = validate_srt_file(subtitle, source_duration)
+    subtitle_errors = validate_srt_file(subtitle, source_duration) if ass_subtitle is None else []
     if subtitle_errors:
         print("Subtitle validation failed; render was not started:", file=sys.stderr)
         for error in subtitle_errors:
@@ -144,11 +149,11 @@ def main() -> int:
         return 2
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    subtitle_path = ffmpeg_filter_path(subtitle)
+    subtitle_path = ffmpeg_filter_path(ass_subtitle or subtitle)
     video_filter = (
         f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase,"
         f"crop={args.width}:{args.height},"
-        f"subtitles='{subtitle_path}':force_style='{style}'"
+        f"subtitles='{subtitle_path}'" if ass_subtitle else f"subtitles='{subtitle_path}':force_style='{style}'"
     )
     command = [
         "ffmpeg", "-hide_banner", "-y", "-i", str(source),
@@ -180,7 +185,8 @@ def main() -> int:
     report = output.with_suffix(".json")
     report.write_text(json.dumps({
         "source": str(source),
-        "subtitle": str(subtitle),
+        "subtitle": str(ass_subtitle or subtitle),
+        "subtitle_format": "ass" if ass_subtitle else "srt",
         "output": str(output),
         "source_probe": source_metadata,
         "render": metadata,
