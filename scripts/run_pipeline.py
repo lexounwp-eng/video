@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the local first-pass video pipeline: inventory, Persian transcript, draft render."""
+"""Run local media analysis, transcription, subtitle preparation, edit planning, and draft rendering."""
 
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ def main() -> int:
     parser.add_argument("--model", default="small", help="Whisper model (default: small)")
     parser.add_argument("--input", type=Path, help="Optional explicit source video")
     parser.add_argument("--skip-analysis", action="store_true", help="Skip media inventory")
-    parser.add_argument("--skip-scenes", action="store_true", help="Skip scene boundary analysis and edit plan")
-    parser.add_argument("--skip-render", action="store_true", help="Only create transcript files")
+    parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
+    parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
