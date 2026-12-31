@@ -238,6 +238,15 @@ def main() -> int:
             return code
 
         if reference is not None:
+            reference_motion = [
+                python, str(workspace / "scripts" / "analyze_reference_motion.py"),
+                "--folder", str(reference.parent),
+                "--output-dir", str(workspace / "Out" / "Analysis" / "reference_motion"),
+            ]
+            code = run_step("Reference typography and motion analysis", reference_motion)
+            if code:
+                return code
+
             reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
             reference_scene_analysis = [
                 python, str(workspace / "scripts" / "analyze_scenes.py"),
