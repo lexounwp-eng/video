@@ -18,9 +18,12 @@ class PipelineProgressClassificationTests(unittest.TestCase):
     def test_transcription_and_subtitle_steps_use_separate_stages(self):
         self.assertEqual(run_pipeline._stage_index_for_label("Persian speech transcription"), 4)
         self.assertEqual(run_pipeline._stage_index_for_label("Persian subtitle cleanup and formatting"), 5)
+        self.assertEqual(run_pipeline._stage_index_for_label("Editable After Effects Persian subtitle composition script"), 5)
 
     def test_remotion_and_edit_decision_steps_map_to_their_stages(self):
         self.assertEqual(run_pipeline._stage_index_for_label("Reference-aware Remotion timeline export"), 7)
+        self.assertEqual(run_pipeline._stage_index_for_label("Selective animated Persian phrase overlays"), 7)
+        self.assertEqual(run_pipeline._stage_index_for_label("DeepFilterNet3 speech denoising"), 7)
         self.assertEqual(run_pipeline._stage_index_for_label("Editorial decision packet"), 6)
         self.assertEqual(run_pipeline._stage_index_for_label("Draft render"), 8)
 
