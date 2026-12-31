@@ -139,8 +139,8 @@ def detect_field_dominance(source: Path) -> str:
     )
     output = (result.stdout or "") + "\\n" + (result.stderr or "")
     matches = re.findall(
-        r"Multi frame detection:\\s*TFF:\\s*(\\d+)\\s+BFF:\\s*(\\d+)"
-        r"\\s+Progressive:\\s*(\\d+)\\s+Undetermined:\\s*(\\d+)",
+        r"Multi frame detection:\s*TFF:\s*(\d+)\s+BFF:\s*(\d+)"
+        r"\s+Progressive:\s*(\d+)\s+Undetermined:\s*(\d+)",
         output, re.IGNORECASE,
     )
     if result.returncode and not matches:
@@ -221,7 +221,9 @@ def probe_media(source: Path) -> dict:
         try:
             field_dominance = parse_field_dominance(video.get("field_order"))
         except ValueError:
-            if str(video.get("field_order", "")).strip().lower() not in ("unknown", "unspecified", "n/a", ""):
+            field_order = video.get("field_order")
+            if field_order is not None and str(field_order).strip().lower() not in (
+                    "unknown", "unspecified", "n/a", ""):
                 raise
             field_dominance = detect_field_dominance(source)
         if duration <= 0:
