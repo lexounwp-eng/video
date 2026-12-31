@@ -100,8 +100,21 @@ def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
         "FCM: DROP FRAME" if drop_frames else "FCM: NON-DROP FRAME",
         "",
     ]
+    expected_duration = plan.get("source_duration")
+    if expected_duration is None:
+        raise ValueError("Edit plan must include source_duration for full-source EDL validation.")
+    try:
+        expected_duration = float(expected_duration)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Edit plan source_duration is invalid.") from exc
+    if not math.isfinite(expected_duration) or expected_duration <= 0:
+        raise ValueError("Edit plan source_duration must be finite and positive.")
+    expected_frames = seconds_to_frames(expected_duration, fps)
+    if expected_frames <= 0:
+        raise ValueError("Source duration is shorter than one frame.")
+
     record_cursor = 0
-    previous_source_out = None
+    previous_source_end = 0
     for index, segment in enumerate(segments, start=1):
         if not isinstance(segment, dict):
             raise ValueError(f"Segment {index} must be an object.")
@@ -115,14 +128,16 @@ def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
         if (not math.isfinite(source_in) or not math.isfinite(source_out)
                 or source_in < 0 or source_out <= source_in):
             raise ValueError(f"Segment {index} has invalid source timing.")
-        if previous_source_out is None and source_in > 0.05:
-            raise ValueError("Edit plan does not begin at the start of the source.")
-        if previous_source_out is not None and abs(source_in - previous_source_out) > 0.05:
-            raise ValueError("Edit plan contains a source gap or overlap; refusing full-preservation EDL.")
         source_start = seconds_to_frames(source_in, fps)
         source_end = seconds_to_frames(source_out, fps)
+        if source_start != previous_source_end:
+            if index == 1:
+                raise ValueError("Edit plan does not begin at source frame zero.")
+            raise ValueError("Edit plan contains a source gap or overlap at frame precision.")
         if source_end <= source_start:
             raise ValueError(f"Segment {index} is shorter than one frame.")
+        if source_end > expected_frames:
+            raise ValueError(f"Segment {index} exceeds the source duration.")
         record_start = record_cursor
         record_end = record_start + (source_end - source_start)
         lines.append(
@@ -136,13 +151,10 @@ def build_edl(plan: dict, fps: float, reel: str = "AX") -> str:
         lines.append(f"* REVIEW REQUIRED: YES | SOURCE SEGMENT: {index}")
         lines.append("")
         record_cursor = record_end
-        previous_source_out = source_out
+        previous_source_end = source_end
 
-    expected_duration = plan.get("source_duration")
-    if expected_duration is not None:
-        expected_frames = seconds_to_frames(float(expected_duration), fps)
-        if abs(record_cursor - expected_frames) > max(1, round(fps * 0.05)):
-            raise ValueError("EDL duration does not match the complete source duration.")
+    if previous_source_end != expected_frames or record_cursor != expected_frames:
+        raise ValueError("EDL does not cover the complete source duration at frame precision.")
     return "\n".join(lines).rstrip() + "\n"
 
 
