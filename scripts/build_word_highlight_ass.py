@@ -144,7 +144,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--font", default="Vazirmatn")
+    parser.add_argument("--font", default="DanaFaNum Bold")
     parser.add_argument("--font-size", type=int, default=58)
     parser.add_argument("--primary-color", default="&H00FFFFFF")
     parser.add_argument("--highlight-color", default="&H000000FF")

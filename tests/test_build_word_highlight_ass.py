@@ -31,7 +31,7 @@ class WordHighlightAssTests(unittest.TestCase):
         self.assertIn("{" + slash + "c&H00FFFFFF}دنیا", dialogues[0])
         self.assertIn("{" + slash + "c&H00FFFFFF}سلام", dialogues[1])
         self.assertIn("{" + slash + "c&H000000FF}دنیا", dialogues[1])
-        self.assertIn("Vazirmatn", output)
+        self.assertIn("DanaFaNum Bold", output)
         self.assertIn("WrapStyle: 0", output)
 
     def test_wraps_long_segments_into_readable_word_groups(self):
