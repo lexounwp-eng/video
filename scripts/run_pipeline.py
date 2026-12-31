@@ -441,6 +441,7 @@ def main() -> int:
             python, str(workspace / "scripts" / "build_remotion_timeline.py"),
             "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
             "--input", str(source),
+            "--subtitles", str(prepared_subtitle),
             "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_remotion_props.json"),
             "--fps", "50", "--width", str(args.width), "--height", str(args.height),
         ]
