@@ -7,6 +7,7 @@ import argparse
 import html
 import json
 import sys
+import math
 from pathlib import Path
 
 
@@ -20,11 +21,14 @@ def build_manifest(
     skip_scenes: bool = False,
     skip_render: bool = False,
     has_graphics: bool = False,
+    run_started_at: float | None = None,
 ) -> dict:
     workspace = workspace.resolve()
     source = source.resolve()
     if not source.is_file():
         raise ValueError(f"Source media does not exist: {source}")
+    if run_started_at is not None and (not math.isfinite(run_started_at) or run_started_at <= 0):
+        raise ValueError("Run start timestamp must be finite and positive.")
     if has_reference and reference is None:
         raise ValueError("A reference path is required when reference artifacts are requested.")
     if reference is not None:
@@ -45,8 +49,10 @@ def build_manifest(
             status = "not_requested"
             size = None
         elif path.is_file():
-            status = "available"
-            size = path.stat().st_size
+            stat = path.stat()
+            size = stat.st_size
+            status = ("stale" if run_started_at is not None
+                      and stat.st_mtime < run_started_at - 2.0 else "available")
         else:
             status = "missing"
             size = None
@@ -61,6 +67,7 @@ def build_manifest(
             "status": status,
             "required": bool(required and requested),
             "size_bytes": size,
+            "modified_timestamp": stat.st_mtime if requested and path.is_file() else None,
             "note": note,
         })
 
@@ -143,11 +150,13 @@ def build_manifest(
             "copied_into_delivery": False,
         },
         "workspace": str(workspace),
+        "run_started_at": run_started_at,
         "ready": not missing,
         "required_missing": missing,
         "summary": {
             "available": sum(item["status"] == "available" for item in artifacts),
             "missing": sum(item["status"] == "missing" for item in artifacts),
+            "stale": sum(item["status"] == "stale" for item in artifacts),
             "not_requested": sum(item["status"] == "not_requested" for item in artifacts),
             "required": sum(item["required"] for item in artifacts),
         },
@@ -210,6 +219,8 @@ def main() -> int:
     parser.add_argument("--skip-scenes", action="store_true")
     parser.add_argument("--skip-render", action="store_true")
     parser.add_argument("--has-graphics", action="store_true")
+    parser.add_argument("--run-started-at", type=float,
+                        help="Unix timestamp captured before the pipeline started")
     args = parser.parse_args()
 
     workspace = args.workspace.resolve()
@@ -222,6 +233,7 @@ def main() -> int:
             skip_scenes=args.skip_scenes,
             skip_render=args.skip_render,
             has_graphics=args.has_graphics,
+            run_started_at=args.run_started_at,
         )
         output = workspace / "Out" / "Delivery"
         output.mkdir(parents=True, exist_ok=True)
@@ -236,6 +248,8 @@ def main() -> int:
 
     print(f"Delivery inventory: {json_path}")
     print(f"HTML review report: {html_path}")
+    if manifest["summary"]["stale"]:
+        print(f"Stale artifacts from an earlier run: {manifest['summary']['stale']}", file=sys.stderr)
     if not manifest["ready"]:
         print("Required delivery artifacts are missing: " +
               ", ".join(manifest["required_missing"]), file=sys.stderr)
