@@ -193,6 +193,68 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside safe limits"):
             build_props(self.plan, self.source, visual_style=visual_style)
 
+    def test_maps_confident_reference_text_geometry_to_matching_scene(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {}},
+            "scenes": [{
+                "source_scene": 1,
+                "closest_reference_scenes": [{
+                    "reference_scene": 1, "visual_similarity": 0.9,
+                    "reference_timestamp": 1.0,
+                }],
+            }],
+        }
+        reference_motion = {"visual": {"text_motion_tracks": [{
+            "first_seen_seconds": 0.5, "last_seen_seconds": 1.5,
+            "last_x": 0.5, "last_y": 0.82, "width_ratio": 0.4,
+            "height_ratio": 0.08, "average_ocr_confidence": 88.0,
+            "samples": 4, "estimated_motion": "moves_up",
+        }]}}
+        result = build_props(
+            self.plan, self.source, reference_review=review,
+            reference_motion=reference_motion,
+        )
+        style = result["clips"][0]["referenceTextStyle"]
+        self.assertEqual(style["x"], 0.5)
+        self.assertEqual(style["y"], 0.82)
+        self.assertEqual(style["widthRatio"], 0.4)
+        self.assertEqual(style["heightRatio"], 0.08)
+        self.assertEqual(style["motion"], "moves_up")
+        self.assertTrue(style["requiresHumanReview"])
+
+    def test_ignores_low_confidence_reference_text_tracks(self):
+        review = {
+            "summary": {"reference_shot_duration_benchmark": {}},
+            "scenes": [{
+                "source_scene": 1,
+                "closest_reference_scenes": [{
+                    "reference_scene": 1, "visual_similarity": 0.9,
+                    "reference_timestamp": 1.0,
+                }],
+            }],
+        }
+        reference_motion = {"visual": {"text_motion_tracks": [{
+            "first_seen_seconds": 0.5, "last_seen_seconds": 1.5,
+            "last_x": 0.5, "last_y": 0.82, "width_ratio": 0.4,
+            "height_ratio": 0.08, "average_ocr_confidence": 30.0,
+            "samples": 4, "estimated_motion": "moves_up",
+        }]}}
+        result = build_props(
+            self.plan, self.source, reference_review=review,
+            reference_motion=reference_motion,
+        )
+        self.assertNotIn("referenceTextStyle", result["clips"][0])
+
+    def test_rejects_invalid_reference_text_geometry(self):
+        reference_motion = {"visual": {"text_motion_tracks": [{
+            "first_seen_seconds": 0.5, "last_seen_seconds": 1.5,
+            "last_x": 1.5, "last_y": 0.82, "width_ratio": 0.4,
+            "height_ratio": 0.08, "average_ocr_confidence": 88.0,
+            "samples": 4, "estimated_motion": "moves_up",
+        }]}}
+        with self.assertRaisesRegex(ValueError, "invalid geometry or timing"):
+            build_props(self.plan, self.source, reference_motion=reference_motion)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             build_props(self.plan, self.source.with_name("missing.mp4"))
