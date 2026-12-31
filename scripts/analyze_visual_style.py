@@ -358,10 +358,38 @@ def analyze_visual_style(source_manifest: Path, reference_manifest: Path, ffmpeg
                 "distance_breakdown": {key: round(value, 4) for key, value in breakdown.items()},
             })
         matches.sort(key=lambda item: (item["distance"], item["reference_scene"]))
+        best_match = matches[0]
+        best_reference_index = next(
+            index for index, item in enumerate(reference_items)
+            if item["scene"] == best_match["reference_scene"]
+        )
+        best_reference_descriptor = reference_descriptors[best_reference_index]
+        source_brightness = descriptor["brightness"]
+        source_saturation = descriptor["saturation"]
+        reference_brightness = best_reference_descriptor["brightness"]
+        reference_saturation = best_reference_descriptor["saturation"]
+        color_match = {
+            "reference_scene": best_match["reference_scene"],
+            "visual_similarity": best_match["visual_similarity"],
+            "brightness": round(
+                min(1.25, max(0.8, reference_brightness / source_brightness))
+                if source_brightness > 0.02 else 1.0, 4
+            ),
+            "saturation": round(
+                min(1.3, max(0.7, reference_saturation / source_saturation))
+                if source_saturation > 0.02 else 1.0, 4
+            ),
+            "warmth_delta": round(
+                max(-0.25, min(0.25, best_reference_descriptor["warmth"] - descriptor["warmth"])), 4
+            ),
+            "applicable": best_match["visual_similarity"] >= 0.5,
+            "requires_human_review": True,
+        }
         source_results.append({
             "source_scene": source["scene"],
             "source_timestamp": round(source["timestamp"], 3),
             "source_file": source["file"],
+            "color_match": color_match,
             "closest_reference_scenes": [
                 {**match, "reference_file": next(item["file"] for item in reference_items if item["scene"] == match["reference_scene"])}
                 for match in matches[:min(3, len(matches))]
