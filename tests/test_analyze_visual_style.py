@@ -65,6 +65,39 @@ class VisualStyleTests(unittest.TestCase):
         self.assertTrue(result["requires_human_review"])
         self.assertEqual(result["automatic_edits_applied"], 0)
 
+    def test_sequence_alignment_reports_scene_coverage(self):
+        items = [{"scene": 1, "timestamp": 0.5}, {"scene": 2, "timestamp": 1.5}]
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        result = align_visual_sequences(items, items, [descriptor, descriptor], [descriptor, descriptor])
+        self.assertEqual(result["path_length"], 2)
+        self.assertEqual(result["source_scene_coverage"], 1.0)
+        self.assertEqual(result["reference_scene_coverage"], 1.0)
+
+    def test_sequence_alignment_rejects_non_monotonic_scene_metadata(self):
+        items = [{"scene": 2, "timestamp": 0.5}, {"scene": 1, "timestamp": 1.5}]
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            align_visual_sequences(items, items, [descriptor, descriptor], [descriptor, descriptor])
+
+    def test_sequence_alignment_rejects_invalid_timestamps(self):
+        items = [{"scene": 1, "timestamp": 0.5}, {"scene": 2, "timestamp": float("nan")}]
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        with self.assertRaisesRegex(ValueError, "timestamps"):
+            align_visual_sequences(items, items, [descriptor, descriptor], [descriptor, descriptor])
+
+    def test_sequence_alignment_rejects_malformed_descriptors(self):
+        items = [{"scene": 1, "timestamp": 0.5}]
+        malformed = {"histogram": [0.5], "brightness": 0.5, "saturation": 0.5, "warmth": 0.5, "edge": 0.5}
+        with self.assertRaisesRegex(ValueError, "24 values"):
+            align_visual_sequences(items, items, [malformed], [malformed])
+
+    def test_descriptor_distance_rejects_non_finite_values(self):
+        descriptor = describe_rgb(bytes([80, 100, 120]) * PIXELS)
+        invalid = dict(descriptor)
+        invalid["brightness"] = float("inf")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            descriptor_distance(descriptor, invalid)
+
     def test_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
