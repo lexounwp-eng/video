@@ -53,7 +53,7 @@ def add_rate(parent: ET.Element, rate: Fraction) -> None:
 PIXEL_ASPECT_RATIOS = {
     "1:1": "square",
     "10:11": "NTSC-CCIR-601",
-    "12:11": "PAL-CCIR-601",
+    "16:15": "PAL-CCIR-601",
 }
 
 
