@@ -5,7 +5,10 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_timeline_project import (\n    apply_review_decisions, build_timeline_project, parse_srt,\n    review_decisions_payload, save_review_decisions, update_review_status,\n)
+from build_timeline_project import (
+    apply_review_decisions, build_timeline_project, parse_srt,
+    review_decisions_payload, save_review_decisions, update_review_status,
+)
 
 
 class TimelineProjectTests(unittest.TestCase):
