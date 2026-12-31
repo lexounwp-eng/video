@@ -256,7 +256,8 @@ class TimelineProjectTests(unittest.TestCase):
 
     def test_cut_adjustment_rejects_invalid_global_timeline_coverage_atomically(self):
         project = build_timeline_project(self.plan, self.source, self.media)
-        project["tracks"][0]["clips"][1]["source_in_frame"] = 51
+        project["tracks"][0]["clips"][1]["source_in_frame"] = 49
+        project["tracks"][0]["clips"][1]["source_out_frame"] = 99
         before = __import__("copy").deepcopy(project)
         with self.assertRaisesRegex(ValueError, "source coverage"):
             adjust_timeline_cut(project, "scene-0002", "start", 1)
