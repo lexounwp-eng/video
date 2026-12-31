@@ -218,6 +218,30 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_edit_plan(self.scenes, transcript)
 
+    def test_rejects_boolean_and_oversized_timing_values(self):
+        for value in (True, 10 ** 1000):
+            with self.subTest(value_type=type(value).__name__), self.assertRaises(ValueError):
+                build_edit_plan({**self.scenes, "duration_seconds": value}, self.transcript)
+        bad_audio = {"has_audio": True, "silence_intervals": [
+            {"start": 1, "end": 10 ** 1000}]}
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            build_edit_plan(self.scenes, self.transcript, bad_audio)
+        bad_speech = {"duration_seconds": 10, "pause_candidates": [
+            {"start": True, "end": 2}]}
+        with self.assertRaisesRegex(ValueError, "invalid timing"):
+            build_edit_plan(self.scenes, self.transcript, speech_map_data=bad_speech)
+        bad_transcript = {"segments": [{"start": 10 ** 1000, "end": 2}]}
+        with self.assertRaisesRegex(ValueError, "invalid segment"):
+            build_edit_plan(self.scenes, bad_transcript)
+
+    def test_rejects_non_object_scene_and_transcript_records(self):
+        scenes = {**self.scenes, "scenes": [None, self.scenes["scenes"][1]]}
+        with self.assertRaisesRegex(ValueError, "must be an object"):
+            build_edit_plan(scenes, self.transcript)
+        transcript = {"segments": [None]}
+        with self.assertRaisesRegex(ValueError, "invalid segment"):
+            build_edit_plan(self.scenes, transcript)
+
 
 if __name__ == "__main__":
     unittest.main()
