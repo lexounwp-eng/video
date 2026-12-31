@@ -35,7 +35,7 @@ cd /d "E:\\AI Video Editing"
 python scripts\\run_pipeline.py
 ```
 
-This runs media inventory, Persian transcription with Whisper `small`, and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
+This runs media inventory, FFmpeg scene-boundary analysis, Persian transcription with Whisper `small`, and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
 
 Useful alternatives:
 
@@ -54,7 +54,7 @@ python scripts\\transcribe_media.py --model small
 python scripts\\render_draft.py
 ```
 
-Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
+Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`. They are analysis suggestions, not automatic cut decisions. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
 
 ## Current limits
 
