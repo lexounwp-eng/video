@@ -71,6 +71,8 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         silence_intervals = audio_data.get("silence_intervals", [])
         if not isinstance(silence_intervals, list):
             raise ValueError("Audio silence_intervals must be a list.")
+        if not audio_data.get("has_audio", True) and silence_intervals:
+            raise ValueError("Audio-free reports must not contain silence intervals.")
         if audio_data.get("has_audio", True):
             previous_silence_end = 0.0
             for index, silence in enumerate(silence_intervals, start=1):

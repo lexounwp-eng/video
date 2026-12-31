@@ -234,6 +234,11 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid segment"):
             build_edit_plan(self.scenes, bad_transcript)
 
+    def test_rejects_silence_intervals_in_audio_free_report(self):
+        audio = {"has_audio": False, "silence_intervals": [{"start": 1.0, "end": 2.0}]}
+        with self.assertRaisesRegex(ValueError, "Audio-free reports"):
+            build_edit_plan(self.scenes, self.transcript, audio)
+
     def test_rejects_non_object_scene_and_transcript_records(self):
         scenes = {**self.scenes, "scenes": [None, self.scenes["scenes"][1]]}
         with self.assertRaisesRegex(ValueError, "must be an object"):
