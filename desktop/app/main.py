@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Kaveh Video Studio - local desktop control center for AI Video Editing."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import time
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PySide6.QtCore import QProcess, Qt, QTimer
+from PySide6.QtGui import QAction, QFont
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSplitter,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget, QListWidget, QListWidgetItem,
+)
+
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
+STAGES = [
+    ("inventory", "شناخت ویدئو و مشخصات رسانه", 5),
+    ("scenes", "تشخیص صحنه‌ها و کات‌ها", 12),
+    ("keyframes", "استخراج فریم‌های کلیدی", 10),
+    ("visual", "مقایسه بصری با رفرنس", 15),
+    ("audio", "تحلیل صدا و گفتار", 15),
+    ("transcript", "اصلاح و آماده‌سازی متن فارسی", 12),
+    ("edit", "طراحی تصمیم‌های تدوین", 12),
+    ("graphics", "طراحی نوشته و موشن‌گرافیک", 8),
+    ("render", "رندر و کنترل کیفیت خروجی", 11),
+]
+
+
+class StudioWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.root = Path(__file__).resolve().parents[2]
+        self.process: QProcess | None = None
+        self.started_at = 0.0
+        self.current_mode = ""
+        self.current_stage = 0
+        self.session_dir: Path | None = None
+        self.setWindowTitle("Kaveh Video Studio | AI Video Editing")
+        self.resize(1240, 820)
+        self.setMinimumSize(980, 680)
+        self._build_ui()
+        self._refresh_lists()
+        self._log("نرم‌افزار آماده است. ابتدا رفرنس‌ها را اضافه و تحلیل کنید.")
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        central.setObjectName("central")
+        root_layout = QVBoxLayout(central)
+        root_layout.setContentsMargins(24, 20, 24, 20)
+        root_layout.setSpacing(16)
+
+        header = QHBoxLayout()
+        brand = QVBoxLayout()
+        title = QLabel("KAVEH VIDEO STUDIO")
+        title.setObjectName("brand")
+        subtitle = QLabel("مرکز تحلیل رفرنس، تدوین هوشمند و کنترل کیفیت")
+        subtitle.setObjectName("muted")
+        brand.addWidget(title)
+        brand.addWidget(subtitle)
+        header.addLayout(brand)
+        header.addStretch()
+        self.status = QLabel("آماده")
+        self.status.setObjectName("status")
+        header.addWidget(self.status)
+        root_layout.addLayout(header)
+
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._references_tab(), "کتابخانه رفرنس‌ها")
+        self.tabs.addTab(self._production_tab(), "تولید ویدئو")
+        self.tabs.addTab(self._reports_tab(), "گزارش‌ها و سوابق")
+        root_layout.addWidget(self.tabs, 1)
+
+        self.progress_label = QLabel("در انتظار شروع عملیات")
+        self.progress_label.setObjectName("muted")
+        root_layout.addWidget(self.progress_label)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        root_layout.addWidget(self.progress)
+        self.setCentralWidget(central)
+
+        self.setStyleSheet("""
+            QWidget#central { background:#111827; color:#e5e7eb; font-family:'Vazirmatn','Segoe UI'; font-size:13px; }
+            QLabel#brand { color:#f8fafc; font-size:23px; font-weight:800; letter-spacing:2px; }
+            QLabel#muted { color:#94a3b8; }
+            QLabel#status { background:#1e293b; color:#a7f3d0; padding:8px 16px; border-radius:12px; }
+            QFrame#panel { background:#182235; border:1px solid #29364b; border-radius:16px; }
+            QPushButton { background:#394b68; color:#f8fafc; border:0; border-radius:9px; padding:10px 16px; font-weight:600; }
+            QPushButton:hover { background:#4b6388; }
+            QPushButton:disabled { background:#273449; color:#718096; }
+            QPushButton#primary { background:#7657d5; }
+            QPushButton#primary:hover { background:#886be5; }
+            QPushButton#danger { background:#713b49; }
+            QListWidget, QTextEdit, QComboBox { background:#0f172a; border:1px solid #29364b; border-radius:10px; padding:8px; color:#e2e8f0; }
+            QTabWidget::pane { border:1px solid #29364b; border-radius:12px; padding:10px; }
+            QTabBar::tab { background:#182235; color:#94a3b8; padding:11px 20px; margin-right:5px; border-radius:8px; }
+            QTabBar::tab:selected { background:#394b68; color:#fff; }
+            QProgressBar { background:#0f172a; border:1px solid #29364b; border-radius:7px; height:15px; text-align:center; }
+            QProgressBar::chunk { background:#8b70e8; border-radius:6px; }
+        """)
+
+    def _panel(self, title: str, hint: str = "") -> tuple[QFrame, QVBoxLayout]:
+        frame = QFrame()
+        frame.setObjectName("panel")
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(16, 14, 16, 14)
+        label = QLabel(title)
+        label.setStyleSheet("font-size:16px;font-weight:700;color:#f8fafc")
+        layout.addWidget(label)
+        if hint:
+            note = QLabel(hint)
+            note.setObjectName("muted")
+            note.setWordWrap(True)
+            layout.addWidget(note)
+        return frame, layout
+
+    def _references_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        panel, box = self._panel("کتابخانه رفرنس‌ها", "ویدئوهای تدوین‌شده یا نمونه‌های مورد علاقه را اضافه کنید؛ تحلیل‌ها برای استفاده در تدوین‌های بعدی نگهداری می‌شوند.")
+        actions = QHBoxLayout()
+        add = QPushButton("افزودن ویدئوهای رفرنس")
+        add.clicked.connect(self._add_references)
+        analyze = QPushButton("تحلیل کامل رفرنس‌ها")
+        analyze.setObjectName("primary")
+        analyze.clicked.connect(self._analyze_references)
+        actions.addWidget(add)
+        actions.addWidget(analyze)
+        actions.addStretch()
+        box.addLayout(actions)
+        self.reference_list = QListWidget()
+        self.reference_list.setMinimumHeight(220)
+        box.addWidget(self.reference_list)
+        self.reference_hint = QLabel("تحلیل شامل مشخصات تصویر، ریتم کات، حرکت فریم، جایگاه نوشته‌ها، OCR فارسی/انگلیسی و نمایه بلندی صدا است.")
+        self.reference_hint.setObjectName("muted")
+        self.reference_hint.setWordWrap(True)
+        box.addWidget(self.reference_hint)
+        layout.addWidget(panel)
+        layout.addStretch()
+        return page
+
+    def _production_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        split = QSplitter(Qt.Horizontal)
+        left, left_box = self._panel("ورودی‌های تولید", "فایل خام و رفرنس‌های تحلیل‌شده را برای ساخت پروژه تدوین انتخاب کنید.")
+        add_raw = QPushButton("افزودن ویدئوی خام")
+        add_raw.clicked.connect(self._add_raw)
+        left_box.addWidget(add_raw)
+        self.raw_list = QListWidget()
+        left_box.addWidget(self.raw_list, 1)
+        self.reference_choice = QComboBox()
+        left_box.addWidget(QLabel("رفرنس اصلی برای این تدوین"))
+        left_box.addWidget(self.reference_choice)
+        self.profile_choice = QComboBox()
+        self.profile_choice.addItems(["مستند صنعتی", "کلینیک و پزشکی", "تبلیغاتی", "تحلیل بدون رندر"])
+        left_box.addWidget(QLabel("سبک تدوین"))
+        left_box.addWidget(self.profile_choice)
+        self.motion_choice = QComboBox()
+        self.motion_choice.addItems(["طبیعی و مستند", "حرکت ظریف", "پویا"])
+        left_box.addWidget(QLabel("حرکت دوربین"))
+        left_box.addWidget(self.motion_choice)
+        self.start_button = QPushButton("شروع تحلیل و ساخت پروژه")
+        self.start_button.setObjectName("primary")
+        self.start_button.clicked.connect(self._start_production)
+        left_box.addWidget(self.start_button)
+        right, right_box = self._panel("مراحل پردازش", "درصد پیشرفت بر اساس مرحله‌های واقعی گزارش‌شده توسط موتور پردازش به‌روزرسانی می‌شود.")
+        self.stage_list = QListWidget()
+        for _, name, _ in STAGES:
+            self.stage_list.addItem(QListWidgetItem("○  " + name))
+        right_box.addWidget(self.stage_list, 1)
+        self.stop_button = QPushButton("توقف عملیات")
+        self.stop_button.setObjectName("danger")
+        self.stop_button.setEnabled(False)
+        self.stop_button.clicked.connect(self._stop_process)
+        right_box.addWidget(self.stop_button)
+        split.addWidget(left)
+        split.addWidget(right)
+        split.setSizes([520, 520])
+        layout.addWidget(split, 1)
+        return page
+
+    def _reports_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        panel, box = self._panel("گزارش‌ها و بسته تشخیصی", "برای هر عملیات یک پوشه مستقل شامل گزارش JSON، لاگ اجرا، مشخصات ورودی و خروجی‌ها ساخته می‌شود.")
+        self.report_text = QTextEdit()
+        self.report_text.setReadOnly(True)
+        box.addWidget(self.report_text, 1)
+        buttons = QHBoxLayout()
+        refresh = QPushButton("بازخوانی سوابق")
+        refresh.clicked.connect(self._refresh_reports)
+        open_folder = QPushButton("باز کردن پوشه گزارش‌ها")
+        open_folder.clicked.connect(lambda: self._open_path(self.root / "Out" / "Sessions"))
+        export = QPushButton("ساخت بسته تشخیصی")
+        export.setObjectName("primary")
+        export.clicked.connect(self._export_diagnostics)
+        buttons.addWidget(refresh)
+        buttons.addWidget(open_folder)
+        buttons.addWidget(export)
+        box.addLayout(buttons)
+        layout.addWidget(panel)
+        self._refresh_reports()
+        return page
+
+    def _log(self, message: str) -> None:
+        stamp = datetime.now().strftime("%H:%M:%S")
+        line = f"[{stamp}] {message}"
+        self.report_text.append(line)
+        if self.session_dir:
+            self.session_dir.mkdir(parents=True, exist_ok=True)
+            with (self.session_dir / "application.log").open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+
+    def _refresh_lists(self) -> None:
+        refs = self.root / "رفرنس"
+        raws = self.root / "خام"
+        refs.mkdir(parents=True, exist_ok=True)
+        raws.mkdir(parents=True, exist_ok=True)
+        self.reference_list.clear()
+        self.raw_list.clear()
+        self.reference_choice.clear()
+        for path in sorted(refs.iterdir()):
+            if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
+                self.reference_list.addItem(path.name)
+                self.reference_choice.addItem(path.name, str(path))
+        for path in sorted(raws.iterdir()):
+            if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
+                self.raw_list.addItem(path.name)
+
+    def _copy_videos(self, paths: list[str], folder_name: str) -> int:
+        destination = self.root / folder_name
+        destination.mkdir(parents=True, exist_ok=True)
+        copied = 0
+        for raw in paths:
+            source = Path(raw)
+            target = destination / source.name
+            if target.exists():
+                if source.resolve() == target.resolve():
+                    continue
+                target = destination / f"{source.stem}_{int(time.time())}{source.suffix}"
+            shutil.copy2(source, target)
+            copied += 1
+        self._refresh_lists()
+        return copied
+
+    def _add_references(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, "انتخاب ویدئوهای رفرنس", "", "Video files (*.mp4 *.mov *.mkv *.avi *.mxf *.webm)")
+        if paths:
+            count = self._copy_videos(paths, "رفرنس")
+            self._log(f"{count} رفرنس به کتابخانه اضافه شد.")
+
+    def _add_raw(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, "انتخاب ویدئوهای خام", "", "Video files (*.mp4 *.mov *.mkv *.avi *.mxf *.webm)")
+        if paths:
+            count = self._copy_videos(paths, "خام")
+            self._log(f"{count} فایل خام اضافه شد.")
+
+    def _new_session(self, mode: str) -> None:
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.session_dir = self.root / "Out" / "Sessions" / f"{stamp}_{mode}"
+        self.session_dir.mkdir(parents=True, exist_ok=True)
+        manifest = {
+            "session_id": self.session_dir.name,
+            "mode": mode,
+            "started_at_utc": datetime.now(timezone.utc).isoformat(),
+            "workspace": str(self.root),
+            "application_version": "0.1.0",
+            "references": [p.name for p in (self.root / "رفرنس").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
+            "sources": [p.name for p in (self.root / "خام").glob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS],
+            "stages": [],
+        }
+        (self.session_dir / "session.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.started_at = time.time()
+        self.current_stage = 0
+        self.progress.setValue(0)
+
+    def _start_process(self, mode: str, command: list[str]) -> None:
+        if self.process and self.process.state() != QProcess.NotRunning:
+            QMessageBox.warning(self, "عملیات فعال", "یک عملیات در حال اجراست.")
+            return
+        self._new_session(mode)
+        self.current_mode = mode
+        self.process = QProcess(self)
+        self.process.setWorkingDirectory(str(self.root))
+        self.process.setProgram(command[0])
+        self.process.setArguments(command[1:])
+        self.process.setProcessChannelMode(QProcess.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self._read_output)
+        self.process.finished.connect(self._process_finished)
+        self.process.errorOccurred.connect(lambda error: self._log(f"خطای اجرای فرایند: {error}"))
+        self.start_button.setEnabled(False)
+        self.stop_button.setEnabled(True)
+        self.status.setText("در حال اجرا")
+        self._log(f"شروع عملیات: {mode}")
+        self.process.start()
+
+    def _read_output(self) -> None:
+        if not self.process:
+            return
+        data = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
+        for line in data.splitlines():
+            self._log(line)
+            lowered = line.lower()
+            if "media inventory" in lowered:
+                self._set_stage(0)
+            elif "scene boundary" in lowered:
+                self._set_stage(1)
+            elif "keyframe" in lowered or "contact sheet" in lowered:
+                self._set_stage(2)
+            elif "visual" in lowered or "reference" in lowered:
+                self._set_stage(3)
+            elif "audio" in lowered or "transcrib" in lowered or "whisper" in lowered:
+                self._set_stage(4)
+            elif "subtitle" in lowered or "transcript" in lowered or "persian" in lowered:
+                self._set_stage(5)
+            elif "edit plan" in lowered or "decision packet" in lowered:
+                self._set_stage(6)
+            elif "graphics" in lowered or "motion" in lowered:
+                self._set_stage(7)
+            elif "render" in lowered or "draft" in lowered:
+                self._set_stage(8)
+
+    def _set_stage(self, index: int) -> None:
+        index = max(0, min(index, len(STAGES) - 1))
+        if index < self.current_stage:
+            return
+        self.current_stage = index
+        self.stage_list.setCurrentRow(index)
+        total = sum(weight for _, _, weight in STAGES[:index])
+        self.progress.setValue(total)
+        self.progress_label.setText(f"مرحله {index + 1} از {len(STAGES)}: {STAGES[index][1]}")
+
+    def _analyze_references(self) -> None:
+        refs = self.root / "رفرنس"
+        if not any(p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS for p in refs.iterdir()):
+            QMessageBox.information(self, "رفرنس موجود نیست", "ابتدا ویدئوهای رفرنس را اضافه کنید.")
+            return
+        python = self.root / "tools" / "python310" / "python.exe"
+        if not python.is_file():
+            python = Path(sys.executable)
+        script = self.root / "scripts" / "analyze_reference_motion.py"
+        self._start_process("reference_analysis", [str(python), str(script)])
+
+    def _start_production(self) -> None:
+        sources = [p for p in (self.root / "خام").iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS]
+        if not sources:
+            QMessageBox.information(self, "ویدئوی خام موجود نیست", "ابتدا ویدئوی خام را اضافه کنید.")
+            return
+        if len(sources) > 1:
+            QMessageBox.warning(self, "انتخاب فایل", "فعلاً برای جلوگیری از تدوین اشتباه، هر بار یک ویدئوی خام در پوشه خام قرار دهید.")
+            return
+        python = self.root / "tools" / "python310" / "python.exe"
+        if not python.is_file():
+            python = Path(sys.executable)
+        command = [str(python), str(self.root / "scripts" / "run_pipeline.py"), "--input", str(sources[0])]
+        if self.reference_choice.currentData():
+            command.extend(["--reference", self.reference_choice.currentData()])
+        if self.profile_choice.currentIndex() == 3:
+            command.append("--skip-render")
+        motion = {0: "documentary", 1: "subtle", 2: "dynamic"}[self.motion_choice.currentIndex()]
+        command.extend(["--camera-motion", motion])
+        self._start_process("video_production", command)
+
+    def _process_finished(self, exit_code: int, exit_status: QProcess.ExitStatus) -> None:
+        success = exit_code == 0 and exit_status == QProcess.NormalExit
+        self.start_button.setEnabled(True)
+        self.stop_button.setEnabled(False)
+        self.status.setText("پایان موفق" if success else "پایان با خطا")
+        if success:
+            self.progress.setValue(100)
+            self.progress_label.setText("عملیات با موفقیت پایان یافت")
+        self._log(f"پایان عملیات؛ exit_code={exit_code}; success={success}")
+        if self.session_dir:
+            manifest_path = self.session_dir / "session.json"
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
+                manifest["duration_seconds"] = round(time.time() - self.started_at, 2)
+                manifest["exit_code"] = exit_code
+                manifest["success"] = success
+                manifest["progress_percent"] = self.progress.value()
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            except (OSError, json.JSONDecodeError):
+                pass
+        self._refresh_reports()
+
+    def _stop_process(self) -> None:
+        if self.process and self.process.state() != QProcess.NotRunning:
+            self.process.terminate()
+            QTimer.singleShot(4000, lambda: self.process.kill() if self.process and self.process.state() != QProcess.NotRunning else None)
+            self._log("درخواست توقف عملیات ثبت شد.")
+
+    def _refresh_reports(self) -> None:
+        folder = self.root / "Out" / "Sessions"
+        folder.mkdir(parents=True, exist_ok=True)
+        rows = []
+        for session in sorted(folder.iterdir(), reverse=True):
+            manifest = session / "session.json"
+            if manifest.is_file():
+                try:
+                    data = json.loads(manifest.read_text(encoding="utf-8"))
+                    rows.append(f"{session.name}\n  وضعیت: {'موفق' if data.get('success') else 'در حال اجرا/ناموفق'} | مدت: {data.get('duration_seconds', '—')} ثانیه\n  منابع: {len(data.get('sources', []))} خام | رفرنس: {len(data.get('references', []))}\n")
+                except (OSError, json.JSONDecodeError):
+                    rows.append(session.name)
+        self.report_text.setPlainText("\n".join(rows) if rows else "هنوز گزارشی ثبت نشده است.")
+
+    def _export_diagnostics(self) -> None:
+        sessions = self.root / "Out" / "Sessions"
+        if not sessions.exists():
+            QMessageBox.information(self, "گزارشی نیست", "هنوز گزارشی برای بسته‌بندی وجود ندارد.")
+            return
+        target, _ = QFileDialog.getSaveFileName(self, "ذخیره بسته تشخیصی", str(self.root / "Out" / "diagnostics_bundle.zip"), "ZIP (*.zip)")
+        if not target:
+            return
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sessions.rglob("*"):
+                if path.is_file():
+                    archive.write(path, path.relative_to(self.root))
+            analysis = self.root / "Out" / "Analysis"
+            if analysis.exists():
+                for path in analysis.rglob("*"):
+                    if path.is_file() and path.suffix.lower() in {".json", ".txt", ".html", ".csv"}:
+                        archive.write(path, path.relative_to(self.root))
+        self._log(f"بسته تشخیصی ساخته شد: {target}")
+        QMessageBox.information(self, "آماده شد", "بسته تشخیصی با موفقیت ساخته شد.")
+
+    def _open_path(self, path: Path) -> None:
+        path.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(str(path))
+        else:
+            QMessageBox.information(self, "مسیر", str(path))
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Kaveh Video Studio")
+    app.setFont(QFont("Segoe UI", 10))
+    window = StudioWindow()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
