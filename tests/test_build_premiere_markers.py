@@ -47,6 +47,16 @@ class PremiereMarkerTests(unittest.TestCase):
         self.assertEqual(result["markers"][1]["duration"], 0.8)
         self.assertIn("NOT approved", result["markers"][1]["comments"])
 
+    def test_marker_text_removes_control_characters_and_preserves_unicode(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "transcript_text": "سلام" + chr(0) + "دنیا" + chr(27)},
+            self.plan["segments"][1],
+        ]}
+        result = build_markers(plan)
+        scene = next(item for item in result["markers"] if item["kind"] == "scene")
+        self.assertIn("سلامدنیا", scene["name"])
+        self.assertNotIn(chr(0), scene["name"])
+        self.assertNotIn(chr(27), scene["name"])
     def test_writes_real_tsv_records(self):
         result = build_markers(self.plan)
         with tempfile.TemporaryDirectory() as tmp:
