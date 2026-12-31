@@ -224,10 +224,10 @@ def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
     audio_track = tracks.get("A1")
     if not isinstance(video_track, dict) or not isinstance(video_track.get("clips"), list):
         raise ValueError("Video track V1 is missing or invalid.")
-    video = video_track["clips"]
+    video = sorted(video_track["clips"], key=lambda clip: clip.get("timeline_in_frame", -1)
+                   if isinstance(clip, dict) else -1)
     if not video or any(not isinstance(clip, dict) for clip in video):
         raise ValueError("Video track contains invalid clips.")
-    video.sort(key=lambda clip: clip.get("timeline_in_frame", -1))
     duration = project.get("project", {}).get("duration_frames")
     if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
         raise ValueError("Timeline duration is invalid.")
@@ -256,6 +256,7 @@ def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
         track = tracks.get(track_id, {})
         if track.get("clips"):
             raise ValueError(f"Reordering is paused until {track_id} graphics/audio can be source-linked safely.")
+
     audio = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
     audio_by_video = {}
     for clip in audio:
@@ -274,22 +275,7 @@ def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
         length = clip["timeline_out_frame"] - clip["timeline_in_frame"]
         old_ranges.append((clip, cursor, cursor + length))
         cursor += length
-    reordered = list(video)
-    moved = reordered.pop(current)
-    reordered.insert(target, moved)
-    new_starts = {}
-    cursor = 0
-    for clip in reordered:
-        length = clip["timeline_out_frame"] - clip["timeline_in_frame"]
-        new_starts[clip["id"]] = cursor
-        clip["timeline_in_frame"] = cursor
-        clip["timeline_out_frame"] = cursor + length
-        cursor += length
-    for linked_id, audio_clip in audio_by_video.items():
-        video_clip = next(item for item in reordered if item["id"] == linked_id)
-        audio_clip["timeline_in_frame"] = video_clip["timeline_in_frame"]
-        audio_clip["timeline_out_frame"] = video_clip["timeline_out_frame"]
-
+    remapped_items = []
     for track_id in ("T1", "M1"):
         track = tracks.get(track_id, {})
         clips = track.get("clips", []) if isinstance(track, dict) else []
@@ -305,10 +291,31 @@ def move_timeline_clip(project: dict, clip_id: str, direction: str) -> dict:
             if len(owner) != 1:
                 raise ValueError(f"{track_id} item crosses a scene boundary; split or review it before reordering.")
             source_clip, old_start, _ = owner[0]
-            offset_start, offset_end = start - old_start, end - old_start
-            new_start = new_starts[source_clip["id"]]
-            item["timeline_in_frame"] = new_start + offset_start
-            item["timeline_out_frame"] = new_start + offset_end
+            remapped_items.append((item, source_clip["id"], start - old_start, end - old_start))
+
+    reordered = list(video)
+    moved = reordered.pop(current)
+    reordered.insert(target, moved)
+    new_starts = {}
+    cursor = 0
+    for clip in reordered:
+        length = clip["timeline_out_frame"] - clip["timeline_in_frame"]
+        new_starts[clip["id"]] = cursor
+        cursor += length
+
+    # Apply only after every track has passed validation, so rejected operations are atomic.
+    for clip in reordered:
+        start = new_starts[clip["id"]]
+        length = clip["source_out_frame"] - clip["source_in_frame"]
+        clip["timeline_in_frame"] = start
+        clip["timeline_out_frame"] = start + length
+    for linked_id, audio_clip in audio_by_video.items():
+        video_clip = next(item for item in reordered if item["id"] == linked_id)
+        audio_clip["timeline_in_frame"] = video_clip["timeline_in_frame"]
+        audio_clip["timeline_out_frame"] = video_clip["timeline_out_frame"]
+    for item, owner_id, offset_start, offset_end in remapped_items:
+        item["timeline_in_frame"] = new_starts[owner_id] + offset_start
+        item["timeline_out_frame"] = new_starts[owner_id] + offset_end
 
     video_track["clips"] = reordered
     project.setdefault("editorial_policy", {})["timeline_reordered"] = True
