@@ -1,10 +1,37 @@
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from analyze_media import list_video_files
+from analyze_media import inspect_video, list_video_files
+
+
+class VideoInspectionTests(unittest.TestCase):
+    @patch("analyze_media.run_json")
+    def test_rejects_media_without_video_stream(self, run_json):
+        run_json.return_value = {"streams": [{"codec_type": "audio"}], "format": {"duration": "4"}}
+        with self.assertRaisesRegex(ValueError, "no video stream"):
+            inspect_video(Path("audio-only.mp4"))
+
+    @patch("analyze_media.run_json")
+    def test_rejects_non_finite_duration(self, run_json):
+        run_json.return_value = {"streams": [{"codec_type": "video"}], "format": {"duration": "nan"}}
+        with self.assertRaisesRegex(ValueError, "finite positive"):
+            inspect_video(Path("invalid.mp4"))
+
+    @patch("analyze_media.run_json")
+    def test_rejects_zero_duration(self, run_json):
+        run_json.return_value = {"streams": [{"codec_type": "video"}], "format": {"duration": "0"}}
+        with self.assertRaisesRegex(ValueError, "finite positive"):
+            inspect_video(Path("empty.mp4"))
+
+    @patch("analyze_media.run_json")
+    def test_rejects_non_object_probe_response(self, run_json):
+        run_json.return_value = []
+        with self.assertRaisesRegex(ValueError, "invalid media report"):
+            inspect_video(Path("invalid.mp4"))
 
 
 class VideoSelectionTests(unittest.TestCase):

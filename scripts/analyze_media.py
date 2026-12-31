@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -42,15 +43,26 @@ def inspect_video(path: Path) -> dict[str, Any]:
         "ffprobe", "-v", "error", "-show_format", "-show_streams",
         "-of", "json", str(path)
     ])
+    if not isinstance(data, dict):
+        raise ValueError("ffprobe returned an invalid media report.")
     streams = data.get("streams", [])
-    video = next((s for s in streams if s.get("codec_type") == "video"), {})
-    audio = [s for s in streams if s.get("codec_type") == "audio"]
+    if not isinstance(streams, list):
+        raise ValueError("ffprobe returned an invalid stream list.")
+    video = next((s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"), None)
+    if video is None:
+        raise ValueError("Media file contains no video stream.")
     fmt = data.get("format", {})
+    if not isinstance(fmt, dict):
+        raise ValueError("ffprobe returned invalid format metadata.")
+    duration = _number(fmt.get("duration"))
+    if duration is None or not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Video duration must be a finite positive number.")
+    audio = [s for s in streams if isinstance(s, dict) and s.get("codec_type") == "audio"]
     return {
         "file": path.name,
         "path": str(path),
         "format": fmt.get("format_name"),
-        "duration_seconds": _number(fmt.get("duration")),
+        "duration_seconds": duration,
         "size_bytes": _integer(fmt.get("size")),
         "video": {
             "codec": video.get("codec_name"),
@@ -74,14 +86,14 @@ def inspect_video(path: Path) -> dict[str, Any]:
 def _number(value: Any) -> float | None:
     try:
         return round(float(value), 3)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
 def _integer(value: Any) -> int | None:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -148,7 +160,7 @@ def main() -> int:
                     create_contact_sheet(video_path, sheet_path, duration)
                     info["contact_sheet"] = str(sheet_path)
                 items.append(info)
-            except (RuntimeError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+            except (RuntimeError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
                 items.append({"file": video_path.name, "error": str(exc)})
                 print(f"  ERROR: {exc}", file=sys.stderr)
 
