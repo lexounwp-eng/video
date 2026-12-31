@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Build a versioned, frame-accurate internal review timeline project."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+from fractions import Fraction
+from pathlib import Path
+
+
+def _number(value: object, message: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(result):
+        raise ValueError(message)
+    return result
+
+
+def _frame(seconds: object, rate: Fraction, message: str) -> int:
+    value = _number(seconds, message)
+    if value < 0:
+        raise ValueError(message)
+    try:
+        return int(round(value * rate.numerator / rate.denominator))
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(message) from exc
+
+
+def probe(source: Path) -> dict:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "ffprobe could not inspect the source.")
+    try:
+        payload = json.loads(result.stdout)
+        streams = payload["streams"]
+        video = next(s for s in streams if s.get("codec_type") == "video"
+                     and not (s.get("disposition") or {}).get("attached_pic", 0))
+        audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+        rate_text = video.get("avg_frame_rate")
+        if not rate_text or rate_text == "0/0":
+            rate_text = video.get("r_frame_rate")
+        rate = Fraction(rate_text)
+        if rate <= 0 or rate > 120:
+            raise ValueError("Unsupported source frame rate.")
+        duration_value = video.get("duration")
+        if not duration_value or duration_value == "N/A":
+            duration_value = payload.get("format", {}).get("duration")
+        duration = _number(duration_value, "Source duration is missing or invalid.")
+        width, height = int(video["width"]), int(video["height"])
+        if duration <= 0 or width <= 0 or height <= 0:
+            raise ValueError("Source media dimensions or duration are invalid.")
+        return {
+            "rate": rate, "duration": duration, "width": width, "height": height,
+            "has_audio": audio is not None,
+            "audio_channels": int(audio.get("channels", 2)) if audio else 0,
+            "audio_sample_rate": int(audio.get("sample_rate", 48000)) if audio else 0,
+        }
+    except (KeyError, StopIteration, TypeError, ZeroDivisionError, ValueError) as exc:
+        raise ValueError(f"Could not read source media metadata: {exc}") from exc
+
+
+def parse_srt(path: Path, rate: Fraction, duration_frames: int) -> list[dict]:
+    if not path.is_file():
+        return []
+    content = path.read_text(encoding="utf-8-sig")
+    cues = []
+    blocks = content.replace("\r\n", "\n").replace("\r", "\n").strip().split("\n\n")
+    for index, block in enumerate(blocks, 1):
+        lines = [line.strip("\ufeff") for line in block.split("\n") if line.strip()]
+        timing_index = next((i for i, line in enumerate(lines) if "-->" in line), None)
+        if timing_index is None:
+            continue
+        left, right = [part.strip().split()[0] for part in lines[timing_index].split("-->", 1)]
+        def timestamp(value: str) -> float:
+            parts = value.replace(",", ".").split(":")
+            if len(parts) != 3:
+                raise ValueError(f"Subtitle cue {index} has invalid timecode.")
+            return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+        start = _frame(timestamp(left), rate, f"Subtitle cue {index} has invalid start.")
+        end = _frame(timestamp(right), rate, f"Subtitle cue {index} has invalid end.")
+        if end <= start or end > duration_frames:
+            raise ValueError(f"Subtitle cue {index} is outside the source duration.")
+        text = "\n".join(lines[timing_index + 1:]).strip()
+        if text:
+            cues.append({
+                "id": f"subtitle-{index:04d}",
+                "source_in_frame": start, "source_out_frame": end,
+                "timeline_in_frame": start, "timeline_out_frame": end,
+                "text": text, "language": "fa",
+                "requires_human_review": True,
+            })
+    return cues
+
+
+def build_timeline_project(plan: dict, source: Path, media: dict,
+                           subtitles: list[dict] | None = None) -> dict:
+    if not isinstance(plan, dict) or not isinstance(plan.get("segments"), list) or not plan["segments"]:
+        raise ValueError("Edit plan must contain a non-empty segments list.")
+    rate = media.get("rate")
+    if not isinstance(rate, Fraction) or rate <= 0:
+        raise ValueError("A valid rational frame rate is required.")
+    duration = _number(media.get("duration"), "Source duration is invalid.")
+    duration_frames = _frame(duration, rate, "Source duration is invalid.")
+    plan_duration = _number(plan.get("source_duration"), "Edit plan duration is invalid.")
+    if _frame(plan_duration, rate, "Edit plan duration is invalid.") != duration_frames:
+        raise ValueError("Edit plan duration does not match source duration at frame precision.")
+    video_clips, audio_clips, markers = [], [], []
+    source_cursor = timeline_cursor = 0
+    for index, segment in enumerate(plan["segments"], 1):
+        if not isinstance(segment, dict):
+            raise ValueError(f"Edit plan segment {index} is invalid.")
+        if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
+            raise ValueError(f"Edit plan segment {index} must require human review.")
+        start = _frame(segment.get("source_in"), rate, f"Segment {index} has invalid source in.")
+        end = _frame(segment.get("source_out"), rate, f"Segment {index} has invalid source out.")
+        if start != source_cursor or end <= start or end > duration_frames:
+            raise ValueError(f"Segment {index} has a gap, overlap, or invalid source range.")
+        length = end - start
+        base = {
+            "id": f"scene-{index:04d}", "source_ref": "source-1",
+            "source_in_frame": start, "source_out_frame": end,
+            "timeline_in_frame": timeline_cursor, "timeline_out_frame": timeline_cursor + length,
+            "duration_frames": length, "decision": "REVIEW",
+            "requires_human_review": True, "applied": False,
+        }
+        video_clips.append({**base, "track": "V1", "role": "picture"})
+        if media.get("has_audio"):
+            audio_clips.append({
+                **base, "id": f"source-audio-{index:04d}", "track": "A1",
+                "role": "original_audio", "linked_video_id": base["id"],
+                "gain_db": 0.0, "fade_in_frames": 0, "fade_out_frames": 0,
+            })
+        for pause_index, pause in enumerate(segment.get("speech_pause_candidates", []), 1):
+            if not isinstance(pause, dict):
+                continue
+            pause_start = _frame(pause.get("start"), rate, "Pause marker start is invalid.")
+            pause_end = _frame(pause.get("end"), rate, "Pause marker end is invalid.")
+            if pause_start < start or pause_end > end or pause_end <= pause_start:
+                raise ValueError(f"Pause marker in segment {index} is outside its scene.")
+            markers.append({
+                "id": f"pause-{index:04d}-{pause_index:02d}", "track": "M1",
+                "timeline_in_frame": timeline_cursor + pause_start - start,
+                "timeline_out_frame": timeline_cursor + pause_end - start,
+                "label": "بازبینی مکث گفتار",
+                "note": str(pause.get("review_hint", "بررسی دستی؛ برش خودکار انجام نمی‌شود.")),
+                "requires_human_review": True, "applied": False,
+            })
+        source_cursor, timeline_cursor = end, timeline_cursor + length
+    if source_cursor != duration_frames or timeline_cursor != duration_frames:
+        raise ValueError("Timeline must preserve complete source coverage.")
+    subtitle_items = subtitles or []
+    for cue in subtitle_items:
+        if (not isinstance(cue, dict) or cue.get("timeline_in_frame", -1) < 0
+                or cue.get("timeline_out_frame", 0) <= cue.get("timeline_in_frame", 0)
+                or cue.get("timeline_out_frame", 0) > duration_frames):
+            raise ValueError("Subtitle cue contains invalid timeline timing.")
+    return {
+        "schema": "kaveh-video-timeline",
+        "schema_version": 1,
+        "project": {
+            "name": f"{source.stem} - Kaveh Video Studio",
+            "source_file": source.name,
+            "source_uri": source.resolve().as_uri(),
+            "duration_frames": duration_frames,
+            "frame_rate": {"numerator": rate.numerator, "denominator": rate.denominator},
+            "width": int(media["width"]), "height": int(media["height"]),
+            "audio": {
+                "present": bool(media.get("has_audio")),
+                "channels": int(media.get("audio_channels", 0)),
+                "sample_rate": int(media.get("audio_sample_rate", 0)),
+            },
+        },
+        "sources": [{
+            "id": "source-1", "path": str(source.resolve()),
+            "kind": "video", "has_audio": bool(media.get("has_audio")),
+        }],
+        "tracks": [
+            {"id": "V1", "type": "video", "name": "تصویر اصلی", "clips": video_clips},
+            {"id": "A1", "type": "audio", "name": "صدای اصلی", "clips": audio_clips},
+            {"id": "T1", "type": "subtitle", "name": "زیرنویس فارسی", "clips": subtitle_items},
+            {"id": "M1", "type": "marker", "name": "نشانگرهای بازبینی", "clips": markers},
+            {"id": "T2", "type": "graphics", "name": "موشن و نوشته‌های متحرک", "clips": []},
+            {"id": "A2", "type": "audio", "name": "موسیقی و طراحی صدا", "clips": []},
+        ],
+        "editorial_policy": {
+            "automatic_cuts_applied": 0,
+            "source_coverage_preserved": True,
+            "human_approval_required": True,
+            "note": "این تایم‌لاین قابل بازبینی و توسعه است؛ هیچ برش پیشنهادی بدون تأیید انسانی اعمال نشده است.",
+        },
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--subtitles", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if not args.input.is_file():
+        print(f"Source video not found: {args.input}", file=sys.stderr)
+        return 2
+    try:
+        plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+        media = probe(args.input)
+        rate = media["rate"]
+        duration_frames = _frame(media["duration"], rate, "Source duration is invalid.")
+        subtitles = parse_srt(args.subtitles, rate, duration_frames) if args.subtitles else []
+        project = build_timeline_project(plan, args.input, media, subtitles)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Internal editable timeline project: {args.output.resolve()}")
+    print(f"Tracks: 6 | video clips: {len(project['tracks'][0]['clips'])} | subtitles: {len(project['tracks'][2]['clips'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
