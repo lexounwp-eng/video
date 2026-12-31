@@ -41,3 +41,14 @@ Keep the two engines' dependencies isolated. Generated \`node_modules\`, browser
 ## Editorial safety
 
 These are additional composition/rendering engines, not automatic editorial authorities. The existing Python analysis and edit-plan pipeline remains responsible for source/reference analysis. Generated cuts, timing, transitions, camera movement, music, and sound effects must remain reviewable; never overwrite source footage.
+
+## Unified render entry point
+
+After installation, render from the repository root:
+
+```powershell
+.\scripts\render_motion.ps1 -Engine HyperFrames
+.\scripts\render_motion.ps1 -Engine Remotion -Composition MyComposition
+```
+
+The HyperFrames route runs its project check before rendering. Remotion requires the composition ID shown by its compositions command. Both routes write to `Out/Drafts` by default and refuse to claim success unless an output file exists.

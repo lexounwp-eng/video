@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_pipeline
-from run_pipeline import find_media_folder, find_reference, get_media_duration, validate_graphics_config, validate_source_video
+from run_pipeline import find_reference, get_media_duration, validate_graphics_config, validate_source_video
 
 
 class PipelineGraphicsPreflightTests(unittest.TestCase):
@@ -51,26 +51,6 @@ class PipelineSourceValidationTests(unittest.TestCase):
             source = Path(directory) / "missing.mp4"
             with self.assertRaisesRegex(ValueError, "Invalid input video"):
                 validate_source_video(source)
-
-
-class PipelineMediaFolderTests(unittest.TestCase):
-    def test_prefers_populated_persian_folder_when_english_folder_is_empty(self):
-        with tempfile.TemporaryDirectory() as directory:
-            workspace = Path(directory)
-            (workspace / "raw").mkdir()
-            persian = workspace / "خام"
-            persian.mkdir()
-            (persian / "clip.mp4").write_bytes(b"video")
-            self.assertEqual(find_media_folder(workspace, ("raw", "خام")), persian)
-
-    def test_keeps_english_folder_when_it_contains_media(self):
-        with tempfile.TemporaryDirectory() as directory:
-            workspace = Path(directory)
-            english = workspace / "reference"
-            english.mkdir()
-            (english / "ref.mp4").write_bytes(b"video")
-            (workspace / "رفرنس").mkdir()
-            self.assertEqual(find_media_folder(workspace, ("reference", "رفرنس")), english)
 
 
 class PipelineReferenceTests(unittest.TestCase):
@@ -184,7 +164,7 @@ class PipelinePreflightOrderTests(unittest.TestCase):
 
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
-        reference_check = source.index('reference_folder = find_media_folder(workspace, ("reference", "رفرنس"))')
+        reference_check = source.index('reference = find_reference(workspace / "reference", args.reference)')
         inventory = source.index('run_step("Media inventory", analyze)')
         scenes = source.index('run_step("Scene boundary analysis", scene_analysis)')
         self.assertLess(reference_check, inventory)

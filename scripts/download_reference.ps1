@@ -9,10 +9,7 @@ $ErrorActionPreference = "Stop"
 $workspace = Split-Path -Parent $PSScriptRoot
 $ytDlp = Join-Path $workspace "tools\yt-dlp\yt-dlp.exe"
 $ffmpeg = Join-Path $workspace "tools\ffmpeg\bin"
-if (-not $OutputFolder) {
-    $OutputFolder = Join-Path $workspace "رفرنس"
-    if (-not (Test-Path $OutputFolder)) { $OutputFolder = Join-Path $workspace "reference" }
-}
+if (-not $OutputFolder) { $OutputFolder = Join-Path $workspace "reference" }
 if (-not (Test-Path $ytDlp -PathType Leaf)) {
     throw "yt-dlp is missing. Run scripts\install_video_toolchain.ps1 first."
 }

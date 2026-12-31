@@ -5,6 +5,16 @@ $projectPython = Join-Path $workspace "tools\python310\python.exe"
 $projectFfmpegBin = Join-Path $workspace "tools\ffmpeg\bin"
 $projectFfmpeg = Join-Path $projectFfmpegBin "ffmpeg.exe"
 $projectFfprobe = Join-Path $projectFfmpegBin "ffprobe.exe"
+$projectNodeVersionFile = Join-Path $workspace "tools\node\current.txt"
+$projectYtDlp = Join-Path $workspace "tools\yt-dlp\yt-dlp.exe"
+$projectRemotionCli = Join-Path $workspace "motion\remotion\node_modules\.bin\remotion.cmd"
+$projectHyperFramesCli = Join-Path $workspace "motion\hyperframes\node_modules\.bin\hyperframes.cmd"
+$projectNode = $null
+if (Test-Path $projectNodeVersionFile -PathType Leaf) {
+    $nodeVersion = (Get-Content $projectNodeVersionFile -Raw).Trim()
+    $candidateNode = Join-Path (Join-Path $workspace "tools\node\$nodeVersion") "node.exe"
+    if (Test-Path $candidateNode -PathType Leaf) { $projectNode = $candidateNode }
+}
 
 function Get-PreferredCommandPath {
     param([string]$ProjectPath, [string]$CommandName)
@@ -24,6 +34,7 @@ $pythonExe = Get-PreferredCommandPath -ProjectPath $projectPython -CommandName "
 $ffmpegExe = Get-PreferredCommandPath -ProjectPath $projectFfmpeg -CommandName "ffmpeg"
 $ffprobeExe = Get-PreferredCommandPath -ProjectPath $projectFfprobe -CommandName "ffprobe"
 $gitExe = Get-PreferredCommandPath -ProjectPath $null -CommandName "git"
+if ($projectNode) { $env:PATH = (Split-Path -Parent $projectNode) + [System.IO.Path]::PathSeparator + $env:PATH }
 
 if (Test-Path $projectFfmpegBin -PathType Container) {
     $env:PATH = $projectFfmpegBin + [System.IO.Path]::PathSeparator + $env:PATH
@@ -87,6 +98,22 @@ foreach ($path in $adobePaths) {
         Write-Host "Found: $path" -ForegroundColor Green
     } else {
         Write-Host "Not found: $path" -ForegroundColor Yellow
+    }
+}
+
+Write-Host ""
+Write-Host "=== Optional motion and reference tools ===" -ForegroundColor Cyan
+$optionalTools = @(
+    @{ Name = "Project Node.js"; Path = $projectNode },
+    @{ Name = "Project yt-dlp"; Path = $(if (Test-Path $projectYtDlp -PathType Leaf) { $projectYtDlp } else { $null }) },
+    @{ Name = "Remotion CLI"; Path = $(if (Test-Path $projectRemotionCli -PathType Leaf) { $projectRemotionCli } else { $null }) },
+    @{ Name = "HyperFrames CLI"; Path = $(if (Test-Path $projectHyperFramesCli -PathType Leaf) { $projectHyperFramesCli } else { $null }) }
+)
+foreach ($item in $optionalTools) {
+    if ($item.Path) {
+        Write-Host ("{0}: {1}" -f $item.Name, $item.Path) -ForegroundColor Green
+    } else {
+        Write-Host ("{0}: NOT INSTALLED (run scripts\\install_video_toolchain.ps1)" -f $item.Name) -ForegroundColor Yellow
     }
 }
 
