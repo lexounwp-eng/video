@@ -58,7 +58,7 @@ Local Whisper transcript ─────────────────> Re
 - One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCP7 XML/FCPXML interchange export, and draft rendering: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass and applies configurable single-pass loudness normalization by default (off switch available).
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
-- Automatic semantic reference matching, intelligent cut selection, animated graphics, music design, and native After Effects project generation: not implemented yet. Native Premiere PRPROJ creation is available through the user-run JSX helper, but is not a headless pipeline stage.
+- Automatic semantic reference matching, intelligent cut selection, complex reference-matched animated graphics, music design, and native After Effects project generation: not implemented yet. Native Premiere PRPROJ creation is available through the user-run JSX helper, but is not a headless pipeline stage.
 
 ## Local data and privacy
 
