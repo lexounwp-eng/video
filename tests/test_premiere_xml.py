@@ -636,6 +636,20 @@ class PremiereXmemlTests(unittest.TestCase):
             root.findtext("./sequence/media/audio/track[3]/clipitem/logginginfo/description"),
             "Kaveh A2 role=music; gain_db=-9.0; fade_in_frames=10; fade_out_frames=12; ducking=true",
         )
+        music_level = root.find(
+            "./sequence/media/audio/track[3]/clipitem/filter/effect/parameter"
+        )
+        self.assertEqual(music_level.findtext("parameterid"), "level")
+        music_keys = music_level.findall("keyframe")
+        self.assertEqual([item.findtext("when") for item in music_keys],
+                         ["0", "10", "63", "75"])
+        self.assertAlmostEqual(float(music_keys[0].findtext("value")), 0.0)
+        self.assertAlmostEqual(float(music_keys[1].findtext("value")), 10 ** (-9 / 20))
+        self.assertAlmostEqual(float(music_keys[-1].findtext("value")), 0.0)
+        sfx_level = root.find(
+            "./sequence/media/audio/track[4]/clipitem/filter/effect/parameter"
+        )
+        self.assertAlmostEqual(float(sfx_level.findtext("value")), 10 ** (-3 / 20))
         self.output.write_text(xml, encoding="utf-8")
         report = validate_xmeml(self.output, self.source)
         self.assertEqual(report["a2_clip_count"], 2)

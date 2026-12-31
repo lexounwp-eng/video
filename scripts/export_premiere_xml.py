@@ -294,6 +294,53 @@ def probe_media(source: Path) -> dict:
         raise ValueError(f"Could not read source media metadata: {exc}") from exc
 
 
+def add_audio_levels_filter(clip_node: ET.Element, audio_clip: dict) -> None:
+    """Encode clip gain and fades as the standard XMEML Audio Levels effect."""
+    length = int(audio_clip["duration_frames"])
+    gain = 10 ** (float(audio_clip["gain_db"]) / 20.0)
+    fade_in = int(audio_clip["fade_in_frames"])
+    fade_out = int(audio_clip["fade_out_frames"])
+    if abs(gain - 1.0) < 1e-12 and fade_in == 0 and fade_out == 0:
+        return
+
+    def envelope(frame: float) -> float:
+        factors = [1.0]
+        if fade_in:
+            factors.append(max(0.0, min(1.0, frame / fade_in)))
+        if fade_out:
+            factors.append(max(0.0, min(1.0, (length - frame) / fade_out)))
+        return gain * min(factors)
+
+    keyframes = {0.0, float(length)}
+    if fade_in:
+        keyframes.add(float(fade_in))
+    if fade_out:
+        keyframes.add(float(length - fade_out))
+    if fade_in and fade_out and fade_in + fade_out > length:
+        crossing = length * fade_in / (fade_in + fade_out)
+        keyframes.add(float(crossing))
+
+    filter_node = ET.SubElement(clip_node, "filter")
+    effect = ET.SubElement(filter_node, "effect")
+    ET.SubElement(effect, "name").text = "Audio Levels"
+    ET.SubElement(effect, "effectid").text = "audiolevels"
+    ET.SubElement(effect, "effectcategory").text = "audiolevels"
+    ET.SubElement(effect, "effecttype").text = "audiolevels"
+    ET.SubElement(effect, "mediatype").text = "audio"
+    parameter = ET.SubElement(effect, "parameter")
+    ET.SubElement(parameter, "name").text = "Level"
+    ET.SubElement(parameter, "parameterid").text = "level"
+    ET.SubElement(parameter, "valuemin").text = "0"
+    ET.SubElement(parameter, "valuemax").text = "3.98109"
+    if not fade_in and not fade_out:
+        ET.SubElement(parameter, "value").text = f"{gain:.9f}"
+        return
+    for frame in sorted(keyframes):
+        keyframe = ET.SubElement(parameter, "keyframe")
+        ET.SubElement(keyframe, "when").text = f"{frame:.6f}".rstrip("0").rstrip(".")
+        ET.SubElement(keyframe, "value").text = f"{envelope(frame):.9f}"
+
+
 def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_project: dict | None = None) -> str:
     if timeline_project is None and not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
@@ -606,6 +653,7 @@ def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_p
             )
         else:
             file_node.set("id", file_id)
+        add_audio_levels_filter(clip_node, audio_clip)
         source_track = ET.SubElement(clip_node, "sourcetrack")
         ET.SubElement(source_track, "mediatype").text = "audio"
         ET.SubElement(source_track, "trackindex").text = "1"
