@@ -53,6 +53,12 @@ class PremiereMarkerTests(unittest.TestCase):
         scene = next(item for item in build_markers(plan)["markers"] if item["kind"] == "scene")
         self.assertNotIn(chr(0x202E), scene["name"])
         self.assertIn(chr(0x200C), scene["name"])
+    def test_marker_text_removes_bidi_controls_but_preserves_persian_joiner(self):
+        text = "متن" + chr(0x202E) + "فارسی" + chr(0x200C) + "درست"
+        plan = {**self.plan, "segments": [{**self.plan["segments"][0], "transcript_text": text}, self.plan["segments"][1]]}
+        scene = next(item for item in build_markers(plan)["markers"] if item["kind"] == "scene")
+        self.assertNotIn(chr(0x202E), scene["name"])
+        self.assertIn(chr(0x200C), scene["name"])
     def test_marker_text_removes_control_characters_and_preserves_unicode(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "transcript_text": "سلام" + chr(0) + "دنیا" + chr(27)},
