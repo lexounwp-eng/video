@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -23,8 +24,48 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
     duration = float(scenes_data.get("duration_seconds", 0))
     scenes = scenes_data.get("scenes", [])
     cues = transcript_data.get("segments", [])
-    if duration <= 0 or not isinstance(scenes, list) or not scenes:
-        raise ValueError("Scene report must contain a positive duration and at least one scene.")
+    if not math.isfinite(duration) or duration <= 0 or not isinstance(scenes, list) or not scenes:
+        raise ValueError("Scene report must contain a finite positive duration and at least one scene.")
+    if not isinstance(cues, list):
+        raise ValueError("Transcript segments must be a list.")
+
+    normalized_audio_silences = []
+    if audio_data is not None:
+        if not isinstance(audio_data, dict):
+            raise ValueError("Audio report must be a JSON object.")
+        if "has_audio" in audio_data and not isinstance(audio_data["has_audio"], bool):
+            raise ValueError("Audio report has_audio must be a boolean.")
+        audio_duration = audio_data.get("duration_seconds")
+        if audio_duration is not None:
+            try:
+                audio_duration = float(audio_duration)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Audio report duration is invalid.") from exc
+            if not math.isfinite(audio_duration) or abs(audio_duration - duration) > 0.1:
+                raise ValueError("Audio report duration does not match the scene report.")
+        silence_intervals = audio_data.get("silence_intervals", [])
+        if not isinstance(silence_intervals, list):
+            raise ValueError("Audio silence_intervals must be a list.")
+        if audio_data.get("has_audio", True):
+            previous_silence_end = 0.0
+            for index, silence in enumerate(silence_intervals, start=1):
+                if not isinstance(silence, dict):
+                    raise ValueError(f"Audio silence interval {index} must be an object.")
+                try:
+                    silence_start = float(silence["start"])
+                    silence_end = float(silence["end"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(f"Audio silence interval {index} has invalid timing.") from exc
+                if (not math.isfinite(silence_start) or not math.isfinite(silence_end)
+                        or silence_start < 0 or silence_end <= silence_start
+                        or silence_end > duration + 0.05
+                        or silence_start < previous_silence_end - 0.001):
+                    raise ValueError(f"Audio silence interval {index} has invalid or overlapping timing.")
+                normalized_audio_silences.append({
+                    "start": silence_start,
+                    "end": min(silence_end, duration),
+                })
+                previous_silence_end = silence_end
 
     normalized_cues = []
     for cue in cues:
@@ -34,7 +75,8 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             text = str(cue.get("text", "")).strip()
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Transcript contains an invalid segment.") from exc
-        if start < 0 or end <= start or end > duration + 0.05:
+        if (not math.isfinite(start) or not math.isfinite(end)
+                or start < 0 or end <= start or end > duration + 0.05):
             raise ValueError("Transcript contains a segment outside the source duration.")
         normalized_cues.append({**cue, "start": start, "end": end, "text": text})
 
@@ -46,18 +88,24 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
             source_out = float(scene["end"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Scene {index} has invalid in/out points.") from exc
-        if source_in < 0 or source_out <= source_in or source_out > duration + 0.05:
+        if (not math.isfinite(source_in) or not math.isfinite(source_out)
+                or source_in < 0 or source_out <= source_in or source_out > duration + 0.05):
             raise ValueError(f"Scene {index} has invalid timing.")
+        expected_start = 0.0 if index == 1 else float(scenes[index - 2]["end"])
+        if abs(source_in - expected_start) > 0.05:
+            raise ValueError(f"Scene {index} creates a gap or overlap in the source timeline.")
+        if index == len(scenes) and abs(source_out - duration) > 0.05:
+            raise ValueError("Scene intervals do not cover the complete source duration.")
         overlapping = [
             cue for cue in normalized_cues
             if cue["start"] < source_out and cue["end"] > source_in
         ]
         segment_duration = source_out - source_in
         audio_silences = []
-        if audio_data and audio_data.get("has_audio", True):
-            for silence in audio_data.get("silence_intervals", []):
-                silence_start = max(source_in, float(silence["start"]))
-                silence_end = min(source_out, float(silence["end"]))
+        if audio_data is not None and audio_data.get("has_audio", True):
+            for silence in normalized_audio_silences:
+                silence_start = max(source_in, silence["start"])
+                silence_end = min(source_out, silence["end"])
                 if silence_end > silence_start:
                     audio_silences.append({
                         "start": round(silence_start, 3),
