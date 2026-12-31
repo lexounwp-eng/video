@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_pipeline
-from run_pipeline import find_media_folder, find_reference, get_media_duration, validate_graphics_config, validate_source_video
+from run_pipeline import find_media_folder, find_reference, list_video_files, get_media_duration, validate_graphics_config, validate_source_video
 
 
 class PipelineGraphicsPreflightTests(unittest.TestCase):
@@ -94,13 +94,20 @@ class PipelineReferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid reference video"):
                 find_reference(folder, invalid)
 
-    def test_default_reference_is_first_supported_video(self):
+    def test_single_reference_is_selected_automatically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "ref.mov").write_bytes(b"")
+            (folder / "ignore.txt").write_text("x")
+            self.assertEqual(find_reference(folder), folder / "ref.mov")
+
+    def test_multiple_references_require_an_explicit_choice(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             (folder / "b.mov").write_bytes(b"")
             (folder / "a.mp4").write_bytes(b"")
-            (folder / "ignore.txt").write_text("x")
-            self.assertEqual(find_reference(folder), folder / "a.mp4")
+            with self.assertRaisesRegex(ValueError, "Multiple reference videos"):
+                find_reference(folder)
 
 
 class PipelineReferenceValidationTests(unittest.TestCase):
@@ -228,3 +235,19 @@ class PipelineDurationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class PipelineVideoDiscoveryTests(unittest.TestCase):
+    def test_lists_only_supported_video_files_in_stable_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "z.mov").write_bytes(b"")
+            (folder / "a.MP4").write_bytes(b"")
+            (folder / "notes.txt").write_text("ignore")
+            self.assertEqual(
+                [path.name for path in list_video_files(folder)],
+                ["a.MP4", "z.mov"],
+            )
+
+    def test_missing_folder_returns_no_candidates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(list_video_files(Path(directory) / "missing"), [])

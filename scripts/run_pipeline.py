@@ -35,18 +35,28 @@ def find_media_folder(workspace: Path, names: tuple[str, ...]) -> Path:
     return workspace / names[0]
 
 
+def list_video_files(folder: Path) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    return sorted(
+        path for path in folder.iterdir()
+        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+    )
+
+
 def find_reference(folder: Path, explicit_reference: Path | None = None) -> Path | None:
     if explicit_reference is not None:
         reference = explicit_reference.resolve()
         if not reference.is_file() or reference.suffix.lower() not in VIDEO_EXTENSIONS:
             raise ValueError(f"Invalid reference video: {reference}")
         return reference
-    if not folder.exists():
-        return None
-    candidates = sorted(
-        path for path in folder.iterdir()
-        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
-    )
+    candidates = list_video_files(folder)
+    if len(candidates) > 1:
+        names = "\\n".join(f"  - {path.name}" for path in candidates)
+        raise ValueError(
+            "Multiple reference videos were found. Choose the intended reference explicitly "
+            "with --reference <path>:\\n" + names
+        )
     return candidates[0] if candidates else None
 
 
@@ -140,12 +150,17 @@ def main() -> int:
     if source is None:
         source_folder = find_media_folder(workspace, ("خام", "raw"))
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
-        candidates = sorted(
-            path for path in source_folder.iterdir()
-            if path.is_file() and path.suffix.lower() in extensions
-        ) if source_folder.exists() else []
+        candidates = list_video_files(source_folder)
         if not candidates:
             print(f"No source video found in: {source_folder}", file=sys.stderr)
+            return 2
+        if len(candidates) > 1:
+            names = "\\n".join(f"  - {path.name}" for path in candidates)
+            print(
+                "Multiple source videos were found. To prevent editing the wrong footage, "
+                "choose one explicitly with --input <path>:\\n" + names,
+                file=sys.stderr,
+            )
             return 2
         source = candidates[0]
 
