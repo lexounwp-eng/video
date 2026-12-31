@@ -75,7 +75,7 @@ Create a copy of `config/graphics.example.json`, edit each callout's start/end t
 python scripts\\run_pipeline.py --graphics-config "config\\graphics.json"
 ```
 
-The pipeline validates the complete graphics JSON and every callout's timing, text, position, color, and overlap against the probed source duration before starting media analysis, so invalid configurations fail early without spending time on transcription or rendering. The graphics generator creates a separate ASS overlay with a translucent panel, accent rail, title, and body. The renderer layers it over the subtitle track. Graphics are optional; the normal pipeline remains unchanged when no config is supplied. Keep text concise and inspect the rendered result, especially Persian shaping and overlap with captions.
+The pipeline validates the complete graphics JSON and every callout's timing, text, position, color, and overlap against the probed source duration before starting media analysis, so invalid configurations fail early without spending time on transcription or rendering. The graphics generator creates a separate ASS overlay with a translucent panel, accent rail, title, and body. Each callout may set `fade_in_ms` and `fade_out_ms` (0–2000 ms; both default to 0); the fade durations must fit inside the callout interval. The renderer layers it over the subtitle track. Graphics are optional; the normal pipeline remains unchanged when no config is supplied. Keep text concise and inspect the rendered result, especially Persian shaping and overlap with captions.
 
 ## Review timeline exports
 

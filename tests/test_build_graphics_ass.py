@@ -23,6 +23,34 @@ class GraphicsAssTests(unittest.TestCase):
         self.assertIn("توضیح کوتاه", result)
         self.assertEqual(result.count("Dialogue:"), 4)
 
+    def test_applies_configurable_fade_to_all_graphic_layers(self):
+        result = build_graphics_ass({
+            "callouts": [{
+                "start": 1, "end": 3, "title": "Title", "body": "Body",
+                "fade_in_ms": 250, "fade_out_ms": 400,
+            }]
+        }, 4)
+        self.assertEqual(result.count(r"\\fad(250,400)"), 4)
+
+    def test_default_callout_has_no_fade_tag(self):
+        result = build_graphics_ass({
+            "callouts": [{"start": 0, "end": 2, "title": "Title", "body": "Body"}]
+        }, 2)
+        self.assertNotIn(r"\\fad(", result)
+
+    def test_rejects_invalid_fade_values_and_fades_longer_than_callout(self):
+        base = {"start": 0, "end": 1, "title": "Title", "body": "Body"}
+        invalid = (
+            {"fade_in_ms": True},
+            {"fade_out_ms": -1},
+            {"fade_in_ms": 2001},
+            {"fade_out_ms": 1.5},
+            {"fade_in_ms": 600, "fade_out_ms": 500},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "fade"):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 2)
+
     def test_supports_multiple_positions_and_accent(self):
         result = build_graphics_ass({
             "callouts": [{

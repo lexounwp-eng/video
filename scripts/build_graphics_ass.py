@@ -47,6 +47,13 @@ def wrap_ass_text(value: str, width: int) -> str:
     return r"\N".join(lines)
 
 
+def _fade_value(item: dict, field: str, index: int) -> int:
+    value = item.get(field, 0)
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2000:
+        raise ValueError(f"Callout {index} {field} must be an integer from 0 to 2000.")
+    return value
+
+
 def build_graphics_ass(data: dict, duration: float) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("callouts"), list):
         raise ValueError("Graphics config must be an object containing a callouts list.")
@@ -81,6 +88,12 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             raise ValueError(f"Callout {index} timing is outside the source duration.")
         if round(end * 100) <= round(start * 100):
             raise ValueError(f"Callout {index} duration is below ASS centisecond precision.")
+        fade_in_ms = _fade_value(item, "fade_in_ms", index)
+        fade_out_ms = _fade_value(item, "fade_out_ms", index)
+        if fade_in_ms + fade_out_ms > (end - start) * 1000:
+            raise ValueError(f"Callout {index} fade duration exceeds its display duration.")
+        fade_tag = (rf"\fad({fade_in_ms},{fade_out_ms})"
+                    if fade_in_ms or fade_out_ms else "")
         position = item.get("position", "top")
         if position not in POSITIONS:
             raise ValueError(f"Callout {index} position must be top, middle, or bottom.")
@@ -97,13 +110,13 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         finish = ass_time(end)
         begin = ass_time(start)
         # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
-        panel = r"{\an7\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
+        panel = r"{\an7" + fade_tag + r"\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
-        rail = (r"{\an7\pos(" + f"{x},{y}" +
+        rail = (r"{\an7" + fade_tag + r"\pos(" + f"{x},{y}" +
                 r")\p1\bord0\shad0\1c&H" + accent[4:] + r"&\1a&H" + accent[2:4] + r"&}" +
                 "m 0 0 l 12 0 12 190 0 190")
-        title_text = r"{\an7\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        title_text = r"{\an7" + fade_tag + r"\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7" + fade_tag + r"\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
         for layer, text in ((0, panel), (1, rail), (2, title_text), (2, body_text)):
             events.append(f"Dialogue: {layer},{begin},{finish},Default,,0,0,0,,{text}")
     header = """[Script Info]

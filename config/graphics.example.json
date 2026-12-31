@@ -6,7 +6,9 @@
       "title": "عنوان کوتاه",
       "body": "توضیح تکمیلی",
       "position": "top",
-      "accent_color": "&H0000D7FF"
+      "accent_color": "&H0000D7FF",
+      "fade_in_ms": 250,
+      "fade_out_ms": 250
     }
   ]
 }
