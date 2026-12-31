@@ -108,9 +108,9 @@ class AudioNormalizationTests(unittest.TestCase):
         self.assertIn("print_format=summary", result)
 
     def test_parses_loudnorm_json_from_ffmpeg_log(self):
-        log = "noise before\\n{\\n" + ",\\n".join(
+        log = "noise before\n{\n" + ",\n".join(
             f'  "{key}": "{value}"' for key, value in self.MEASUREMENTS.items()
-        ) + "\\n}\\nnoise after"
+        ) + "\n}\nnoise after"
         self.assertEqual(parse_loudnorm_measurements(log), self.MEASUREMENTS)
 
     def test_rejects_missing_or_non_finite_measurements(self):
