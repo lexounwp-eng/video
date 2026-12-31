@@ -8,7 +8,8 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from export_premiere_xml import build_xmeml, xmeml_rate
+from export_premiere_xml import (build_xmeml, parse_field_dominance,
+                                    parse_pixel_aspect_ratio, xmeml_rate)
 from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
                                    validate_audio_format, validate_audio_presence, validate_xmeml)
 
@@ -33,6 +34,22 @@ class PremiereXmemlTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_pixel_aspect_ratio_parser_normalizes_supported_ratios(self):
+        self.assertEqual(parse_pixel_aspect_ratio("1:1"), ("square", False))
+        self.assertEqual(parse_pixel_aspect_ratio("40:33"), ("NTSC-CCIR-601", True))
+        self.assertEqual(parse_pixel_aspect_ratio("16/11"), ("PAL-CCIR-601", True))
+        with self.assertRaisesRegex(ValueError, "Unsupported source pixel aspect ratio"):
+            parse_pixel_aspect_ratio("7:5")
+
+    def test_field_order_parser_preserves_scan_dominance(self):
+        self.assertEqual(parse_field_dominance("progressive"), "none")
+        self.assertEqual(parse_field_dominance("tt"), "upper")
+        self.assertEqual(parse_field_dominance("tb"), "upper")
+        self.assertEqual(parse_field_dominance("bb"), "lower")
+        self.assertEqual(parse_field_dominance("bt"), "lower")
+        with self.assertRaisesRegex(ValueError, "Unsupported source field order"):
+            parse_field_dominance("interlaced-unknown")
 
     def test_fractional_rates_use_xmeml_ntsc_flag(self):
         self.assertEqual(xmeml_rate(Fraction(30000, 1001)), (30, True))
