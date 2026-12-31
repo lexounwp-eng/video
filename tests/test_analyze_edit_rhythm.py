@@ -60,7 +60,8 @@ class EditRhythmTests(unittest.TestCase):
         bad = {**self.source, "scenes": [{"start": 0, "end": 9}]}
         with self.assertRaises(ValueError):
             summarize(bad, "source")
-\n    def test_rejects_non_finite_duration(self):
+
+    def test_rejects_non_finite_duration(self):
         for value in (float("nan"), float("inf"), float("-inf")):
             with self.subTest(duration=value), self.assertRaises(ValueError):
                 summarize({**self.source, "duration_seconds": value}, "source")
