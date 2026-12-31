@@ -97,6 +97,39 @@ def group_ocr_words(data: dict[str, Any], frame_width: int, frame_height: int) -
     return boxes
 
 
+def estimate_text_color(frame: Any, box: dict[str, Any]) -> str | None:
+    """Estimate glyph fill color against the local border background; return only clear contrasts."""
+    import cv2
+    import numpy as np
+
+    x, y = int(box["x"]), int(box["y"])
+    width, height = int(box["width"]), int(box["height"])
+    if width < 4 or height < 4:
+        return None
+    crop = frame[max(0, y):y + height, max(0, x):x + width]
+    if crop.size == 0 or crop.shape[0] < 3 or crop.shape[1] < 3:
+        return None
+
+    border = np.concatenate((
+        crop[0, :, :], crop[-1, :, :],
+        crop[:, 0, :], crop[:, -1, :],
+    ), axis=0)
+    background = np.median(border, axis=0)
+    distances = np.linalg.norm(crop.astype(np.float32) - background, axis=2)
+    threshold = max(22.0, float(np.percentile(distances, 82)))
+    glyph_pixels = crop[distances >= threshold]
+    if glyph_pixels.shape[0] < max(6, int(crop.shape[0] * crop.shape[1] * 0.015)):
+        return None
+
+    color = np.median(glyph_pixels, axis=0)
+    bg_luma = float(cv2.cvtColor(np.uint8([[background]]), cv2.COLOR_BGR2GRAY)[0, 0])
+    fg_luma = float(cv2.cvtColor(np.uint8([[color]]), cv2.COLOR_BGR2GRAY)[0, 0])
+    if abs(fg_luma - bg_luma) < 55:
+        return None
+    rgb = [int(round(value)) for value in color[::-1]]
+    return "#" + "".join(f"{value:02X}" for value in rgb)
+
+
 def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) -> dict[str, Any]:
     try:
         import cv2
@@ -160,6 +193,8 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                         config="--psm 11"
                     )
                     boxes = group_ocr_words(data, int(gray.shape[1]), int(gray.shape[0]))
+                    for box in boxes:
+                        box["text_color"] = estimate_text_color(small, box)
                     if boxes:
                         text_observations.append({"time_seconds": round(frame_index / fps, 3), "boxes": boxes})
                 except Exception:
@@ -191,6 +226,7 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                     "width_ratio": round(box["width"] / fw, 4),
                     "height_ratio": round(box["height"] / fh, 4),
                     "average_ocr_confidence": round(box["confidence"], 1),
+                    "text_color_samples": [box["text_color"]] if box.get("text_color") else [],
                     "samples": 1, "text_examples": [box["text"]],
                 })
             else:
@@ -207,6 +243,8 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                 match["average_ocr_confidence"] = round(
                     (match["average_ocr_confidence"] * sample_count + box["confidence"]) / (sample_count + 1), 1
                 )
+                if box.get("text_color") and len(match["text_color_samples"]) < 12:
+                    match["text_color_samples"].append(box["text_color"])
                 match["samples"] += 1
                 if box["text"] not in match["text_examples"] and len(match["text_examples"]) < 4:
                     match["text_examples"].append(box["text"])
@@ -215,6 +253,18 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
 
     for track in tracks:
         track["vertical_delta"] = round(track["last_y"] - track["first_y"], 3)
+        if len(track["text_color_samples"]) >= 2:
+            colors = [tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+                      for color in track["text_color_samples"]]
+            median = [int(round(_safe_mean([color[channel] for color in colors])))
+                      for channel in range(3)]
+            spread = max(
+                max(color[channel] for color in colors) - min(color[channel] for color in colors)
+                for channel in range(3)
+            )
+            if spread <= 65:
+                track["text_color"] = "#" + "".join(f"{value:02X}" for value in median)
+        track.pop("text_color_samples", None)
         track["estimated_motion"] = (
             "moves_up" if track["vertical_delta"] < -0.035 else
             "moves_down" if track["vertical_delta"] > 0.035 else "mostly_static"
