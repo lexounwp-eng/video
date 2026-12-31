@@ -420,18 +420,6 @@ def main() -> int:
     if code:
         return code
 
-    phrase_subtitle = workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}_phrase_pop.ass"
-    build_phrase_subtitles = [
-        python, str(workspace / "scripts" / "build_phrase_pop_ass.py"),
-        "--input", str(workspace / "Out" / "Analysis" / "transcript" / f"{source.stem}.json"),
-        "--output", str(phrase_subtitle),
-        "--width", str(args.width), "--height", str(args.height),
-    ]
-    code = run_step("Selective animated Persian phrase overlays", build_phrase_subtitles)
-    if code:
-        print("Animated phrase overlays unavailable; the cleaned Persian transcript will be used.", file=sys.stderr)
-        phrase_subtitle = None
-
     if not args.skip_scenes:
         stem = source.stem
         edit_plan = [
