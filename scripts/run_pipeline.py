@@ -8,6 +8,7 @@ import math
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -68,6 +69,7 @@ def main() -> int:
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
+    run_started_at = time.time()
     python = sys.executable
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
@@ -344,6 +346,7 @@ def main() -> int:
         python, str(workspace / "scripts" / "build_delivery_manifest.py"),
         "--source", str(source),
         "--workspace", str(workspace),
+        "--run-started-at", str(run_started_at),
     ]
     if args.skip_analysis:
         delivery_manifest.append("--skip-analysis")
