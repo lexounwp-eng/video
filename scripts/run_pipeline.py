@@ -153,16 +153,17 @@ def main() -> int:
         if code:
             return code
 
-        reference_manifest = workspace / "Out" / "Analysis" / "keyframes" / f"{reference.stem}_reference" / "keyframes.json"
-        visual_comparison = [
-            python, str(workspace / "scripts" / "analyze_visual_style.py"),
-            "--source-manifest", str(workspace / "Out" / "Analysis" / "keyframes" / source.stem / "keyframes.json"),
-            "--reference-manifest", str(reference_manifest),
-            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{source.stem}_visual_style_comparison.json"),
-        ]
-        code = run_step("Source/reference visual style comparison", visual_comparison)
-        if code:
-            return code
+        if reference is not None:
+            reference_manifest = workspace / "Out" / "Analysis" / "keyframes" / f"{reference.stem}_reference" / "keyframes.json"
+            visual_comparison = [
+                python, str(workspace / "scripts" / "analyze_visual_style.py"),
+                "--source-manifest", str(workspace / "Out" / "Analysis" / "keyframes" / source.stem / "keyframes.json"),
+                "--reference-manifest", str(reference_manifest),
+                "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{source.stem}_visual_style_comparison.json"),
+            ]
+            code = run_step("Source/reference visual style comparison", visual_comparison)
+            if code:
+                return code
 
         audio_analysis = [
             python, str(workspace / "scripts" / "analyze_audio.py"),
