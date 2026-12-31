@@ -65,3 +65,5 @@ npm-debug.log*
 /desktop/dist/
 /Out/PreviewCache/
 *.spec
+
+/Video-Studio/_internal/PySide6/
