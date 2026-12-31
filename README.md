@@ -93,3 +93,14 @@ The FCPXML export creates a sequence with one linked asset and separate, frame-a
 ## Current limits
 
 Before rendering, the pipeline validates the selected subtitle format against source duration: SRT syntax and cue timing, or ASS event timing, overlaps, and empty events. Invalid subtitles stop the render. The renderer normalizes audio by default with FFmpeg `loudnorm` to -16 LUFS and -1.5 dBTP (single-pass); use `--audio-normalization loudnorm-two-pass` for measured two-pass normalization, or `--audio-normalization off` to preserve original levels. Two-pass analysis uses measured input loudness/peak/range values and falls back to single-pass if FFmpeg cannot provide valid measurements. Set `--target-lufs` and `--true-peak` to adjust targets. Normalization is skipped automatically when the source has no audio. The renderer then verifies the output with ffprobe: expected dimensions, duration within one second of the source, audio preservation when the source has audio, and non-empty output. A JSON report is written beside the draft. The first draft applies a vertical crop and configurable subtitles. Subtitle appearance can be set with `--font`, `--font-size`, `--primary-color`, `--outline-color`, `--outline`, `--shadow`, `--alignment` (ASS values 1–9), `--margin-v`, and `--no-bold`. Colors use ASS `&HAABBGGRR` notation; defaults are bold white text with a dark outline near the bottom. Subtitle and audio-processing settings are recorded in the render JSON report. It does not yet reproduce the reference's animated graphics, music design, or exact cut pattern. Editable Premiere/After Effects project generation remains a future stage. Review the Persian transcript before judging the render.
+
+
+## Persian subtitle render smoke test
+
+Run this local check to confirm that the installed FFmpeg exposes its libass-backed `subtitles` filter and can rasterize Persian ASS text into visible pixels:
+
+```cmd
+python scripts\\validate_rtl_render.py
+```
+
+The check creates a temporary one-frame test image and removes it afterward; it does not touch source footage. Its automated assertion confirms that subtitle pixels were rendered, not that Persian bidi order or glyph shaping is visually correct. Inspect the actual draft render on the target Windows machine before approving subtitle readability.
