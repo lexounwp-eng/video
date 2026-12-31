@@ -75,6 +75,20 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertEqual(report["automatic_edits_applied"], 0)
         self.assertTrue(report["requires_human_review"])
 
+    def test_summary_exposes_deterministic_priority_queue(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        queue = report["summary"]["review_queue"]
+        self.assertEqual(len(queue), len(report["scenes"]))
+        scores = [item["priority_score"] for item in queue]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        self.assertEqual(report["summary"]["high_priority_scene_count"],
+                         sum(item["priority_level"] == "high" for item in queue))
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "review.html"
+            rendered = build_html(report, output)
+            self.assertIn("Prioritized review queue", rendered)
+            self.assertIn('href="#scene-', rendered)
+
     def test_prioritizes_scenes_with_multiple_editorial_review_signals(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0],

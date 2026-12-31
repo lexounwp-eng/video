@@ -357,8 +357,17 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     ]
     alignment_distances = [pair["alignment_distance"] for pair in alignment]
     visual_candidate_count = sum(len(row["closest_reference_scenes"]) for row in rows)
+    review_queue = sorted(rows, key=lambda row: (-row.get("review_priority_score", 0), row["source_scene"]))
     summary = {
         "scene_count": len(rows),
+        "review_queue": [
+            {"source_scene": row["source_scene"],
+             "priority_score": row.get("review_priority_score", 0),
+             "priority_level": row.get("review_priority_level", "low"),
+             "reasons": row.get("review_priority_reasons", [])}
+            for row in review_queue
+        ],
+        "high_priority_scene_count": sum(row.get("review_priority_level") == "high" for row in rows),
         "scenes_with_visual_matches": sum(bool(row["closest_reference_scenes"]) for row in rows),
         "visual_candidate_count": visual_candidate_count,
         "average_best_visual_similarity": round(sum(similarities) / len(similarities), 4) if similarities else None,
@@ -425,6 +434,12 @@ def build_html(report: dict, output_path: Path) -> str:
             '</article>'
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
+    queue_html = "".join(
+        f'<li><a href="#scene-{item["source_scene"]}">Scene {item["source_scene"]}</a>'
+        f' · {item["priority_level"].upper()} · score {item["priority_score"]:.1f}'
+        f' · {html.escape(", ".join(item["reasons"]) or "general review")}</li>'
+        for item in report["summary"].get("review_queue", [])
+    ) or "<li>No prioritized scenes</li>"
     scene_navigation = "".join(
         f'<a href="#scene-{scene["source_scene"]}">Scene {scene["source_scene"]} · {scene["source_in"]:.1f}s</a>'
         for scene in report["scenes"]
@@ -440,6 +455,7 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 @media(max-width:650px){{.columns{{grid-template-columns:1fr}}}}
 </style></head><body><h1>Reference Edit Review</h1>
 <p class="notice">Review-only report. All source footage is preserved; no automatic cuts, replacements, or rearrangements were applied.</p>
+<section class="notice"><b>Prioritized review queue</b><p>{report["summary"].get("high_priority_scene_count", 0)} high-priority scene(s)</p><ol>{queue_html}</ol></section>
 <p>Source: {html.escape(str(report.get("source_file") or "Unknown"))} · Scenes: {report["scene_count"]}</p>
 <section class="notice"><b>Review summary</b><ul>
 <li>Scenes with visual matches: {report["summary"]["scenes_with_visual_matches"]} / {report["summary"]["scene_count"]}</li>
