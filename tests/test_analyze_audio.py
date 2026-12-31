@@ -47,6 +47,18 @@ silence_start: 4.0
         with self.assertRaises(ValueError):
             parse_audio_log("", 0)
 
+    def test_rejects_nested_silence_start(self):
+        with self.assertRaises(ValueError):
+            parse_audio_log("silence_start: 1.0\\nsilence_start: 2.0", 5.0)
+
+    def test_rejects_out_of_order_silence_events(self):
+        with self.assertRaises(ValueError):
+            parse_audio_log("silence_start: 2.0\\nsilence_end: 1.0", 5.0)
+
+    def test_rejects_non_finite_duration(self):
+        with self.assertRaises(ValueError):
+            parse_audio_log("", float("nan"))
+
 
 if __name__ == "__main__":
     unittest.main()
