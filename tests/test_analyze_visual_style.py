@@ -127,6 +127,69 @@ class VisualStyleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite"):
             descriptor_distance(descriptor, invalid)
 
+    def test_sequence_alignment_rejects_partial_duration_metadata(self):
+        source = [
+            {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0},
+            {"scene": 2, "timestamp": 1.5, "start": 1.0},
+        ]
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        with self.assertRaisesRegex(ValueError, "every shot"):
+            align_visual_sequences(source, source, [descriptor, descriptor], [descriptor, descriptor])
+
+    def test_sequence_alignment_rejects_non_contiguous_intervals(self):
+        items = [
+            {"scene": 1, "timestamp": 0.5, "start": 0.0, "end": 1.0},
+            {"scene": 2, "timestamp": 1.6, "start": 1.2, "end": 2.0},
+        ]
+        descriptor = describe_rgb(bytes([90, 110, 130]) * PIXELS)
+        with self.assertRaisesRegex(ValueError, "contiguous"):
+            align_visual_sequences(items, items, [descriptor, descriptor], [descriptor, descriptor])
+
+    def test_manifest_rejects_out_of_order_scene_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            (folder / "b.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({"keyframes": [
+                {"scene": 2, "timestamp": 0.5, "file": "a.jpg"},
+                {"scene": 1, "timestamp": 1.5, "file": "b.jpg"},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "out-of-order"):
+                read_manifest(manifest)
+
+    def test_manifest_rejects_partial_scene_intervals(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            (folder / "b.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({"keyframes": [
+                {"scene": 1, "timestamp": 0.5, "start": 0, "end": 1, "file": "a.jpg"},
+                {"scene": 2, "timestamp": 1.5, "file": "b.jpg"},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "start and end"):
+                read_manifest(manifest)
+
+    def test_manifest_rejects_interval_gap_and_incomplete_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for name in ("a.jpg", "b.jpg"):
+                (folder / name).write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({"duration_seconds": 2.0, "keyframes": [
+                {"scene": 1, "timestamp": 0.5, "start": 0, "end": 1, "file": "a.jpg"},
+                {"scene": 2, "timestamp": 1.6, "start": 1.2, "end": 2, "file": "b.jpg"},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "contiguous"):
+                read_manifest(manifest)
+            manifest.write_text(json.dumps({"duration_seconds": 2.5, "keyframes": [
+                {"scene": 1, "timestamp": 0.5, "start": 0, "end": 1, "file": "a.jpg"},
+                {"scene": 2, "timestamp": 1.5, "start": 1, "end": 2, "file": "b.jpg"},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "cover the manifest duration"):
+                read_manifest(manifest)
+
     def test_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
