@@ -256,6 +256,16 @@ class ReferenceEditReviewTests(unittest.TestCase):
                     build_review(plan, rhythm, visual)
 
 
+    def test_rejects_non_string_transcript_text(self):
+        for value in (None, 123, [], {}):
+            with self.subTest(value=value):
+                plan = {**self.plan, "segments": [
+                    {**self.plan["segments"][0], "transcript_text": value},
+                    self.plan["segments"][1],
+                ]}
+                with self.assertRaisesRegex(ValueError, "Transcript text .* must be a string"):
+                    build_review(plan, self.rhythm, self.visual)
+
     def test_rejects_malformed_transcript_segment_ids(self):
         for value in (None, "1", [True], ["  "], [-1], [1, 1]):
             with self.subTest(value=value):

@@ -178,6 +178,9 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 "distance_breakdown": normalized_breakdown,
                 "reference_file": str(candidate.get("reference_file", "")),
             })
+        transcript_text = segment.get("transcript_text", "")
+        if not isinstance(transcript_text, str):
+            raise ValueError(f"Transcript text for scene {scene} must be a string.")
         transcript_ids = segment.get("transcript_segment_ids", [])
         if (not isinstance(transcript_ids, list)
                 or any(isinstance(item, bool) or not isinstance(item, (int, str))
@@ -255,7 +258,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "source_in": round(start, 3),
             "source_out": round(end, 3),
             "duration_seconds": round(end - start, 3),
-            "transcript_text": str(segment.get("transcript_text", "")),
+            "transcript_text": transcript_text,
             "transcript_segment_ids": transcript_ids,
             "speech_pause_candidates": normalized_pauses,
             "audio_silence_intervals": normalized_silences,
