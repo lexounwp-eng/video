@@ -1,0 +1,75 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_editorial_decision_packet import build_packet
+
+
+class EditorialDecisionPacketTests(unittest.TestCase):
+    def setUp(self):
+        self.report = {
+            "source_file": "sample.mp4",
+            "source_duration": 5.0,
+            "summary": {},
+            "scenes": [
+                {
+                    "source_scene": 1, "source_in": 0, "source_out": 2,
+                    "review_priority_score": 25, "review_priority_level": "low",
+                    "review_priority_reasons": ["no_visual_reference_match"],
+                    "transcript_text": "Opening",
+                    "speech_pause_candidates": [], "audio_silence_intervals": [],
+                    "edit_proposals": [], "alternate_shot_proposals": [],
+                    "closest_reference_scenes": [],
+                },
+                {
+                    "source_scene": 2, "source_in": 2, "source_out": 5,
+                    "review_priority_score": 80, "review_priority_level": "high",
+                    "review_priority_reasons": ["speech_pause_candidates"],
+                    "transcript_text": "Main explanation",
+                    "speech_pause_candidates": [{"start": 3, "end": 3.5}],
+                    "audio_silence_intervals": [{"duration": 1.0}],
+                    "edit_proposals": [{"proposal_type": "pause_trim_review", "applied": False}],
+                    "alternate_shot_proposals": [{"source_scene": 3, "applied": False}],
+                    "closest_reference_scenes": [{
+                        "reference_scene": 4, "visual_similarity": 0.91,
+                        "reference_timestamp": 12.5,
+                    }],
+                },
+            ],
+        }
+
+    def test_builds_ranked_decision_packet_without_applying_edits(self):
+        packet = build_packet(self.report)
+        self.assertEqual([x["source_scene"] for x in packet["decisions"]], [2, 1])
+        first = packet["decisions"][0]
+        self.assertEqual(first["best_reference"]["reference_scene"], 4)
+        self.assertEqual(first["speech_pause_count"], 1)
+        self.assertEqual(first["long_silence_count"], 1)
+        self.assertEqual(packet["summary"]["high_priority"], 1)
+        self.assertEqual(packet["summary"]["alternate_shot_options"], 1)
+        self.assertEqual(packet["summary"]["automatic_edits_applied"], 0)
+        self.assertFalse(first["automatic_edit_applied"])
+
+    def test_rejects_duplicate_scene_ids(self):
+        self.report["scenes"][1]["source_scene"] = 1
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            build_packet(self.report)
+
+    def test_rejects_invalid_timing_and_priority(self):
+        for field, value in (("source_out", 0), ("review_priority_score", 101)):
+            row = dict(self.report["scenes"][0])
+            row[field] = value
+            report = {**self.report, "scenes": [row]}
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                build_packet(report)
+
+    def test_rejects_malformed_proposal_lists(self):
+        row = dict(self.report["scenes"][0], alternate_shot_proposals=[None])
+        report = {**self.report, "scenes": [row]}
+        with self.assertRaisesRegex(ValueError, "alternate shots"):
+            build_packet(report)
+
+
+if __name__ == "__main__":
+    unittest.main()
