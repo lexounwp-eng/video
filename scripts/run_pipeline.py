@@ -97,13 +97,6 @@ def main() -> int:
         print(f"Graphics config not found: {graphics_config}", file=sys.stderr)
         return 2
 
-    if graphics_config is not None:
-        try:
-            validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))
-        except ValueError as exc:
-            print(str(exc), file=sys.stderr)
-            return 2
-
     if source is None:
         source_folder = workspace / "خام"
         extensions = {".mp4", ".mov", ".m4v", ".mxf", ".avi", ".mkv", ".webm", ".mpg", ".mpeg"}
@@ -115,6 +108,13 @@ def main() -> int:
             print(f"No source video found in: {source_folder}", file=sys.stderr)
             return 2
         source = candidates[0]
+
+    if graphics_config is not None:
+        try:
+            validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     reference = None
     if not args.skip_scenes:
