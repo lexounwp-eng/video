@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import shutil
 import subprocess
 import sys
@@ -34,7 +35,7 @@ def get_media_duration(source: Path, ffprobe: str) -> float:
         duration = float(result.stdout.strip())
     except ValueError as exc:
         raise ValueError("ffprobe returned an invalid source duration.") from exc
-    if not duration > 0:
+    if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Source duration must be positive.")
     return duration
 
