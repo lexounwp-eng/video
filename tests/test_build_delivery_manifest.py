@@ -49,6 +49,17 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertTrue(all(item["size_bytes"] == 8 for item in manifest["artifacts"]
                             if item["status"] == "available"))
 
+    def test_ready_means_every_requested_required_artifact_exists(self):
+        options = dict(skip_scenes=True, skip_analysis=True, skip_render=True)
+        initial = build_manifest(self.workspace, self.source, **options)
+        for item in initial["artifacts"]:
+            if item["required"]:
+                self.touch(item["path"])
+        complete = build_manifest(self.workspace, self.source, **options)
+        self.assertTrue(complete["ready"])
+        self.assertEqual(complete["required_missing"], [])
+        self.assertGreater(complete["summary"]["missing"], 0)
+
     def test_html_escapes_artifact_names_and_paths(self):
         manifest = build_manifest(self.workspace, self.source, skip_scenes=True,
                                   skip_analysis=True, skip_render=True)
