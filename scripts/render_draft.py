@@ -67,7 +67,7 @@ ASS_COLOR_RE = re.compile(r"^&H[0-9A-Fa-f]{8}$")
 def build_subtitle_style(font="Arial", font_size=54, primary_color="&H00FFFFFF",
                          outline_color="&H00101010", outline=3.0, shadow=1.0,
                          alignment=2, margin_v=115, bold=True):
-    if not font or any(char in font for char in ",:'\\r\\n"):
+    if not font or any(char in font for char in {",", ":", "'", chr(10), chr(13)}):
         raise ValueError("Invalid font name.")
     if not 8 <= font_size <= 200:
         raise ValueError("Font size must be between 8 and 200.")
