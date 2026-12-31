@@ -178,6 +178,17 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertIn("field-order", limitations)
         self.assertIn("not a native Premiere .prproj", limitations)
 
+    def test_html_report_displays_premiere_interchange_limitations(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+        )
+        page = render_html(manifest)
+        self.assertIn("one audio stream", page)
+        self.assertIn("rotation", page)
+        self.assertIn("Unknown or missing source field-order", page)
+        self.assertIn("not a native Premiere .prproj", page)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
