@@ -196,7 +196,7 @@ def build_after_effects_script(
             document.boxTextSize = [compWidth - 160, 180];
             document.autoLeading = false;
             document.leading = fontSize * 1.35;
-            try {{ document.font = preferredFont; }} catch (fontError) {{}}
+            try {{ document.font = preferredFont; }} catch (fontError) {{\n                throw new Error("Required font \'" + preferredFont + "\' is unavailable. Install the bundled DanaFaNum font in Windows, then restart After Effects.");\n            }}
             sourceText.setValue(document);
 
             var transform = layer.property("Transform");
