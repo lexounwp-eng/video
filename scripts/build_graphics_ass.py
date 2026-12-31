@@ -50,8 +50,13 @@ def wrap_ass_text(value: str, width: int) -> str:
 def build_graphics_ass(data: dict, duration: float) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("callouts"), list):
         raise ValueError("Graphics config must be an object containing a callouts list.")
-    if (isinstance(duration, bool) or not isinstance(duration, (int, float))
-            or not math.isfinite(duration) or duration <= 0):
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+        raise ValueError("Source duration must be finite and positive.")
+    try:
+        duration = float(duration)
+    except (OverflowError, ValueError):
+        raise ValueError("Source duration must be finite and positive.") from None
+    if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Source duration must be finite and positive.")
     callouts = data["callouts"]
     if not callouts:
@@ -68,7 +73,10 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 or not isinstance(raw_start, (int, float))
                 or not isinstance(raw_end, (int, float))):
             raise ValueError(f"Callout {index} has invalid start/end timing.")
-        start, end = float(raw_start), float(raw_end)
+        try:
+            start, end = float(raw_start), float(raw_end)
+        except (OverflowError, ValueError):
+            raise ValueError(f"Callout {index} has invalid start/end timing.") from None
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.001:
             raise ValueError(f"Callout {index} timing is outside the source duration.")
         if round(end * 100) <= round(start * 100):

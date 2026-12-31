@@ -46,6 +46,16 @@ class GraphicsAssTests(unittest.TestCase):
                 "callouts": [{"start": 0, "end": 1, "title": "x" * 29, "body": "Body"}]
             }, 1)
 
+    def test_rejects_numeric_values_too_large_to_convert_to_float(self):
+        callout = {"start": 0, "end": 1, "title": "Title", "body": "Body"}
+        with self.assertRaisesRegex(ValueError, "Source duration"):
+            build_graphics_ass({"callouts": [callout]}, 10 ** 10000)
+        for item in ({**callout, "start": 10 ** 10000},
+                     {**callout, "end": 10 ** 10000}):
+            with self.subTest(item_key="start" if item["start"] != 0 else "end"):
+                with self.assertRaisesRegex(ValueError, "invalid start/end timing"):
+                    build_graphics_ass({"callouts": [item]}, 2)
+
     def test_rejects_boolean_duration_and_callout_times(self):
         callout = {"start": 0, "end": 1, "title": "Title", "body": "Body"}
         with self.assertRaisesRegex(ValueError, "Source duration"):
