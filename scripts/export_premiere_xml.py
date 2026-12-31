@@ -78,14 +78,16 @@ def parse_pixel_aspect_ratio(value: str | None) -> tuple[str, bool]:
 
 
 def parse_field_dominance(value: str | None) -> str:
-    order = (value or "progressive").lower()
-    if order in ("progressive", "unknown", "unspecified", "n/a", ""):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Unsupported or missing source field order: metadata is required.")
+    order = value.strip().lower()
+    if order == "progressive":
         return "none"
     if order in ("tt", "tb"):
         return "upper"
     if order in ("bb", "bt"):
         return "lower"
-    raise ValueError(f"Unsupported source field order: {value}")
+    raise ValueError(f"Unsupported or unknown source field order: {value}")
 
 
 def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
