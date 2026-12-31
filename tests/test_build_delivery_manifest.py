@@ -119,6 +119,20 @@ class DeliveryManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Reference media does not exist"):
             build_manifest(self.workspace, self.source, reference=self.root / "missing.mov")
 
+    def test_rejects_source_as_reference_in_manifest(self):
+        with self.assertRaisesRegex(ValueError, "must be different files"):
+            build_manifest(self.workspace, self.source, has_reference=True,
+                           reference=self.source)
+
+    def test_rejects_hard_link_as_reference_in_manifest(self):
+        alias = self.root / "source_alias.mov"
+        try:
+            alias.hardlink_to(self.source)
+        except (OSError, NotImplementedError):
+            self.skipTest("Hard links are unavailable in this environment.")
+        with self.assertRaisesRegex(ValueError, "must be different files"):
+            build_manifest(self.workspace, self.source, reference=alias)
+
     def test_stale_required_artifact_does_not_make_delivery_ready(self):
         self.touch("Out/Analysis/transcript/source.json")
         manifest = build_manifest(
