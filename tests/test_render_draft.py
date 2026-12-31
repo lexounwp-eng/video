@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_render
+from render_draft import build_audio_filter, build_subtitle_style, ffmpeg_filter_path, parse_ass_time, validate_ass_file, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
@@ -52,6 +52,24 @@ Dialogue: 0,0:00:00.40,0:00:00.90,Default,,0,0,0,,World
     def test_rejects_empty_ass_file(self):
         self.path.write_text("[Events]\\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\\n", encoding="utf-8")
         self.assertTrue(any("no Dialogue" in error for error in validate_ass_file(self.path, 1.0)))
+
+
+
+class AudioNormalizationTests(unittest.TestCase):
+    def test_builds_default_loudnorm_filter(self):
+        self.assertEqual(build_audio_filter(), "loudnorm=I=-16:TP=-1.5:LRA=11")
+
+    def test_can_disable_normalization(self):
+        self.assertIsNone(build_audio_filter("off"))
+
+    def test_supports_custom_loudness_targets(self):
+        self.assertEqual(build_audio_filter("loudnorm", -18, -2), "loudnorm=I=-18:TP=-2:LRA=11")
+
+    def test_rejects_invalid_targets_and_modes(self):
+        for args in (("other", -16, -1.5), ("loudnorm", -40, -1.5),
+                     ("loudnorm", -16, 1), ("loudnorm", float("nan"), -1.5)):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                build_audio_filter(*args)
 
 
 class SubtitleStyleTests(unittest.TestCase):
