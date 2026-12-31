@@ -94,8 +94,10 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(parse_field_dominance("tb"), "upper")
         self.assertEqual(parse_field_dominance("bb"), "lower")
         self.assertEqual(parse_field_dominance("bt"), "lower")
-        with self.assertRaisesRegex(ValueError, "Unsupported source field order"):
-            parse_field_dominance("interlaced-unknown")
+        for unknown in ("unknown", "unspecified", "n/a", "", None, "interlaced-unknown"):
+            with self.subTest(unknown=unknown):
+                with self.assertRaisesRegex(ValueError, "field order"):
+                    parse_field_dominance(unknown)
 
     def test_fractional_rates_use_xmeml_ntsc_flag(self):
         self.assertEqual(xmeml_rate(Fraction(30000, 1001)), (30, True))
