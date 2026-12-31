@@ -94,6 +94,13 @@ class EditorialDecisionPacketTests(unittest.TestCase):
             build_packet({**self.report, "source_file": []})
         with self.assertRaisesRegex(ValueError, "Source duration"):
             build_packet({**self.report, "source_duration": 0})
+    def test_rejects_oversized_numeric_values_without_overflow(self):
+        with self.assertRaisesRegex(ValueError, "Source duration must be a finite number"):
+            build_packet({**self.report, "source_duration": 10 ** 1000})
+        scene = {**self.report["scenes"][0], "source_in": 10 ** 1000}
+        with self.assertRaisesRegex(ValueError, "source_in must be a finite number"):
+            build_packet({**self.report, "scenes": [scene]})
+
     def test_rejects_scene_outside_source_duration(self):
         with self.assertRaisesRegex(ValueError, "beyond the source duration"):
             build_packet({**self.report, "source_duration": 4.5})
