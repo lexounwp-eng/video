@@ -77,7 +77,7 @@
             return;
         }
         var normalizePath = function (value) {
-            return String(value).replace(/\\\\/g, "/").toLowerCase();
+            return String(value).replace(/\\/g, "/").toLowerCase();
         };
         if (normalizePath(app.project.path) !== normalizePath(projectFile.fsName)) {
             fail("Premiere opened a project, but it is not the requested destination project. Check the active project before continuing.");

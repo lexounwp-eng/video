@@ -415,5 +415,11 @@ class PremiereXmemlTests(unittest.TestCase):
             validate_xmeml(self.output)
 
 
+    def test_premiere_import_helper_normalizes_single_windows_path_separators(self):
+        helper = (Path(__file__).resolve().parents[1] / "adobe" /
+                  "import_fcp7_xml_to_prproj.jsx").read_text(encoding="utf-8")
+        self.assertIn('String(value).replace(/\\\\/g, "/").toLowerCase()', helper)
+
+
 if __name__ == "__main__":
     unittest.main()
