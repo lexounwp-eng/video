@@ -56,6 +56,7 @@ def build_ass(payload: dict, font: str = "DanaFaNum Bold", font_size: int = 58,
 ScriptType: v4.00+
 WrapStyle: 0
 ScaledBorderAndShadow: yes
+Language: fa
 PlayResX: 1080
 PlayResY: 1920
 
