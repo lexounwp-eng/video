@@ -39,7 +39,7 @@ def build_ass(payload: dict, font: str = "Vazirmatn", font_size: int = 58,
 
     header = f"""[Script Info]
 ScriptType: v4.00+
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 PlayResX: 1080
 PlayResY: 1920
