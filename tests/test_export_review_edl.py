@@ -89,6 +89,25 @@ class ReviewEdlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "complete source duration"):
             build_edl(plan, 25)
 
+    def test_rejects_rates_near_but_not_equal_to_supported_standards(self):
+        for rate in (29.98, 59.95, 23.99):
+            with self.subTest(rate=rate), self.assertRaisesRegex(ValueError, "Unsupported fractional"):
+                build_edl(self.plan, rate)
+
+    def test_drop_frame_minute_and_ten_minute_boundaries(self):
+        rate = 30000 / 1001
+        self.assertEqual(frames_to_timecode(1799, rate), "00:00:59:29")
+        self.assertEqual(frames_to_timecode(1800, rate), "00:01:00:02")
+        self.assertEqual(frames_to_timecode(17981, rate), "00:09:59:29")
+        self.assertEqual(frames_to_timecode(17982, rate), "00:10:00:00")
+        self.assertEqual(frames_to_timecode(107891, rate), "00:59:59:29")
+        self.assertEqual(frames_to_timecode(107892, rate), "01:00:00:00")
+
+    def test_5994_drop_frame_ten_minute_boundary(self):
+        rate = 60000 / 1001
+        self.assertEqual(frames_to_timecode(35964, rate), "00:10:00:00")
+        self.assertEqual(frames_to_timecode(215784, rate), "01:00:00:00")
+
     def test_rejects_unsupported_fractional_rate(self):
         with self.assertRaises(ValueError):
             build_edl(self.plan, 25.5)
