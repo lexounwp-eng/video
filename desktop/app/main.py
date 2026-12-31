@@ -171,8 +171,14 @@ class StudioWindow(QMainWindow):
         left_box.addWidget(self.reference_choice)
         self.profile_choice = QComboBox()
         self.profile_choice.addItems(["مستند صنعتی", "کلینیک و پزشکی", "تبلیغاتی", "تحلیل بدون رندر"])
-        left_box.addWidget(QLabel("سبک تدوین"))
+        left_box.addWidget(QLabel("پروفایل بصری و تایپوگرافی"))
         left_box.addWidget(self.profile_choice)
+        self.aspect_choice = QComboBox()
+        self.aspect_choice.addItem("افقی 16:9 (1920×1080)", "1920x1080")
+        self.aspect_choice.addItem("عمودی 9:16 (1080×1920)", "1080x1920")
+        self.aspect_choice.addItem("مربع 1:1 (1080×1080)", "1080x1080")
+        left_box.addWidget(QLabel("نسبت تصویر خروجی"))
+        left_box.addWidget(self.aspect_choice)
         self.motion_choice = QComboBox()
         self.motion_choice.addItems(["طبیعی و مستند", "حرکت ظریف", "پویا"])
         left_box.addWidget(QLabel("حرکت دوربین"))
@@ -557,8 +563,12 @@ class StudioWindow(QMainWindow):
         command = [str(python), str(self.root / "scripts" / "run_pipeline.py"), "--input", str(source_value)]
         if self.reference_choice.currentData():
             command.extend(["--reference", self.reference_choice.currentData()])
+        profile = {0: "industrial_documentary", 1: "clinic", 2: "advertising", 3: "industrial_documentary"}[self.profile_choice.currentIndex()]
+        command.extend(["--profile", profile])
         if self.profile_choice.currentIndex() == 3:
             command.append("--skip-render")
+        dimensions = self.aspect_choice.currentData().split("x")
+        command.extend(["--width", dimensions[0], "--height", dimensions[1]])
         motion = {0: "documentary", 1: "subtle", 2: "dynamic"}[self.motion_choice.currentIndex()]
         command.extend(["--camera-motion", motion])
         self._start_process("video_production", command)
