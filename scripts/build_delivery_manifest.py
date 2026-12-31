@@ -10,6 +10,7 @@ import sys
 import math
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 
 def build_manifest(
@@ -212,11 +213,22 @@ def render_html(manifest: dict) -> str:
     for item in manifest["artifacts"]:
         size = "" if item["size_bytes"] is None else f'{item["size_bytes"]:,} bytes'
         note = html.escape(item["note"])
+        artifact_path = item["path"]
+        path_cell = f"<code>{html.escape(artifact_path)}</code>"
+        if item["status"] == "available" and Path(artifact_path).suffix.lower() == ".html":
+            relative_url = os.path.relpath(
+                Path(artifact_path), Path("Out") / "Delivery"
+            ).replace(os.sep, "/")
+            path_cell = (
+                f'<a href="{html.escape(quote(relative_url, safe="/._-"))}" '
+                f'target="_blank" rel="noopener noreferrer">Open report</a>'
+                f'<div><code>{html.escape(artifact_path)}</code></div>'
+            )
         rows.append(
             "<tr>"
             f"<td>{html.escape(item['name'])}</td>"
             f"<td>{html.escape(item['status'])}</td>"
-            f"<td><code>{html.escape(item['path'])}</code></td>"
+            f"<td>{path_cell}</td>"
             f"<td>{size}</td>"
             f"<td>{note}</td>"
             "</tr>"

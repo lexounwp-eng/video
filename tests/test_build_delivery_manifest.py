@@ -205,6 +205,29 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertIn("bidirectional ordering and glyph shaping", page)
         self.assertIn("does not identify semantic subjects", page)
 
+    def test_html_report_links_available_html_artifacts_with_relative_urls(self):
+        self.touch("Out/Analysis/keyframes/source/contact_sheet.html")
+        self.touch("Out/Analysis/edit_plan/source_reference_edit_review.html")
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        # Make one HTML artifact available to isolate link rendering.
+        item = next(item for item in manifest["artifacts"]
+                    if item["name"] == "Source contact sheet")
+        item["status"] = "available"
+        page = render_html(manifest)
+        self.assertIn('href="../Analysis/keyframes/source/contact_sheet.html"', page)
+        self.assertIn('target="_blank" rel="noopener noreferrer"', page)
+
+    def test_html_report_does_not_link_missing_html_artifacts(self):
+        manifest = build_manifest(
+            self.workspace, self.source, skip_analysis=True,
+            skip_scenes=True, skip_render=True,
+        )
+        page = render_html(manifest)
+        self.assertNotIn('href="../Analysis/keyframes/source/contact_sheet.html"', page)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "Source media does not exist"):
             build_manifest(self.workspace, self.root / "missing.mp4")
