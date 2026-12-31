@@ -238,14 +238,18 @@ def main() -> int:
             return code
 
         if reference is not None:
+            reference_motion_report = (
+                workspace / "Out" / "Analysis" / "reference_motion" /
+                f"{reference.stem}_motion_analysis.json"
+            )
             reference_motion = [
                 python, str(workspace / "scripts" / "analyze_reference_motion.py"),
-                "--folder", str(reference.parent),
+                "--video", str(reference),
                 "--output-dir", str(workspace / "Out" / "Analysis" / "reference_motion"),
             ]
             code = run_step("Reference typography and motion analysis", reference_motion)
             if code:
-                return code
+                print("Reference motion analysis is optional; continuing without OCR-derived layout.")
 
             reference_scene_report = workspace / "Out" / "Analysis" / "reference" / f"{reference.stem}_scenes.json"
             reference_scene_analysis = [
@@ -450,9 +454,9 @@ def main() -> int:
                 str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json"),
                 "--visual-style",
                 str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_visual_style_comparison.json"),
-                "--reference-motion",
-                str(workspace / "Out" / "Analysis" / "reference_motion" / f"{reference.stem}_motion_analysis.json"),
             ])
+            if reference_motion_report.is_file():
+                remotion_props.extend(["--reference-motion", str(reference_motion_report)])
         code = run_step("Reference-aware Remotion timeline export", remotion_props)
         if code:
             return code
