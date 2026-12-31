@@ -54,3 +54,7 @@ The After Effects subtitle composition includes the original video/audio as a ba
 
 ## Production controls
 The production screen exposes the pipeline's crop-or-pad fit mode and optional local background music selection. Music is passed to the existing voice-aware mix stage at a conservative default gain of 0.12; leaving the music field empty preserves the original soundtrack path. The desktop process prepends the bundled FFmpeg directory to its child-process PATH and consumes structured stage events emitted by the pipeline. Render progress remains tied to FFmpeg's actual output-time progress.
+
+
+## Internal multitrack timeline
+Each full analysis run now writes `Out/Analysis/edit_plan/<source>_timeline_project.json`. The versioned project stores frame-indexed video clips, linked original-audio clips, cleaned Persian subtitle cues, review markers, and reserved graphics/music tracks. Open the **تایم‌لاین تدوین** tab and choose **بارگذاری آخرین تایم‌لاین** to inspect the latest project. This is a review/inspection surface, not a full non-linear editor yet; source intervals remain intact and suggested trims are never applied automatically.
