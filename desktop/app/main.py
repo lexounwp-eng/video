@@ -617,49 +617,80 @@ class StudioWindow(QMainWindow):
         if not clip or not self.timeline_project:
             QMessageBox.information(self, "تنظیم لایه صوتی", "ابتدا یک کلیپ از لایه A2 را انتخاب کنید.")
             return
-        duration = clip["timeline_out_frame"] - clip["timeline_in_frame"]
-        total = int(self.timeline_project["project"]["duration_frames"])
-        start, accepted = QInputDialog.getInt(
-            self, "موقعیت کلیپ صوتی", "شروع کلیپ در تایم‌لاین (فریم):",
-            int(clip["timeline_in_frame"]), 0, max(0, total - duration), 1,
-        )
-        if not accepted:
-            return
-        gain, accepted = QInputDialog.getDouble(
-            self, "شدت صدای کلیپ", "Gain بر حسب dB:",
-            float(clip.get("gain_db", 0.0)), -60.0, 12.0, 1,
-        )
-        if not accepted:
-            return
-        fade_in, accepted = QInputDialog.getInt(
-            self, "Fade In", "مدت محوشدن ابتدا (فریم):",
-            int(clip.get("fade_in_frames", 0)), 0, duration, 1,
-        )
-        if not accepted:
-            return
-        fade_out, accepted = QInputDialog.getInt(
-            self, "Fade Out", "مدت محوشدن انتها (فریم):",
-            int(clip.get("fade_out_frames", 0)), 0, duration, 1,
-        )
-        if not accepted:
-            return
-        ducking = clip.get("ducking", clip.get("role") == "music")
-        if clip.get("role") == "music":
-            choice, accepted = QInputDialog.getItem(
-                self, "Ducking موسیقی", "کاهش خودکار موسیقی هنگام گفتار:",
-                ["فعال", "غیرفعال"], 0 if ducking else 1, False,
+        try:
+            from fractions import Fraction
+            scripts_dir = str(self.root / "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from export_premiere_xml import probe_audio_media
+            source = next(
+                item for item in self.timeline_project.get("sources", [])
+                if isinstance(item, dict) and item.get("id") == clip.get("source_ref")
+            )
+            source_path = Path(source["path"]).resolve()
+            ffprobe = self.root / "tools" / "ffmpeg" / "bin" / "ffprobe.exe"
+            if not ffprobe.is_file() or not source_path.is_file():
+                raise ValueError("فایل صوتی یا FFprobe پروژه‌ای پیدا نشد.")
+            metadata = probe_audio_media(source_path, str(ffprobe))
+            rate_data = self.timeline_project["project"]["frame_rate"]
+            frame_rate = Fraction(int(rate_data["numerator"]), int(rate_data["denominator"]))
+            source_total = round(metadata["duration"] * float(frame_rate))
+            timeline_total = int(self.timeline_project["project"]["duration_frames"])
+            source_in, accepted = QInputDialog.getInt(
+                self, "برش منبع صوتی", "شروع از فایل اصلی (فریم):",
+                int(clip["source_in_frame"]), 0, max(0, source_total - 1), 1,
             )
             if not accepted:
                 return
-            ducking = choice == "فعال"
-        clip.update({
-            "timeline_in_frame": start, "timeline_out_frame": start + duration,
-            "gain_db": gain, "fade_in_frames": fade_in, "fade_out_frames": fade_out,
-            "ducking": ducking,
-        })
-        try:
-            self._save_timeline_audio_edit("تنظیمات کلیپ صوتی ذخیره شد.")
-        except (OSError, UnicodeError, ValueError) as exc:
+            available_source = source_total - source_in
+            clip_length, accepted = QInputDialog.getInt(
+                self, "مدت کلیپ صوتی", "مدت استفاده از فایل (فریم):",
+                min(int(clip["source_out_frame"]) - int(clip["source_in_frame"]), available_source),
+                1, available_source, 1,
+            )
+            if not accepted:
+                return
+            start, accepted = QInputDialog.getInt(
+                self, "موقعیت کلیپ صوتی", "شروع کلیپ در تایم‌لاین (فریم):",
+                int(clip["timeline_in_frame"]), 0, max(0, timeline_total - clip_length), 1,
+            )
+            if not accepted:
+                return
+            gain, accepted = QInputDialog.getDouble(
+                self, "شدت صدای کلیپ", "Gain بر حسب dB:",
+                float(clip.get("gain_db", 0.0)), -60.0, 12.0, 1,
+            )
+            if not accepted:
+                return
+            fade_in, accepted = QInputDialog.getInt(
+                self, "Fade In", "مدت محوشدن ابتدا (فریم):",
+                min(int(clip.get("fade_in_frames", 0)), clip_length), 0, clip_length, 1,
+            )
+            if not accepted:
+                return
+            fade_out, accepted = QInputDialog.getInt(
+                self, "Fade Out", "مدت محوشدن انتها (فریم):",
+                min(int(clip.get("fade_out_frames", 0)), clip_length), 0, clip_length, 1,
+            )
+            if not accepted:
+                return
+            ducking = clip.get("ducking", clip.get("role") == "music")
+            if clip.get("role") == "music":
+                choice, accepted = QInputDialog.getItem(
+                    self, "Ducking موسیقی", "کاهش خودکار موسیقی هنگام گفتار:",
+                    ["فعال", "غیرفعال"], 0 if ducking else 1, False,
+                )
+                if not accepted:
+                    return
+                ducking = choice == "فعال"
+            clip.update({
+                "source_in_frame": source_in, "source_out_frame": source_in + clip_length,
+                "timeline_in_frame": start, "timeline_out_frame": start + clip_length,
+                "gain_db": gain, "fade_in_frames": fade_in, "fade_out_frames": fade_out,
+                "ducking": ducking,
+            })
+            self._save_timeline_audio_edit("برش، موقعیت و تنظیمات کلیپ صوتی ذخیره شد.")
+        except (OSError, UnicodeError, KeyError, TypeError, ValueError, ImportError, StopIteration) as exc:
             QMessageBox.warning(self, "ذخیره تنظیمات صوتی ناموفق بود", str(exc))
 
     def _toggle_a2_audio_mute(self) -> None:
