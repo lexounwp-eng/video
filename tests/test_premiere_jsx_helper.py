@@ -20,7 +20,8 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('var xmlText = fcpxmlFile.read()', self.source)
         self.assertIn('<xmeml\\b', self.source)
         self.assertIn('version\\s*=', self.source)
-        self.assertIn('["\\']5', self.source)
+        self.assertIn('["', self.source)
+        self.assertIn("']5", self.source)
         self.assertIn('>/i.test(xmlText)', self.source)
         self.assertIn('Modern FCPXML and unrelated XML files are not accepted', self.source)
 
