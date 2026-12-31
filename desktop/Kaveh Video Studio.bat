@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "ROOT=%~dp0..\.."
+set "ROOT=%~dp0.."
 set "PYTHON=%ROOT%\tools\python310\python.exe"
 if not exist "%PYTHON%" set "PYTHON=python"
 "%PYTHON%" -m pip show PySide6 >nul 2>nul
