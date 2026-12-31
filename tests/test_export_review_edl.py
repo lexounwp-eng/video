@@ -33,9 +33,26 @@ class ReviewEdlTests(unittest.TestCase):
     def test_parses_fractional_probe_rate(self):
         self.assertAlmostEqual(parse_rate("30000/1001"), 29.97002997, places=5)
 
-    def test_rejects_fractional_rate_for_cmx(self):
+    def test_exports_2997_drop_frame_timecode(self):
+        self.assertEqual(frames_to_timecode(1800, 30000 / 1001), "00:01:00:02")
+        self.assertEqual(frames_to_timecode(17982, 30000 / 1001), "00:10:00:00")
+        self.assertEqual(frames_to_timecode(107892, 30000 / 1001), "01:00:00:00")
+
+    def test_exports_5994_drop_frame_timecode(self):
+        self.assertEqual(frames_to_timecode(3600, 60000 / 1001), "00:01:00:04")
+
+    def test_builds_drop_frame_edl(self):
+        plan = {**self.plan, "source_duration": 60.06, "segments": [
+            {"source_in": 0, "source_out": 60.06, "decision": "REVIEW",
+             "requires_human_review": True},
+        ]}
+        edl = build_edl(plan, 30000 / 1001)
+        self.assertIn("FCM: DROP FRAME", edl)
+        self.assertIn("00:01:00:02", edl)
+
+    def test_rejects_unsupported_fractional_rate(self):
         with self.assertRaises(ValueError):
-            build_edl(self.plan, 29.97002997)
+            build_edl(self.plan, 25.5)
 
     def test_rejects_source_gap(self):
         plan = {**self.plan, "segments": [
