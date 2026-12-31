@@ -46,6 +46,14 @@ class GraphicsAssTests(unittest.TestCase):
                 "callouts": [{"start": 0, "end": 1, "title": "x" * 29, "body": "Body"}]
             }, 1)
 
+    def test_rejects_boolean_duration_and_callout_times(self):
+        callout = {"start": 0, "end": 1, "title": "Title", "body": "Body"}
+        with self.assertRaisesRegex(ValueError, "Source duration"):
+            build_graphics_ass({"callouts": [callout]}, True)
+        for item in ({**callout, "start": True}, {**callout, "end": False}):
+            with self.subTest(item=item), self.assertRaisesRegex(ValueError, "invalid start/end timing"):
+                build_graphics_ass({"callouts": [item]}, 2)
+
     def test_rejects_invalid_timing_and_positions(self):
         base = {"start": 1, "end": 3, "title": "Title", "body": "Body"}
         for item, duration in (
