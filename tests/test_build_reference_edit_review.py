@@ -102,6 +102,28 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn('id="scene-1"', page)
         self.assertIn('aria-label="Scene navigation"', page)
 
+    def test_rejects_non_monotonic_reference_alignment_path(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"],
+            "path": [
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.1},
+                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.2},
+            ],
+        }}
+        with self.assertRaisesRegex(ValueError, "preserve source and reference scene order"):
+            build_review(self.plan, self.rhythm, visual)
+
+    def test_rejects_out_of_order_source_alignment_path(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"],
+            "path": [
+                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.1},
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2},
+            ],
+        }}
+        with self.assertRaisesRegex(ValueError, "preserve source and reference scene order"):
+            build_review(self.plan, self.rhythm, visual)
+
     def test_rejects_sequence_alignment_path_length_mismatch(self):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"], "path_length": 99,

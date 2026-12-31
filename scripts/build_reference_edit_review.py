@@ -52,6 +52,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     visual_by_scene = index_unique(visual_matches, "source_scene", "Visual matches")
     pacing_by_scene = index_unique(pacing, "source_scene", "Pacing guidance")
     alignment_by_scene = {}
+    previous_alignment_scene = 0
+    previous_reference_scene = 0
     for pair in alignment:
         if not isinstance(pair, dict):
             raise ValueError("Sequence alignment contains an invalid pair.")
@@ -67,7 +69,11 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 or isinstance(reference_scene, bool) or not isinstance(reference_scene, int)
                 or reference_scene < 1):
             raise ValueError("Sequence alignment contains invalid distance or reference scene.")
+        if scene != previous_alignment_scene + 1 or reference_scene < previous_reference_scene:
+            raise ValueError("Sequence alignment path must preserve source and reference scene order.")
         alignment_by_scene[scene] = pair
+        previous_alignment_scene = scene
+        previous_reference_scene = reference_scene
 
     try:
         raw_source_duration = edit_plan["source_duration"]
