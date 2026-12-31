@@ -66,27 +66,47 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or not text.strip():
                 raise ValueError(f"Invalid word timing in segment {segment_index}.")
             clean_words.append({"start": start, "end": end, "text": text})
-        phrase = ass_escape("".join(word["text"] for word in clean_words).strip())
-        if not phrase:
-            continue
-        for active_index, active in enumerate(clean_words):
-            start = active["start"]
-            end = active["end"]
-            if active_index + 1 < len(clean_words):
-                end = clean_words[active_index + 1]["start"]
-            if end <= start:
-                continue
-            highlighted = []
-            for index, word in enumerate(clean_words):
-                value = ass_escape(word["text"])
-                if index == active_index:
-                    highlighted.append(r"{\c" + highlight + "}" + value + r"{\c" + primary + "}")
-                else:
-                    highlighted.append(value)
-            line = "".join(highlighted)
-            events.append(
-                f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{line}"
-            )
+        if any(current["start"] < previous["start"] or current["start"] < previous["end"] - 0.05
+               for previous, current in zip(clean_words, clean_words[1:])):
+            raise ValueError(f"Word timestamps overlap or are out of order in segment {segment_index}.")
+        if not isinstance(max_chars, int) or max_chars < 8:
+            raise ValueError("Maximum subtitle line length must be at least 8 characters.")
+
+        chunks = []
+        current_chunk = []
+        current_length = 0
+        for word in clean_words:
+            word_length = len(word["text"].strip())
+            separator_length = 1 if current_chunk else 0
+            if current_chunk and current_length + separator_length + word_length > max_chars:
+                chunks.append(current_chunk)
+                current_chunk = []
+                current_length = 0
+                separator_length = 0
+            current_chunk.append(word)
+            current_length += separator_length + word_length
+        if current_chunk:
+            chunks.append(current_chunk)
+
+        for chunk in chunks:
+            for active_index, active in enumerate(chunk):
+                start = active["start"]
+                end = active["end"]
+                if active_index + 1 < len(chunk):
+                    end = chunk[active_index + 1]["start"]
+                if end <= start:
+                    continue
+                highlighted = []
+                for index, word in enumerate(chunk):
+                    value = ass_escape(word["text"])
+                    if index == active_index:
+                        highlighted.append(r"{\\c" + highlight + "}" + value + r"{\\c" + primary + "}")
+                    else:
+                        highlighted.append(value)
+                line = "".join(highlighted)
+                events.append(
+                    f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{line}"
+                )
     if not events:
         raise ValueError("No word-level timestamps found. Re-run transcription with word timestamps enabled.")
     return header + "\n".join(events) + "\n"
