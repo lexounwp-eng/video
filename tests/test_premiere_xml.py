@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_premiere_xml import (build_xmeml, parse_field_dominance, parse_pixel_aspect_ratio,
                                     probe_media, seconds_to_frames, xmeml_rate)
+from build_timeline_project import build_timeline_project, move_timeline_clip
 from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
                                    probe_source_rotation, validate_audio_format,
                                    validate_audio_presence, validate_xmeml)
@@ -538,6 +539,47 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertIn("var actualStart = Number(marker.start.seconds);", helper)
         self.assertIn("var actualEnd = Number(marker.end.seconds);", helper)
         self.assertIn("Premiere did not preserve marker row", helper)
+
+
+    def test_builds_and_validates_premiere_xml_from_reordered_internal_timeline(self):
+        timeline_media = {
+            "rate": self.media["rate"], "duration": self.media["duration"],
+            "width": self.media["width"], "height": self.media["height"],
+            "has_audio": True, "audio_channels": self.media["audio_channels"],
+            "audio_sample_rate": self.media["audio_rate"],
+        }
+        plan = {"source_file": "source.mp4", "source_duration": 4.0, "segments": [
+            {"source_in": 0, "source_out": 2, "decision": "REVIEW", "requires_human_review": True},
+            {"source_in": 2, "source_out": 4, "decision": "REVIEW", "requires_human_review": True},
+        ]}
+        timeline = build_timeline_project(plan, self.source, timeline_media)
+        move_timeline_clip(timeline, "scene-0002", "up")
+        xml = build_xmeml(None, self.source, self.media, timeline_project=timeline)
+        self.output.write_text(xml, encoding="utf-8")
+        report = validate_xmeml(self.output, self.source)
+        clips = ET.parse(self.output).getroot().findall("sequence/media/video/track/clipitem")
+        self.assertEqual(report["clip_count"], 2)
+        self.assertEqual(
+            [(int(item.findtext("in")), int(item.findtext("out")),
+              int(item.findtext("start")), int(item.findtext("end"))) for item in clips],
+            [(50, 100, 0, 50), (0, 50, 50, 100)],
+        )
+
+    def test_timeline_premiere_export_rejects_source_identity_mismatch(self):
+        timeline_media = {
+            "rate": self.media["rate"], "duration": self.media["duration"],
+            "width": self.media["width"], "height": self.media["height"],
+            "has_audio": True, "audio_channels": self.media["audio_channels"],
+            "audio_sample_rate": self.media["audio_rate"],
+        }
+        plan = {"source_file": "source.mp4", "source_duration": 4.0, "segments": [
+            {"source_in": 0, "source_out": 4, "decision": "REVIEW", "requires_human_review": True},
+        ]}
+        timeline = build_timeline_project(plan, self.source, timeline_media)
+        timeline["project"]["source_uri"] = (self.root / "other.mp4").as_uri()
+        with self.assertRaisesRegex(ValueError, "different source"):
+            build_xmeml(None, self.source, self.media, timeline_project=timeline)
+
 
 
 if __name__ == "__main__":
