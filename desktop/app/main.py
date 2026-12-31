@@ -163,6 +163,9 @@ class StudioWindow(QMainWindow):
         left_box.addWidget(add_raw)
         self.raw_list = QListWidget()
         left_box.addWidget(self.raw_list, 1)
+        self.source_choice = QComboBox()
+        left_box.addWidget(QLabel("ویدئوی خام برای تدوین"))
+        left_box.addWidget(self.source_choice)
         self.reference_choice = QComboBox()
         left_box.addWidget(QLabel("رفرنس اصلی برای این تدوین"))
         left_box.addWidget(self.reference_choice)
@@ -375,6 +378,7 @@ class StudioWindow(QMainWindow):
         self.reference_list.clear()
         self.raw_list.clear()
         self.reference_choice.clear()
+        self.source_choice.clear()
         for path in sorted(refs.iterdir()):
             if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
                 self.reference_list.addItem(path.name)
@@ -382,6 +386,7 @@ class StudioWindow(QMainWindow):
         for path in sorted(raws.iterdir()):
             if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS:
                 self.raw_list.addItem(path.name)
+                self.source_choice.addItem(path.name, str(path))
 
     def _copy_videos(self, paths: list[str], folder_name: str) -> int:
         destination = self.root / folder_name
@@ -497,17 +502,14 @@ class StudioWindow(QMainWindow):
         self._start_process("reference_analysis", [str(python), str(script)])
 
     def _start_production(self) -> None:
-        sources = [p for p in (self.root / "خام").iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS]
-        if not sources:
-            QMessageBox.information(self, "ویدئوی خام موجود نیست", "ابتدا ویدئوی خام را اضافه کنید.")
-            return
-        if len(sources) > 1:
-            QMessageBox.warning(self, "انتخاب فایل", "فعلاً برای جلوگیری از تدوین اشتباه، هر بار یک ویدئوی خام در پوشه خام قرار دهید.")
+        source_value = self.source_choice.currentData()
+        if not source_value:
+            QMessageBox.information(self, "ویدئوی خام موجود نیست", "ابتدا ویدئوی خام را اضافه و انتخاب کنید.")
             return
         python = self.root / "tools" / "python310" / "python.exe"
         if not python.is_file():
             python = Path(sys.executable)
-        command = [str(python), str(self.root / "scripts" / "run_pipeline.py"), "--input", str(sources[0])]
+        command = [str(python), str(self.root / "scripts" / "run_pipeline.py"), "--input", str(source_value)]
         if self.reference_choice.currentData():
             command.extend(["--reference", self.reference_choice.currentData()])
         if self.profile_choice.currentIndex() == 3:
