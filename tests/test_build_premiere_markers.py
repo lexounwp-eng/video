@@ -1,0 +1,100 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_premiere_markers import build_markers, write_tsv
+
+
+class PremiereMarkerTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {
+            "source_duration": 5.0,
+            "segments": [
+                {
+                    "segment": 1, "source_in": 0.0, "source_out": 2.5,
+                    "transcript_text": "Opening statement",
+                    "decision": "REVIEW", "requires_human_review": True,
+                    "pause_review_candidates": [{
+                        "start": 1.0, "end": 1.8, "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                        "requires_human_review": True, "reason": "Detected silence"
+                    }],
+                    "speech_pause_candidates": [{
+                        "start": 2.0, "end": 2.4, "suggested_action": "KEEP_OR_REVIEW",
+                        "requires_human_review": True, "review_hint": "Natural pause"
+                    }],
+                },
+                {
+                    "segment": 2, "source_in": 2.5, "source_out": 5.0,
+                    "transcript_text": "Closing statement",
+                    "decision": "REVIEW", "requires_human_review": True,
+                    "pause_review_candidates": [],
+                    "speech_pause_candidates": [{
+                        "start": 3.0, "end": 4.0, "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                        "requires_human_review": True, "review_hint": "Long pause"
+                    }],
+                },
+            ],
+        }
+
+    def test_exports_scene_and_only_approved_for_review_candidates(self):
+        result = build_markers(self.plan)
+        self.assertEqual(result["marker_count"], 4)
+        self.assertEqual(result["automatic_edits_applied"], 0)
+        self.assertEqual([m["kind"] for m in result["markers"]],
+                         ["scene", "silence", "scene", "speech_pause"])
+        self.assertEqual(result["markers"][1]["duration"], 0.8)
+        self.assertIn("NOT approved", result["markers"][1]["comments"])
+
+    def test_writes_real_tsv_records(self):
+        result = build_markers(self.plan)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "markers.tsv"
+            write_tsv(result, output)
+            rows = output.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(len(rows[0].split("\t")), 4)
+
+    def test_rejects_gap_and_incomplete_coverage(self):
+        plan = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.6},
+        ]}
+        with self.assertRaisesRegex(ValueError, "discontinuous"):
+            build_markers(plan)
+
+    def test_rejects_unreviewed_segment(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "requires_human_review": False},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "mandatory human review"):
+            build_markers(plan)
+
+    def test_rejects_candidate_outside_its_scene(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "pause_review_candidates": [{
+                "start": 2.2, "end": 2.8, "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                "requires_human_review": True
+            }]},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "outside its scene"):
+            build_markers(plan)
+
+    def test_rejects_non_finite_timing(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_in": float("nan")},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaises(ValueError):
+            build_markers(plan)
+
+    def test_enforces_marker_limit(self):
+        with self.assertRaisesRegex(ValueError, "safety limit"):
+            build_markers(self.plan, max_markers=2)
+
+
+if __name__ == "__main__":
+    unittest.main()
