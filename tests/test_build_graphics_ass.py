@@ -64,6 +64,25 @@ class GraphicsAssTests(unittest.TestCase):
                     "callouts": [{"start": 0, "end": 1, "title": title, "body": "Body"}]
                 }, 1)
 
+    def test_rejects_overlapping_callouts_at_same_position(self):
+        callouts = [
+            {"start": 0, "end": 2, "title": "First", "body": "Body", "position": "top"},
+            {"start": 1, "end": 3, "title": "Second", "body": "Body", "position": "top"},
+        ]
+        with self.assertRaisesRegex(ValueError, "overlaps another callout"):
+            build_graphics_ass({"callouts": callouts}, 4)
+
+    def test_allows_overlapping_callouts_at_different_positions(self):
+        callouts = [
+            {"start": 0, "end": 2, "title": "First", "body": "Body", "position": "top"},
+            {"start": 1, "end": 3, "title": "Second", "body": "Body", "position": "bottom"},
+        ]
+        self.assertEqual(build_graphics_ass({"callouts": callouts}, 4).count("Dialogue:"), 8)
+
+    def test_rejects_empty_callout_list(self):
+        with self.assertRaisesRegex(ValueError, "at least one callout"):
+            build_graphics_ass({"callouts": []}, 4)
+
     def test_rejects_duration_below_ass_centisecond_precision(self):
         with self.assertRaisesRegex(ValueError, "centisecond precision"):
             build_graphics_ass({
