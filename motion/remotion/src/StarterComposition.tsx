@@ -1,3 +1,4 @@
+import type { FC } from "react";
 import {
   AbsoluteFill,
   Easing,
@@ -5,7 +6,7 @@ import {
   useCurrentFrame,
 } from "remotion";
 
-export const StarterComposition: React.FC = () => {
+export const StarterComposition: FC = () => {
   const frame = useCurrentFrame();
   const reveal = interpolate(frame, [0, 24], [0, 1], {
     easing: Easing.out(Easing.cubic),

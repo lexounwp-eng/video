@@ -1,7 +1,8 @@
+import type { FC } from "react";
 import { Composition } from "remotion";
 import { StarterComposition } from "./StarterComposition";
 
-export const RemotionRoot: React.FC = () => (
+export const RemotionRoot: FC = () => (
   <Composition
     id="Starter"
     component={StarterComposition}
