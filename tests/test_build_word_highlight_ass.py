@@ -30,7 +30,7 @@ class WordHighlightAssTests(unittest.TestCase):
             {"start": 0.4, "end": 0.6, "word": " six"},
             {"start": 0.6, "end": 0.8, "word": " ten"},
         ]}]}
-        output = build_ass(payload, max_chars=7)
+        output = build_ass(payload, max_chars=8)
         dialogues = [line for line in output.splitlines() if line.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 4)
         self.assertIn("one", dialogues[0])
