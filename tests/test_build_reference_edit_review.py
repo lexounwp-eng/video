@@ -467,7 +467,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
             {**self.plan["segments"][0], "source_in": 10 ** 1000},
             self.plan["segments"][1],
         ]}
-        with self.assertRaisesRegex(ValueError, "Segment source_in must be a finite number"):
+        with self.assertRaisesRegex(ValueError, "Edit-plan segment 1 has invalid timing"):
             build_review(plan, self.rhythm, self.visual)
 
     def test_rejects_string_or_boolean_source_duration(self):
