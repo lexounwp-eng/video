@@ -157,11 +157,13 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
     if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
         raise ValueError("Source media metadata is invalid.")
     pixel_aspect_ratio = media.get("pixel_aspect_ratio", "square")
-    if pixel_aspect_ratio not in set(PIXEL_ASPECT_RATIOS.values()):
+    if not isinstance(pixel_aspect_ratio, str) or pixel_aspect_ratio not in set(PIXEL_ASPECT_RATIOS.values()):
         raise ValueError("Source pixel aspect ratio is not supported for XMEML export.")
     anamorphic = media.get("anamorphic", pixel_aspect_ratio != "square")
     field_dominance = media.get("field_dominance", "none")
-    if not isinstance(anamorphic, bool) or field_dominance not in ("none", "upper", "lower"):
+    if (not isinstance(anamorphic, bool)
+            or anamorphic != (pixel_aspect_ratio != "square")
+            or field_dominance not in ("none", "upper", "lower")):
         raise ValueError("Source pixel or field-dominance metadata is invalid.")
     has_audio = media.get("has_audio")
     if not isinstance(has_audio, bool):
