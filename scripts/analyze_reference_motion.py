@@ -248,8 +248,9 @@ def main() -> int:
         return 2
     output.mkdir(parents=True, exist_ok=True)
     results = []
-    for video in videos:
+    for index, video in enumerate(videos, start=1):
         print(f"Analyzing reference: {video.name}", flush=True)
+        print("KAVEH_PROGRESS:" + json.dumps({"event": "reference_progress", "completed": index - 1, "total": len(videos), "file": video.name}, ensure_ascii=False), flush=True)
         try:
             report = analyze_reference(video, ffmpeg, ffprobe, max(0.2, min(args.sample_fps, 12.0)))
             report["status"] = "completed"
@@ -258,6 +259,7 @@ def main() -> int:
         destination = output / f"{video.stem}_motion_analysis.json"
         destination.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         results.append({"file": video.name, "status": report["status"], "report": destination.name})
+        print("KAVEH_PROGRESS:" + json.dumps({"event": "reference_progress", "completed": index, "total": len(videos), "file": video.name}, ensure_ascii=False), flush=True)
     summary = {
         "references_analyzed": len(results),
         "results": results,
