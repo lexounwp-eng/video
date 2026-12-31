@@ -558,6 +558,7 @@ def main() -> int:
         "--source", str(source),
         "--workspace", str(workspace),
         "--run-started-at", str(run_started_at),
+        "--profile", args.profile, "--width", str(args.width), "--height", str(args.height),
     ]
     if args.skip_analysis:
         delivery_manifest.append("--skip-analysis")
