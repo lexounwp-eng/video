@@ -326,6 +326,41 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         })
     if abs(previous_end - source_duration) > 0.05:
         raise ValueError("Edit-plan segments do not cover the complete source duration.")
+    # Suggest alternate source shots only when another source scene matches
+    # the same reference scene more strongly. This is review metadata, not a reorder.
+    candidates_by_reference = {}
+    for source_row in rows:
+        for candidate in source_row["closest_reference_scenes"]:
+            similarity = candidate.get("visual_similarity")
+            if similarity is None:
+                continue
+            candidates_by_reference.setdefault(candidate["reference_scene"], []).append({
+                "source_scene": source_row["source_scene"],
+                "source_in": source_row["source_in"],
+                "source_out": source_row["source_out"],
+                "visual_similarity": similarity,
+            })
+    for source_row in rows:
+        best = source_row["closest_reference_scenes"][0] if source_row["closest_reference_scenes"] else None
+        alternatives = []
+        if best is not None and best.get("visual_similarity") is not None:
+            for candidate in candidates_by_reference.get(best["reference_scene"], []):
+                if (candidate["source_scene"] != source_row["source_scene"]
+                        and candidate["visual_similarity"] > best["visual_similarity"]):
+                    alternatives.append({
+                        **candidate,
+                        "proposal_type": "alternate_source_shot_review",
+                        "reference_scene": best["reference_scene"],
+                        "confidence": round(min(0.99, candidate["visual_similarity"]), 2),
+                        "reason": "Another source scene has a stronger visual match to the same reference scene; verify narrative and continuity before substitution.",
+                        "requires_human_approval": True,
+                        "applied": False,
+                        "preserves_source_order": True,
+                    })
+        source_row["alternate_shot_proposals"] = sorted(
+            alternatives, key=lambda item: (-item["visual_similarity"], item["source_scene"])
+        )
+
     expected = set(range(1, len(segments) + 1))
     if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
         raise ValueError("Review report scene coverage does not exactly match the edit plan.")
@@ -437,6 +472,14 @@ def build_html(report: dict, output_path: Path) -> str:
             f' · {html.escape(item["reason"])}</li>'
             for item in scene.get("edit_proposals", [])
         ) or "<li>No trim proposals; retain source interval.</li>"
+        alternate_shots = "".join(
+            f'<li>Source scene {item["source_scene"]} · {item["source_in"]:.2f}–{item["source_out"]:.2f}s'
+            f' · reference scene {item["reference_scene"]}'
+            f' · similarity {item["visual_similarity"]:.1%}'
+            f' · confidence {item["confidence"]:.0%}'
+            f' · {html.escape(item["reason"])}</li>'
+            for item in scene.get("alternate_shot_proposals", [])
+        ) or "<li>No stronger same-reference alternative found.</li>"
         pauses = "".join(
             f'<li>{float(pause["start"]):.2f}–{float(pause["end"]):.2f}s'
             f' · {html.escape(str(pause.get("suggested_action", "REVIEW")))}</li>'
@@ -459,7 +502,7 @@ def build_html(report: dict, output_path: Path) -> str:
                 for pair in scene["sequence_alignment"]
             ) + '</p>' + 
             f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>' +
-            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul><b>Non-destructive edit proposals</b><ul>{proposals}</ul></section></div>' +
+            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul><b>Non-destructive edit proposals</b><ul>{proposals}</ul><b>Alternative source shots</b><ul>{alternate_shots}</ul></section></div>' +
             '</article>'
         )
     limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])

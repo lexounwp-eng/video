@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -98,6 +99,27 @@ class ReferenceEditReviewTests(unittest.TestCase):
     def test_does_not_propose_trim_for_keep_or_review_pause(self):
         report = build_review(self.plan, self.rhythm, self.visual)
         self.assertEqual(report["scenes"][0]["edit_proposals"], [])
+
+    def test_suggests_stronger_alternate_source_shot_without_reordering(self):
+        visual = {**self.visual, "matches": [
+            self.visual["matches"][0],
+            {"source_scene": 2, "closest_reference_scenes": [
+                {"reference_scene": 3, "reference_timestamp": 1.2, "distance": 0.02,
+                 "visual_similarity": 0.98, "distance_breakdown": None, "reference_file": "ref.jpg"}
+            ]},
+        ]}
+        report = build_review(self.plan, self.rhythm, visual)
+        proposals = report["scenes"][0]["alternate_shot_proposals"]
+        self.assertEqual(len(proposals), 1)
+        self.assertEqual(proposals[0]["source_scene"], 2)
+        self.assertEqual(proposals[0]["reference_scene"], 3)
+        self.assertTrue(proposals[0]["requires_human_approval"])
+        self.assertFalse(proposals[0]["applied"])
+        self.assertTrue(proposals[0]["preserves_source_order"])
+        self.assertEqual([row["source_scene"] for row in report["scenes"]], [1, 2])
+        rendered = build_html(report, Path("review.html"))
+        self.assertIn("Alternative source shots", rendered)
+        self.assertIn("Source scene 2", rendered)
 
     def test_summary_exposes_deterministic_priority_queue(self):
         report = build_review(self.plan, self.rhythm, self.visual)
