@@ -8,8 +8,8 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from export_premiere_xml import (build_xmeml, parse_field_dominance,
-                                    parse_pixel_aspect_ratio, xmeml_rate)
+from export_premiere_xml import (build_xmeml, parse_field_dominance, parse_pixel_aspect_ratio,
+                                    probe_media, xmeml_rate)
 from validate_premiere_xml import (probe_source_audio_info, probe_source_has_audio,
                                    validate_audio_format, validate_audio_presence, validate_xmeml)
 
@@ -34,6 +34,33 @@ class PremiereXmemlTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_probe_media_preserves_pixel_aspect_and_field_order(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
+            '"duration":"4.0","width":720,"height":576,'
+            '"sample_aspect_ratio":"16:15","field_order":"bb"},'
+            '{"codec_type":"audio","channels":2,"sample_rate":"48000"}],'
+            '"format":{"duration":"4.0"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            media = probe_media(self.source)
+        self.assertEqual(media["field_dominance"], "lower")
+        self.assertEqual(media["pixel_aspect_ratio"], "PAL-CCIR-601")
+        self.assertTrue(media["anamorphic"])
+
+    def test_probe_media_rejects_unrepresentable_source_pixel_aspect(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
+            '"duration":"4.0","width":1920,"height":1080,'
+            '"sample_aspect_ratio":"40:33","field_order":"progressive"}],'
+            '"format":{"duration":"4.0"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "Unsupported source pixel aspect ratio"):
+                probe_media(self.source)
 
     def test_pixel_aspect_ratio_parser_normalizes_supported_ratios(self):
         self.assertEqual(parse_pixel_aspect_ratio("1:1"), ("square", False))
