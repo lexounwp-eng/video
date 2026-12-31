@@ -1,5 +1,6 @@
 import json
 import unittest
+import unittest.mock
 from pathlib import Path
 import sys
 
@@ -15,9 +16,9 @@ class FfmpegProgressTests(unittest.TestCase):
 
         process = unittest.mock.Mock()
         process.stdout = iter([
-            "out_time_us=2500000\\n",
-            "out_time_us=7500000\\n",
-            "progress=end\\n",
+            "out_time_us=2500000\n",
+            "out_time_us=7500000\n",
+            "progress=end\n",
         ])
         process.wait.return_value = 0
         popen.return_value = process
@@ -85,7 +86,7 @@ Dialogue: 0,0:00:00.40,0:00:00.90,Default,,0,0,0,,World
         self.assertTrue(any("after the source duration" in error for error in validate_ass_file(self.path, 0.5)))
 
     def test_rejects_empty_ass_file(self):
-        self.path.write_text("[Events]\\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\\n", encoding="utf-8")
+        self.path.write_text("[Events]\\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n", encoding="utf-8")
         self.assertTrue(any("no Dialogue" in error for error in validate_ass_file(self.path, 1.0)))
 
 
@@ -115,7 +116,7 @@ Dialogue: 2,0:00:00.00,0:00:01.00,Default,,0,0,0,,Callout
                             for error in validate_graphics_ass_file(self.path, 0.5)))
 
     def test_rejects_graphics_ass_without_events(self):
-        self.path.write_text("[Events]\\n", encoding="utf-8")
+        self.path.write_text("[Events]\n", encoding="utf-8")
         self.assertTrue(any("no Dialogue" in error
                             for error in validate_graphics_ass_file(self.path, 2.0)))
 
