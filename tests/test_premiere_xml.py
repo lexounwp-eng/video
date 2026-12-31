@@ -201,6 +201,26 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(root.findtext("./sequence/media/audio/numOutputChannels"), "2")
         self.assertEqual(root.findtext("./sequence/media/audio/format/samplecharacteristics/samplerate"), "44100")
 
+
+    def test_preflight_rejects_non_decimal_dimensions_and_invalid_rate_flags(self):
+        mutations = (
+            ("./sequence/media/video/format/samplecharacteristics/width", "1_920", "dimensions"),
+            ("./sequence/media/video/format/samplecharacteristics/height", "1080.0", "dimensions"),
+            ("./sequence/rate/timebase", "25.0", "frame rate"),
+            ("./sequence/rate/ntsc", "MAYBE", "frame rate"),
+        )
+        for target, value, message in mutations:
+            with self.subTest(target=target, value=value):
+                self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
+                tree = ET.parse(self.output)
+                node = tree.find(target)
+                if node is None:
+                    self.fail(f"Missing expected XML node: {target}")
+                node.text = value
+                tree.write(self.output, encoding="utf-8", xml_declaration=True)
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_xmeml(self.output)
+
     def test_preflight_rejects_unlinked_audio_channel(self):
         self.output.write_text(build_xmeml(self.plan, self.source, self.media), encoding="utf-8")
         tree = ET.parse(self.output)

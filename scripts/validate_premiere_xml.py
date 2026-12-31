@@ -15,14 +15,27 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 
+def _positive_xml_int(value: str | None, message: str) -> int:
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
+        raise ValueError(message)
+    try:
+        number = int(value)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(message) from exc
+    if number <= 0 or number > sys.maxsize:
+        raise ValueError(message)
+    return number
+
+
 def parse_rate(node: ET.Element) -> Fraction:
     try:
-        base = int(node.findtext("rate/timebase", "0"))
-        ntsc = node.findtext("rate/ntsc", "FALSE").upper() == "TRUE"
+        base = _positive_xml_int(node.findtext("rate/timebase"), "Invalid XMEML frame rate.")
+        ntsc_value = node.findtext("rate/ntsc", "FALSE")
+        if ntsc_value not in ("TRUE", "FALSE"):
+            raise ValueError("Invalid XMEML NTSC flag.")
+        ntsc = ntsc_value == "TRUE"
     except (TypeError, ValueError) as exc:
         raise ValueError("Invalid XMEML frame rate.") from exc
-    if base <= 0:
-        raise ValueError("XMEML timebase must be positive.")
     return Fraction(base * 1000, 1001) if ntsc else Fraction(base, 1)
 
 
@@ -31,10 +44,10 @@ def validate_video_characteristics(node: ET.Element, label: str) -> dict:
     if sample is None:
         raise ValueError(f"{label} video sample characteristics are missing.")
     try:
-        width = int(sample.findtext("width", "0"))
-        height = int(sample.findtext("height", "0"))
+        width = _positive_xml_int(sample.findtext("width"), f"{label} video dimensions are invalid.")
+        height = _positive_xml_int(sample.findtext("height"), f"{label} video dimensions are invalid.")
     except ValueError as exc:
-        raise ValueError(f"{label} video dimensions are invalid.") from exc
+        raise ValueError(f"{label} video dimensions must be positive integers.") from exc
     pixel_aspect = sample.findtext("pixelaspectratio", "")
     anamorphic = sample.findtext("anamorphic", "FALSE").upper()
     field = sample.findtext("fielddominance", "")
