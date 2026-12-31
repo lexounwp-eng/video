@@ -36,6 +36,24 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn("app.project.sequences.numSequences", self.source)
         self.assertIn("app.project.sequences.numSequences < 1", self.source)
 
+    def test_optionally_imports_review_marker_tsv(self):
+        self.assertIn('Optionally select the generated review markers TSV', self.source)
+        self.assertIn('sequence.markers.createMarker(markerTime)', self.source)
+        self.assertIn('marker.name = fields[2]', self.source)
+        self.assertIn('marker.comments = fields[3]', self.source)
+        self.assertIn('marker.end = markerTime + markerDuration', self.source)
+        self.assertIn('Review markers imported: ', self.source)
+
+    def test_marker_import_can_be_skipped(self):
+        self.assertIn('if (markerFile)', self.source)
+        self.assertIn('Review markers imported: " + markerCount', self.source)
+
+    def test_validates_marker_sidecar_rows_and_times(self):
+        self.assertIn('fields.length !== 4', self.source)
+        self.assertIn('!isFinite(markerTime)', self.source)
+        self.assertIn('!isFinite(markerDuration)', self.source)
+        self.assertIn('markerTime < 0 || markerDuration < 0', self.source)
+
     def test_does_not_quit_premiere_or_delete_user_files(self):
         self.assertNotIn("app.quit(", self.source)
         self.assertNotIn(".remove(", self.source)
