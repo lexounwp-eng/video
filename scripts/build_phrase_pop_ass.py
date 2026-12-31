@@ -124,12 +124,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         emphasis = item["emphasis_word"]
         # One phrase per event: animate once, not once per spoken word.
         escaped = text.replace(emphasis, r"{\c&H0000D7FF&}" + emphasis + r"{\c&H00FFFFFF&}", 1)
+        icon = "⚙" if any(word in text for word in ("تولید", "دستگاه", "سرعت")) else (
+            "✚" if any(word in text for word in ("دندان", "درمان", "پزشک", "لبخند")) else "✦"
+        )
+        icon_text = r"{\fnSegoe UI Symbol\c&H0000D7FF&}" + icon + r"{\rDefault}  "
         animation = (
             rf"{{\an2\move({width // 2},{height - 24},{width // 2},{height - 170},0,340)"
             rf"\fscx82\fscy82\t(0,340,\fscx100\fscy100)\fad(90,160)}}"
         )
         events.append(
-            f"Dialogue: 0,{start},{end},Default,,0,0,0,,{animation}{escaped}"
+            f"Dialogue: 0,{start},{end},Default,,0,0,0,,{animation}{icon_text}{escaped}"
         )
     return header + "\n".join(events) + ("\n" if events else "")
 
