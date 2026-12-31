@@ -447,7 +447,9 @@ def main() -> int:
     )
     video_stream = next((stream for stream in source_metadata.get("streams", [])
                          if stream.get("codec_type") == "video"), {})
-    source_fps = video_stream.get("avg_frame_rate") or video_stream.get("r_frame_rate") or "30/1"
+    source_fps = video_stream.get("avg_frame_rate")
+    if not source_fps or source_fps in {"0/0", "0/1"}:
+        source_fps = video_stream.get("r_frame_rate") or "30/1"
     try:
         camera_filter = build_camera_motion_filter(
             args.width, args.height, source_duration, source_fps, args.camera_motion

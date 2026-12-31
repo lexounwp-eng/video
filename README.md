@@ -124,7 +124,7 @@ Run this local check to confirm that the installed FFmpeg exposes its libass-bac
 python scripts\\validate_rtl_render.py
 ```
 
-The check creates a temporary one-frame test image and removes it afterward; it does not touch source footage. Its automated assertion confirms that subtitle pixels were rendered, not that Persian bidi order or glyph shaping is visually correct. Inspect the actual draft render on the target Windows machine before approving subtitle readability.
+The check creates a temporary one-frame test image and removes it afterward; it does not touch source footage. Its automated checks confirm visible subtitle pixels and verify right-to-left word placement by tracking the highlighted first and last words across rendered frames. Connected glyph shaping, exact DanaFaNum appearance, punctuation, and final readability still require visual inspection on the target Windows machine.
 
 
 ## Reference-derived pacing review

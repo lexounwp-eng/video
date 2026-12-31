@@ -69,10 +69,15 @@ def red_pixel_centroid_x(frame: bytes, width: int, height: int) -> float | None:
 
 def verify_rtl_word_order(ffmpeg: str, ass_path: Path) -> bool:
     width, height, fps, frame_count = 640, 360, 10, 10
+    rtl_ass_path = ass_path.with_name("rtl_direction_test.ass")
+    ass_content = ass_path.read_text(encoding="utf-8-sig")
+    ass_content = ass_content.replace("PlayResX: 1080", f"PlayResX: {width}")
+    ass_content = ass_content.replace("PlayResY: 1920", f"PlayResY: {height}")
+    rtl_ass_path.write_text(ass_content, encoding="utf-8")
     result = subprocess.run(
         [ffmpeg, "-hide_banner", "-loglevel", "error",
          "-f", "lavfi", "-i", f"color=c=black:s={width}x{height}:r={fps}:d=1",
-         "-vf", f"subtitles='{filter_path(ass_path)}'",
+         "-vf", f"subtitles='{filter_path(rtl_ass_path)}'",
          "-frames:v", str(frame_count), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         capture_output=True,
     )
@@ -81,7 +86,7 @@ def verify_rtl_word_order(ffmpeg: str, ass_path: Path) -> bool:
         detail = result.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(detail or "FFmpeg did not produce all RTL verification frames.")
     first_word_x = red_pixel_centroid_x(result.stdout[frame_size:2 * frame_size], width, height)
-    last_word_offset = 7 * frame_size
+    last_word_offset = 8 * frame_size
     last_word_x = red_pixel_centroid_x(
         result.stdout[last_word_offset:last_word_offset + frame_size], width, height
     )
