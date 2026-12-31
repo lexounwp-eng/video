@@ -209,7 +209,7 @@ def main() -> int:
             candidate = workspace / "assets" / "audio" / "sfx" / "sfx_config.json"
             sfx_config = candidate if candidate.is_file() else None
         effects = load_effects(sfx_config, workspace, duration)
-        if music is None and not effects:
+        if music is None and not effects and voice_override is None:
             if output.exists():
                 output.unlink()
             stale_report = output.with_suffix(".json")
