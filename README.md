@@ -54,7 +54,7 @@ python scripts\\transcribe_media.py --model small
 python scripts\\render_draft.py
 ```
 
-Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`. Scene midpoint thumbnails and a `keyframes.json` manifest are saved under `Out\\Analysis\\keyframes`. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. A reviewable edit plan combining scene intervals and transcript cues is saved under `Out\\Analysis\\edit_plan`; it preserves all source footage and marks every segment for human review. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
+Scene boundaries are saved as JSON under `Out\\Analysis\\scenes`. Scene midpoint thumbnails and a `keyframes.json` manifest are saved under `Out\\Analysis\\keyframes`. Audio silence intervals and volume estimates are saved under `Out\\Analysis\\audio`. A reviewable edit plan combining scene intervals, transcript cues, and detected silence overlaps is saved under `Out\\Analysis\\edit_plan`; it preserves all source footage and marks every segment for human review. Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
 
 ## Current limits
 
