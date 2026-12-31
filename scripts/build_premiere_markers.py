@@ -21,10 +21,13 @@ def _finite_number(value: object) -> float | None:
 
 def _safe_text(value: object, limit: int) -> str:
     raw = str(value if value is not None else "")
-    raw = "".join(char for char in raw if ord(char) >= 32 and not 127 <= ord(char) <= 159)
+    bidi_controls = {0x061C, 0x200E, 0x200F} | set(range(0x202A, 0x202F)) | set(range(0x2066, 0x206A))
+    raw = "".join(
+        char for char in raw
+        if ord(char) >= 32 and not 127 <= ord(char) <= 159 and ord(char) not in bidi_controls
+    )
     text = " ".join(raw.split())
     return text[:limit]
-
 def build_markers(plan: dict, *, max_markers: int = 500, reference_review: dict | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
