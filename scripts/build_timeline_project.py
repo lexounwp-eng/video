@@ -305,9 +305,11 @@ def apply_review_decisions(project: dict, payload: dict) -> dict:
         elif not isinstance(reviewed_at, str) or not reviewed_at:
             raise ValueError("Completed review decision requires a timestamp.")
         lookup[key] = item
+    matched = set()
     for track in project.get("tracks", []):
         for clip in track.get("clips", []):
-            item = lookup.get((track.get("id"), clip.get("id")))
+            key = (track.get("id"), clip.get("id"))
+            item = lookup.get(key)
             if item and clip.get("requires_human_review") is True:
                 for timing_key in ("source_in_frame", "source_out_frame",
                                    "timeline_in_frame", "timeline_out_frame"):
@@ -317,6 +319,9 @@ def apply_review_decisions(project: dict, payload: dict) -> dict:
                 clip["reviewed_at"] = item["reviewed_at"]
                 clip["review_note"] = item["note"].strip()
                 clip["applied"] = False
+                matched.add(key)
+    if matched != set(lookup):
+        raise ValueError("Review sidecar contains items that no longer exist in this timeline.")
     return project
 
 
