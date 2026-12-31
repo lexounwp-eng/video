@@ -8,43 +8,54 @@ The repository root is `E:\\AI Video Editing`:
 
 ```text
 AI Video Editing/
-├── .git/
-├── scripts/
+├── scripts/              # Analysis, transcription, rendering, pipeline runner
 ├── docs/
-├── خام/                 # Original source video (local only)
-├── رفرنس/              # Reference video (local only)
-└── Out/Analysis/        # JSON + contact-sheet images
+├── خام/                  # Original source video (local only)
+├── رفرنس/               # Reference video (local only)
+└── Out/
+    ├── Analysis/         # Metadata, contact sheets, transcript
+    └── Drafts/           # Rendered test output (local only)
 ```
 
-Video and audio formats are ignored by Git. Analysis images can be committed so they can be reviewed remotely.
+Video and audio formats are ignored by Git. Analysis images and text reports can be committed for review.
 
 ## Requirements
 
 - Python 3.10+
 - FFmpeg and ffprobe available on PATH
-- Python package `openai-whisper` for transcription
-- Adobe Premiere Pro / After Effects for manual refinement (automated project generation is not implemented yet)
+- Python package `openai-whisper`
+- FFmpeg build with libass support for burned-in subtitles
 
-## Run analysis
+## One-command test
 
 From CMD:
 
 ```cmd
 cd /d "E:\\AI Video Editing"
-python scripts\\analyze_media.py
+python scripts\\run_pipeline.py
 ```
 
-## Run Persian transcription
+This runs media inventory, Persian transcription with Whisper `small`, and a full-length vertical draft with burned-in subtitles. First use may download Whisper model weights. The source video is never overwritten and video/audio files remain local.
+
+Useful alternatives:
 
 ```cmd
-cd /d "E:\\AI Video Editing"
-python scripts\\transcribe_media.py
+python scripts\\run_pipeline.py --model base
+python scripts\\run_pipeline.py --skip-analysis
+python scripts\\run_pipeline.py --skip-render
+python scripts\\run_pipeline.py --input "E:\\path\\to\\source.mp4"
 ```
 
-The default Whisper model is `small`; the first run may download model weights. Outputs are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Use `--model base` for a quicker preliminary run.
+## Individual stages
 
-## Current status
+```cmd
+python scripts\\analyze_media.py
+python scripts\\transcribe_media.py --model small
+python scripts\\render_draft.py
+```
 
-Media metadata and contact-sheet generation are implemented. Local Whisper transcription is implemented. Automatic reference matching, edit-decision-list generation, draft rendering, and Adobe project generation are still future stages and must be tested before being described as automatic.
+Transcription files are saved under `Out\\Analysis\\transcript` as JSON, SRT, and TXT. Draft MP4 and its verification report are saved under `Out\\Drafts`.
 
-See [docs/WORKFLOW.md](docs/WORKFLOW.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Current limits
+
+The first draft applies a vertical crop and readable subtitles. It does not yet reproduce the reference's animated graphics, dynamic word highlighting, music design, or exact cut pattern. Automatic reference matching, EDL generation, and editable Premiere/After Effects project generation remain future stages. Review the Persian transcript before judging the render.
