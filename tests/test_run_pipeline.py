@@ -40,6 +40,12 @@ class PipelineReferenceTests(unittest.TestCase):
 
 
 class PipelinePreflightOrderTests(unittest.TestCase):
+    def test_graphics_config_path_is_validated_before_analysis(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        graphics_check = source.index('if graphics_config is not None and not graphics_config.is_file():')
+        inventory = source.index('run_step("Media inventory", analyze)')
+        self.assertLess(graphics_check, inventory)
+
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
         reference_check = source.index('reference = find_reference(workspace / "رفرنس", args.reference)')
