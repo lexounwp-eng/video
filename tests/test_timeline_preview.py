@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from timeline_preview import (
     build_preview_proxy_arguments, resolve_preview_clip, resolve_preview_frame,
+    resolve_preview_sequence,
 )
 
 
@@ -86,6 +87,69 @@ class TimelinePreviewTests(unittest.TestCase):
     def test_preview_proxy_rejects_invalid_timing(self):
         with self.assertRaises(ValueError):
             build_preview_proxy_arguments("source.mp4", "proxy.mp4", Fraction(0), Fraction(0))
+
+
+    def test_resolves_complete_sequence_in_timeline_order_and_linked_audio(self):
+        project = {
+            "schema": "kaveh-video-timeline", "schema_version": 1,
+            "project": {"duration_frames": 100,
+                        "frame_rate": {"numerator": 25, "denominator": 1}},
+            "sources": [{"id": "source-1", "kind": "video", "path": "raw.mp4"}],
+            "tracks": [
+                {"id": "V1", "clips": [
+                    {"id": "b", "source_ref": "source-1", "source_in_frame": 50,
+                     "source_out_frame": 100, "timeline_in_frame": 50,
+                     "timeline_out_frame": 100, "duration_frames": 50},
+                    {"id": "a", "source_ref": "source-1", "source_in_frame": 0,
+                     "source_out_frame": 50, "timeline_in_frame": 0,
+                     "timeline_out_frame": 50, "duration_frames": 50},
+                ]},
+                {"id": "A1", "clips": [
+                    {"id": "audio-a", "source_ref": "source-1", "linked_video_id": "a",
+                     "source_in_frame": 0, "source_out_frame": 50,
+                     "timeline_in_frame": 0, "timeline_out_frame": 50,
+                     "duration_frames": 50, "gain_db": -3.0,
+                     "fade_in_frames": 0, "fade_out_frames": 0},
+                    {"id": "audio-b", "source_ref": "source-1", "linked_video_id": "b",
+                     "source_in_frame": 50, "source_out_frame": 100,
+                     "timeline_in_frame": 50, "timeline_out_frame": 100,
+                     "duration_frames": 50, "gain_db": 0.0,
+                     "fade_in_frames": 0, "fade_out_frames": 0},
+                ]},
+            ],
+        }
+        result = resolve_preview_sequence(project)
+        self.assertEqual([item["clip_id"] for item in result["segments"]], ["a", "b"])
+        self.assertEqual(result["duration_seconds"], Fraction(4, 1))
+        self.assertTrue(result["has_audio"])
+        self.assertEqual(result["segments"][0]["gain_db"], -3.0)
+
+    def test_sequence_rejects_gaps_and_unlinked_audio(self):
+        import copy
+        project = {
+            "schema": "kaveh-video-timeline", "schema_version": 1,
+            "project": {"duration_frames": 100,
+                        "frame_rate": {"numerator": 25, "denominator": 1}},
+            "sources": [{"id": "source-1", "kind": "video", "path": "raw.mp4"}],
+            "tracks": [{"id": "V1", "clips": [
+                {"id": "a", "source_ref": "source-1", "source_in_frame": 0,
+                 "source_out_frame": 50, "timeline_in_frame": 0,
+                 "timeline_out_frame": 50, "duration_frames": 50},
+                {"id": "b", "source_ref": "source-1", "source_in_frame": 50,
+                 "source_out_frame": 100, "timeline_in_frame": 50,
+                 "timeline_out_frame": 100, "duration_frames": 50},
+            ]}, {"id": "A1", "clips": []}],
+        }
+        broken = copy.deepcopy(project)
+        broken["tracks"][0]["clips"][1]["timeline_in_frame"] = 51
+        with self.assertRaisesRegex(ValueError, "continuous"):
+            resolve_preview_sequence(broken)
+        broken_audio = copy.deepcopy(project)
+        broken_audio["tracks"][1]["clips"] = [{
+            "id": "bad-audio", "linked_video_id": "missing",
+        }]
+        with self.assertRaisesRegex(ValueError, "valid audio link"):
+            resolve_preview_sequence(broken_audio)
 
     def test_rejects_inconsistent_clip_duration(self):
         invalid = __import__("copy").deepcopy(self.project)

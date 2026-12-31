@@ -105,3 +105,125 @@ def build_preview_proxy_arguments(source: str, output: str, start_seconds: Fract
         "-movflags", "+faststart",
         "-y", output,
     ]
+
+
+def resolve_preview_sequence(project: dict) -> dict:
+    """Resolve a continuous V1 sequence and its exactly linked A1 source-audio clips."""
+    if not isinstance(project, dict) or project.get("schema") != "kaveh-video-timeline":
+        raise ValueError("Unsupported timeline project.")
+    if project.get("schema_version") != 1:
+        raise ValueError("Unsupported timeline schema version.")
+    settings = project.get("project")
+    if not isinstance(settings, dict):
+        raise ValueError("Timeline project metadata is missing.")
+    duration = settings.get("duration_frames")
+    rate = settings.get("frame_rate")
+    if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+        raise ValueError("Timeline duration is invalid.")
+    if not isinstance(rate, dict):
+        raise ValueError("Timeline frame rate is missing.")
+    numerator, denominator = rate.get("numerator"), rate.get("denominator")
+    if (isinstance(numerator, bool) or not isinstance(numerator, int)
+            or isinstance(denominator, bool) or not isinstance(denominator, int)
+            or numerator <= 0 or denominator <= 0):
+        raise ValueError("Timeline frame rate is invalid.")
+    frame_rate = Fraction(numerator, denominator)
+    sources = project.get("sources")
+    tracks = project.get("tracks")
+    if not isinstance(sources, list) or not isinstance(tracks, list):
+        raise ValueError("Timeline sources or tracks are invalid.")
+    source_by_id = {}
+    for source in sources:
+        if not isinstance(source, dict) or not isinstance(source.get("id"), str):
+            raise ValueError("Timeline source entry is invalid.")
+        if source["id"] in source_by_id:
+            raise ValueError("Timeline source IDs must be unique.")
+        if source.get("kind") != "video" or not isinstance(source.get("path"), str) or not source["path"]:
+            raise ValueError("Timeline preview currently requires valid video source paths.")
+        source_by_id[source["id"]] = source
+    tracks_by_id = {}
+    for track in tracks:
+        if not isinstance(track, dict) or not isinstance(track.get("id"), str):
+            raise ValueError("Timeline track entry is invalid.")
+        if track["id"] in tracks_by_id:
+            raise ValueError("Timeline track IDs must be unique.")
+        tracks_by_id[track["id"]] = track
+    video_track = tracks_by_id.get("V1")
+    audio_track = tracks_by_id.get("A1")
+    if not isinstance(video_track, dict) or not isinstance(video_track.get("clips"), list):
+        raise ValueError("Video track V1 is missing.")
+    video_clips = video_track["clips"]
+    if not video_clips or any(not isinstance(clip, dict) for clip in video_clips):
+        raise ValueError("Video track V1 contains no valid clips.")
+    ordered = sorted(video_clips, key=lambda clip: clip.get("timeline_in_frame", -1))
+    seen_ids = set()
+    cursor = 0
+    segments = []
+    for clip in ordered:
+        clip_id = clip.get("id")
+        source_ref = clip.get("source_ref")
+        source_start, source_end = clip.get("source_in_frame"), clip.get("source_out_frame")
+        timeline_start = clip.get("timeline_in_frame")
+        timeline_end = clip.get("timeline_out_frame")
+        values = (source_start, source_end, timeline_start, timeline_end)
+        if (not isinstance(clip_id, str) or not clip_id or clip_id in seen_ids
+                or any(isinstance(value, bool) or not isinstance(value, int) for value in values)
+                or source_start < 0 or source_end <= source_start
+                or timeline_start != cursor or timeline_end - timeline_start != source_end - source_start
+                or timeline_end > duration or clip.get("duration_frames") != source_end - source_start
+                or source_ref not in source_by_id):
+            raise ValueError("V1 clips must have unique IDs, valid sources, and continuous frame-accurate ranges.")
+        seen_ids.add(clip_id)
+        source = source_by_id[source_ref]
+        segments.append({
+            "clip_id": clip_id,
+            "source_ref": source_ref,
+            "source_path": source["path"],
+            "source_in_frame": source_start,
+            "source_out_frame": source_end,
+            "timeline_in_frame": timeline_start,
+            "timeline_out_frame": timeline_end,
+            "duration_frames": source_end - source_start,
+            "source_start_seconds": Fraction(source_start, 1) / frame_rate,
+            "duration_seconds": Fraction(source_end - source_start, 1) / frame_rate,
+        })
+        cursor = timeline_end
+    if cursor != duration:
+        raise ValueError("V1 must cover the complete project duration without gaps.")
+    audio_clips = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
+    if not isinstance(audio_clips, list):
+        raise ValueError("A1 audio clips are invalid.")
+    audio_by_video = {}
+    for audio in audio_clips:
+        if not isinstance(audio, dict):
+            raise ValueError("A1 contains an invalid audio clip.")
+        linked = audio.get("linked_video_id")
+        if linked not in seen_ids or linked in audio_by_video:
+            raise ValueError("A1 must contain at most one valid audio link per V1 clip.")
+        audio_by_video[linked] = audio
+    if audio_by_video and set(audio_by_video) != seen_ids:
+        raise ValueError("A1 must cover every V1 clip when original audio is present.")
+    for segment in segments:
+        audio = audio_by_video.get(segment["clip_id"])
+        if audio is not None:
+            for key in ("source_ref", "source_in_frame", "source_out_frame",
+                        "timeline_in_frame", "timeline_out_frame", "duration_frames"):
+                if audio.get(key) != (segment["source_ref"] if key == "source_ref"
+                                      else segment[key]):
+                    raise ValueError("A1 audio clip is not frame-aligned with its linked V1 clip.")
+            segment["has_audio"] = True
+            segment["gain_db"] = audio.get("gain_db", 0.0)
+            segment["fade_in_frames"] = audio.get("fade_in_frames", 0)
+            segment["fade_out_frames"] = audio.get("fade_out_frames", 0)
+        else:
+            segment["has_audio"] = False
+            segment["gain_db"] = 0.0
+            segment["fade_in_frames"] = 0
+            segment["fade_out_frames"] = 0
+    return {
+        "frame_rate": frame_rate,
+        "duration_frames": duration,
+        "duration_seconds": Fraction(duration, 1) / frame_rate,
+        "segments": segments,
+        "has_audio": bool(audio_by_video),
+    }
