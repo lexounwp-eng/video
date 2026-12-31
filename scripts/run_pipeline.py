@@ -257,6 +257,7 @@ def main() -> int:
             reference_brief_command = [
                 python, str(workspace / "scripts" / "build_reference_brief.py"),
                 "--report-dir", str(reference_motion_dir),
+                "--reference-folder", str(reference_folder),
                 "--json-output", str(reference_brief_json),
                 "--markdown-output", str(reference_brief_markdown),
             ]
