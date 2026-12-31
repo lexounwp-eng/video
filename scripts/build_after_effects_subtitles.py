@@ -127,6 +127,11 @@ def build_after_effects_script(
     var preferredFont = {font_js};
     var fontSize = {font_size};
 
+    var projectFile = new File(outputPath);
+    if (projectFile.exists) {{
+        alert("The destination project already exists; it will not be overwritten:\\n" + outputPath);
+        return;
+    }}
     if (!confirm("Create a new After Effects project with " + cues.length +
                  " editable Persian subtitle layers?\\n\\nSave any currently open project first.")) {{
         return;
@@ -205,10 +210,6 @@ def build_after_effects_script(
             layer.label = 9;
         }}
 
-        var projectFile = new File(outputPath);
-        if (projectFile.exists) {{
-            throw new Error("The destination project already exists; refusing to overwrite it: " + outputPath);
-        }}
         app.project.save(projectFile);
         if (!projectFile.exists || projectFile.length <= 0) {{
             throw new Error("After Effects did not create a verifiable project file.");
