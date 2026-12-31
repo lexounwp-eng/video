@@ -73,6 +73,10 @@ class DeliveryManifestTests(unittest.TestCase):
             "Out/Analysis/edit_plan/source_premiere_markers.json",
         )
         self.assertEqual(artifacts["Premiere review marker sidecar (TSV)"]["status"], "missing")
+        self.assertTrue(artifacts["Premiere review marker sidecar (TSV)"]["required"])
+        self.assertTrue(artifacts["Premiere review marker report (JSON)"]["required"])
+        self.assertIn("Premiere review marker sidecar (TSV)", manifest["required_missing"])
+        self.assertIn("Premiere review marker report (JSON)", manifest["required_missing"])
 
     def test_graphics_are_not_requested_when_render_is_skipped(self):
         manifest = build_manifest(
