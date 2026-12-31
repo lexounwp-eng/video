@@ -95,9 +95,11 @@ def add_sample_characteristics(parent: ET.Element, media: dict) -> None:
     add_rate(sample, media["rate"])
     ET.SubElement(sample, "width").text = str(media["width"])
     ET.SubElement(sample, "height").text = str(media["height"])
-    ET.SubElement(sample, "anamorphic").text = "TRUE" if media["anamorphic"] else "FALSE"
-    ET.SubElement(sample, "pixelaspectratio").text = media["pixel_aspect_ratio"]
-    ET.SubElement(sample, "fielddominance").text = media["field_dominance"]
+    pixel_aspect_ratio = media.get("pixel_aspect_ratio", "square")
+    anamorphic = media.get("anamorphic", pixel_aspect_ratio != "square")
+    ET.SubElement(sample, "anamorphic").text = "TRUE" if anamorphic else "FALSE"
+    ET.SubElement(sample, "pixelaspectratio").text = pixel_aspect_ratio
+    ET.SubElement(sample, "fielddominance").text = media.get("field_dominance", "none")
 
 
 def probe_media(source: Path) -> dict:
