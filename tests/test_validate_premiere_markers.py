@@ -87,6 +87,12 @@ class PremiereMarkerValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly four fields"):
             validate_marker_sidecars(self.report, self.tsv, 4.0)
 
+    def test_rejects_non_string_marker_kind(self):
+        self.data["markers"][0]["kind"] = []
+        self.write()
+        with self.assertRaisesRegex(ValueError, "invalid kind"):
+            validate_marker_sidecars(self.report, self.tsv, 4.0)
+
     def test_rejects_invalid_marker_kind(self):
         self.data["markers"][0]["kind"] = "cut"
         self.write()
