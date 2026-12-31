@@ -189,15 +189,26 @@
                     throw new Error("Premiere's marker count does not match the requested import.");
                 }
             } catch (markerImportError) {
+                var rollbackFailures = 0;
                 for (var rollbackIndex = createdMarkers.length - 1; rollbackIndex >= 0; rollbackIndex--) {
                     try {
-                        sequence.markers.deleteMarker(createdMarkers[rollbackIndex]);
+                        if (sequence.markers.deleteMarker(createdMarkers[rollbackIndex]) === false) {
+                            rollbackFailures++;
+                        }
                     } catch (rollbackError) {
-                        // Keep attempting to remove the remaining markers created by this import.
+                        rollbackFailures++;
                     }
                 }
                 markerCount = 0;
-                fail("The project was created, but marker import failed and created markers were rolled back where possible. " +
+                var rollbackVerified = sequence.markers.numMarkers === markerCountBefore;
+                if (!rollbackVerified) {
+                    rollbackFailures++;
+                }
+                fail("The project was created, but marker import failed. " +
+                    (rollbackFailures === 0
+                        ? "All newly created markers were removed and the original marker count was restored. "
+                        : "WARNING: marker rollback could not be fully verified; " + rollbackFailures +
+                          " rollback check(s) failed. Inspect the sequence markers manually. ") +
                     markerImportError.toString());
                 return;
             }
