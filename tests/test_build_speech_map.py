@@ -51,6 +51,29 @@ class SpeechMapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_speech_map(self.transcript, self.audio, float("nan"))
 
+    def test_reports_audio_free_source_without_claiming_silence_detection(self):
+        audio = {"duration_seconds": 7.0, "has_audio": False, "silence_intervals": []}
+        report = build_speech_map(self.transcript, audio, 7.0)
+        self.assertFalse(report["has_audio"])
+        self.assertTrue(all(pause["silence_overlap_seconds"] == 0 for pause in report["pause_candidates"]))
+
+    def test_rejects_non_boolean_audio_presence(self):
+        audio = {**self.audio, "has_audio": "false"}
+        with self.assertRaisesRegex(ValueError, "has_audio must be a boolean"):
+            build_speech_map(self.transcript, audio, 7.0)
+
+    def test_rejects_silence_intervals_in_audio_free_report(self):
+        audio = {"duration_seconds": 7.0, "has_audio": False,
+                 "silence_intervals": [{"start": 1.0, "end": 2.0}]}
+        with self.assertRaisesRegex(ValueError, "Audio-free reports"):
+            build_speech_map(self.transcript, audio, 7.0)
+
+    def test_rejects_non_object_reports(self):
+        with self.assertRaisesRegex(ValueError, "Transcript report"):
+            build_speech_map([], self.audio, 7.0)
+        with self.assertRaisesRegex(ValueError, "Audio report"):
+            build_speech_map(self.transcript, [], 7.0)
+
 
 if __name__ == "__main__":
     unittest.main()
