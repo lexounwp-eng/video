@@ -344,8 +344,69 @@ def adjust_timeline_cut(project: dict, clip_id: str, edge: str, delta_frames: in
         raise ValueError("Video track V1 is missing or invalid.")
     video = sorted(video_track["clips"], key=lambda clip: clip.get("timeline_in_frame", -1)
                    if isinstance(clip, dict) else -1)
-    if any(not isinstance(clip, dict) for clip in video):
+    if not video or any(not isinstance(clip, dict) for clip in video):
         raise ValueError("Video track contains an invalid clip.")
+    project_info = project.get("project")
+    duration = project_info.get("duration_frames") if isinstance(project_info, dict) else None
+    if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+        raise ValueError("Timeline duration is invalid.")
+    cursor = 0
+    seen_ids = set()
+    source_ranges = []
+    for number, clip in enumerate(video, 1):
+        clip_id_value = clip.get("id")
+        source_start, source_end = clip.get("source_in_frame"), clip.get("source_out_frame")
+        timeline_start, timeline_end = clip.get("timeline_in_frame"), clip.get("timeline_out_frame")
+        values = (source_start, source_end, timeline_start, timeline_end)
+        if (not isinstance(clip_id_value, str) or not clip_id_value or clip_id_value in seen_ids
+                or any(isinstance(value, bool) or not isinstance(value, int) for value in values)
+                or source_start < 0 or source_end <= source_start or source_end > duration
+                or timeline_start != cursor or timeline_end <= timeline_start
+                or timeline_end - timeline_start != source_end - source_start
+                or clip.get("duration_frames") != source_end - source_start
+                or clip.get("requires_human_review") is not True
+                or clip.get("applied") is not False):
+            raise ValueError(f"Video clip {number} has invalid, unreviewed, or discontinuous frame ranges.")
+        seen_ids.add(clip_id_value)
+        source_ranges.append((source_start, source_end))
+        cursor = timeline_end
+    if cursor != duration:
+        raise ValueError("Video track must cover the complete timeline without gaps.")
+    source_cursor = 0
+    for source_start, source_end in sorted(source_ranges):
+        if source_start != source_cursor:
+            raise ValueError("Video source ranges must preserve complete, non-overlapping source coverage.")
+        source_cursor = source_end
+    if source_cursor != duration:
+        raise ValueError("Video source ranges must preserve complete source coverage.")
+    for track_id in ("T2", "A2"):
+        track = tracks.get(track_id, {})
+        if isinstance(track, dict) and track.get("clips"):
+            raise ValueError(f"Cut adjustment is paused until {track_id} items can be source-linked safely.")
+    sources = project.get("sources")
+    if not isinstance(sources, list) or not sources or not isinstance(sources[0], dict):
+        raise ValueError("Timeline source metadata is missing.")
+    has_audio = sources[0].get("has_audio") is True
+    audio_track = tracks.get("A1", {})
+    audio_clips = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
+    audio_by_video = {}
+    for audio_clip in audio_clips:
+        if not isinstance(audio_clip, dict):
+            raise ValueError("Original audio track contains an invalid clip.")
+        linked_id = audio_clip.get("linked_video_id")
+        if not isinstance(linked_id, str) or linked_id in audio_by_video:
+            raise ValueError("Original audio has missing or duplicate video links.")
+        audio_by_video[linked_id] = audio_clip
+    if has_audio and set(audio_by_video) != seen_ids:
+        raise ValueError("Original audio must have exactly one linked clip per video scene.")
+    if not has_audio and audio_clips:
+        raise ValueError("Timeline has original-audio clips but its source has no audio stream.")
+    for video_clip in video:
+        audio_clip = audio_by_video.get(video_clip["id"])
+        if audio_clip is not None:
+            for key in ("source_in_frame", "source_out_frame", "timeline_in_frame", "timeline_out_frame", "duration_frames"):
+                if audio_clip.get(key) != video_clip.get(key):
+                    raise ValueError("Original audio and video timing are not synchronized.")
     selected_index = next((i for i, clip in enumerate(video) if clip.get("id") == clip_id), None)
     if selected_index is None:
         raise ValueError("Selected video clip was not found.")
@@ -376,19 +437,6 @@ def adjust_timeline_cut(project: dict, clip_id: str, edge: str, delta_frames: in
         for pair in old_timeline.values() for value in pair
     ):
         raise ValueError("Video timeline frame ranges are invalid.")
-    audio_track = tracks.get("A1", {})
-    audio_clips = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
-    audio_by_video = {}
-    for audio_clip in audio_clips:
-        if not isinstance(audio_clip, dict):
-            raise ValueError("Original audio track contains an invalid clip.")
-        linked_id = audio_clip.get("linked_video_id")
-        if linked_id in audio_by_video:
-            raise ValueError("Original audio has duplicate video links.")
-        audio_by_video[linked_id] = audio_clip
-    if audio_clips and set(audio_by_video) != {clip.get("id") for clip in video}:
-        raise ValueError("Original audio must have exactly one linked clip per video scene.")
-
     affected_ids = {left["id"], right["id"]}
     remapped_items = []
     for track_id in ("T1", "M1"):
