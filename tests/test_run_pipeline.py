@@ -68,6 +68,12 @@ class PipelinePreflightOrderTests(unittest.TestCase):
         inventory = source.index('run_step("Media inventory", analyze)')
         self.assertLess(graphics_check, inventory)
 
+    def test_source_is_selected_before_graphics_duration_preflight(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
+        source_selection = source.index("source = candidates[0]")
+        graphics_duration_check = source.index("validate_graphics_config(graphics_config, get_media_duration(source, ffprobe))")
+        self.assertLess(source_selection, graphics_duration_check)
+
     def test_reference_is_validated_before_any_analysis_stage(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
         reference_check = source.index('reference = find_reference(workspace / "رفرنس", args.reference)')
