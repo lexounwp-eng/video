@@ -109,3 +109,8 @@ The check creates a temporary one-frame test image and removes it afterward; it 
 ## Reference-derived pacing review
 
 When both source and reference scene reports are available, `analyze_edit_rhythm.py` adds `pacing_guidance` to the rhythm comparison JSON. It calculates the reference shot-duration Q1, median, and Q3, then labels each source shot as shorter than, within, or longer than the reference middle range and supplies a human-review hint. This is a duration-only comparison: it does not identify matching content, choose cut points, or apply edits. Every suggestion is marked `REVIEW`; `automatic_cuts_applied` remains zero.
+
+
+## Visual style comparison
+
+When both source and reference keyframe manifests exist, the pipeline writes `Out/Analysis/edit_plan/<source>_visual_style_comparison.json`. It compares small-frame RGB histograms, brightness, saturation, red/blue warmth, and luminance edge density, then lists the three closest reference shots for each source shot. These are broad visual-style matches only—not subject recognition, semantic matching, or cut instructions. All results require human review and no edits are applied.
