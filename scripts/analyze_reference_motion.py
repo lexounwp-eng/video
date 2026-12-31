@@ -238,9 +238,13 @@ def main() -> int:
         workspace / "رفرنس",
     )
     output = args.output_dir.resolve() if args.output_dir else workspace / "Out" / "Analysis" / "reference_motion"
-    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    local_ffmpeg = workspace / "tools" / "ffmpeg" / "bin"
+    ffmpeg_name = "ffmpeg.exe" if __import__("os").name == "nt" else "ffmpeg"
+    ffprobe_name = "ffprobe.exe" if __import__("os").name == "nt" else "ffprobe"
+    ffmpeg = str(local_ffmpeg / ffmpeg_name) if (local_ffmpeg / ffmpeg_name).is_file() else shutil.which("ffmpeg")
+    ffprobe = str(local_ffmpeg / ffprobe_name) if (local_ffmpeg / ffprobe_name).is_file() else shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
-        print("FFmpeg and ffprobe must be available on PATH.", flush=True)
+        print("FFmpeg/ffprobe پیدا نشد؛ پوشه tools/ffmpeg/bin یا PATH را بررسی کنید.", flush=True)
         return 2
     videos = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS) if folder.is_dir() else []
     if not videos:
@@ -256,10 +260,16 @@ def main() -> int:
             report["status"] = "completed"
         except Exception as exc:
             report = {"metadata": {"file": video.name}, "status": "failed", "error": str(exc)}
+            print(f"Reference analysis failed for {video.name}: {exc}", flush=True)
         destination = output / f"{video.stem}_motion_analysis.json"
         destination.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        results.append({"file": video.name, "status": report["status"], "report": destination.name})
-        print("KAVEH_PROGRESS:" + json.dumps({"event": "reference_progress", "completed": index, "total": len(videos), "file": video.name}, ensure_ascii=False), flush=True)
+        results.append({"file": video.name, "status": report["status"], "report": destination.name,
+                        **({"error": report["error"]} if report.get("error") else {})})
+        print("KAVEH_PROGRESS:" + json.dumps({
+            "event": "reference_progress", "completed": index, "total": len(videos),
+            "file": video.name, "status": report["status"],
+            "error": report.get("error", "")
+        }, ensure_ascii=False), flush=True)
     summary = {
         "references_analyzed": len(results),
         "results": results,
