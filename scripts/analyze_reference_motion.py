@@ -51,6 +51,52 @@ def _safe_mean(values: list[float]) -> float:
     return round(sum(values) / len(values), 4) if values else 0.0
 
 
+def group_ocr_words(data: dict[str, Any], frame_width: int, frame_height: int) -> list[dict[str, Any]]:
+    """Combine Tesseract word boxes into line-level geometry for reliable text placement."""
+    grouped: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
+    texts = data.get("text", [])
+    for index, raw_text in enumerate(texts):
+        text = str(raw_text).strip()
+        raw_confidence = data.get("conf", [])[index] if index < len(data.get("conf", [])) else -1
+        try:
+            confidence = float(raw_confidence)
+        except (TypeError, ValueError):
+            confidence = -1.0
+        if not text or confidence < 35:
+            continue
+        def number(field: str, default: int = 0) -> int:
+            values = data.get(field, [])
+            try:
+                return int(values[index])
+            except (IndexError, TypeError, ValueError):
+                return default
+        key = (number("block_num", index), number("par_num"), number("line_num"))
+        grouped.setdefault(key, []).append({
+            "text": text[:100],
+            "confidence": confidence,
+            "left": number("left"),
+            "top": number("top"),
+            "width": max(0, number("width")),
+            "height": max(0, number("height")),
+        })
+
+    boxes = []
+    for words in grouped.values():
+        left = min(word["left"] for word in words)
+        top = min(word["top"] for word in words)
+        right = max(word["left"] + word["width"] for word in words)
+        bottom = max(word["top"] + word["height"] for word in words)
+        if right <= left or bottom <= top:
+            continue
+        boxes.append({
+            "text": " ".join(word["text"] for word in words)[:100],
+            "confidence": round(_safe_mean([word["confidence"] for word in words]), 1),
+            "x": left, "y": top, "width": right - left, "height": bottom - top,
+            "frame_width": max(1, frame_width), "frame_height": max(1, frame_height),
+        })
+    return boxes
+
+
 def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) -> dict[str, Any]:
     try:
         import cv2
@@ -113,17 +159,7 @@ def analyze_visual(path: Path, sample_fps: float = 3.0, max_samples: int = 900) 
                         gray, lang="fas+eng", output_type=pytesseract.Output.DICT,
                         config="--psm 11"
                     )
-                    boxes = []
-                    for i, raw in enumerate(data.get("text", [])):
-                        text = str(raw).strip()
-                        confidence = float(data["conf"][i]) if str(data["conf"][i]).replace(".", "", 1).lstrip("-").isdigit() else -1
-                        if text and confidence >= 35:
-                            boxes.append({
-                                "text": text[:100], "confidence": round(confidence, 1),
-                                "x": int(data["left"][i]), "y": int(data["top"][i]),
-                                "width": int(data["width"][i]), "height": int(data["height"][i]),
-                                "frame_width": int(gray.shape[1]), "frame_height": int(gray.shape[0]),
-                            })
+                    boxes = group_ocr_words(data, int(gray.shape[1]), int(gray.shape[0]))
                     if boxes:
                         text_observations.append({"time_seconds": round(frame_index / fps, 3), "boxes": boxes})
                 except Exception:
