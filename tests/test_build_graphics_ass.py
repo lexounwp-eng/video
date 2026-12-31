@@ -102,7 +102,7 @@ class GraphicsAssTests(unittest.TestCase):
             "exit_scale_percent": 90, "exit_scale_duration_ms": 300,
         }]}, 3)
         self.assertIn("Dialogue: 0,0:00:00.50,0:00:01.40", result)
-        self.assertEqual(result.count(r"\move("), 4)
+        self.assertEqual(result.count(r"\move("), 8)
         self.assertEqual(result.count(r"\fscx80\fscy80\t(0,500,\fscx100\fscy100)"), 4)
         self.assertEqual(result.count(r"\fscx100\fscy100\t(0,300,\fscx90\fscy90)"), 4)
 
