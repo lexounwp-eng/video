@@ -110,8 +110,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"],
             "path": [
-                {"source_scene": 1, "reference_scene": 4, "alignment_distance": 0.1},
-                {"source_scene": 2, "reference_scene": 5, "alignment_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 4, "alignment_distance": 0.1, "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 5, "alignment_distance": 0.2, "visual_distance": 0.1, "relative_duration_distance": 0.2},
             ],
             "path_length": 2,
             "source_scene_coverage": 1.0,
@@ -125,9 +125,9 @@ class ReferenceEditReviewTests(unittest.TestCase):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"],
             "path": [
-                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.1},
-                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2},
-                {"source_scene": 2, "reference_scene": 3, "alignment_distance": 0.3},
+                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.1, "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2, "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 3, "alignment_distance": 0.3, "visual_distance": 0.1, "relative_duration_distance": 0.2},
             ],
             "path_length": 3,
             "source_scene_coverage": 1.0,
@@ -143,8 +143,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"],
             "path": [
-                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.1},
-                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.1, "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.2, "visual_distance": 0.1, "relative_duration_distance": 0.2},
             ],
         }}
         with self.assertRaisesRegex(ValueError, "preserve source and reference scene order"):
@@ -154,8 +154,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"],
             "path": [
-                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.1},
-                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 1, "alignment_distance": 0.1, "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2, "visual_distance": 0.1, "relative_duration_distance": 0.2},
             ],
         }}
         with self.assertRaisesRegex(ValueError, "preserve source and reference scene order"):
