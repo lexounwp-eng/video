@@ -41,7 +41,7 @@ def parse_srt(content: str, duration: float | None = None, max_cues: int = 2000)
         start = parse_timestamp(match.group("start"))
         end = parse_timestamp(match.group("end"))
         if start < 0 or end <= start:
-            raise ValueError(f"SRT block {block_index} has invalid in/out points.")
+            raise ValueError(f"SRT block {block_index} has invalid timing (in/out points).")
         text = "\n".join(lines[timing_index + 1:]).strip()
         text = html.unescape(TAG.sub("", text)).strip()
         text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
@@ -129,7 +129,7 @@ def build_after_effects_script(
 
     var projectFile = new File(outputPath);
     if (projectFile.exists) {{
-        alert("The destination project already exists; it will not be overwritten:\\n" + outputPath);
+        alert("The destination project already exists; refusing to overwrite it:\\n" + outputPath);
         return;
     }}
     if (!confirm("Create a new After Effects project with " + cues.length +
