@@ -75,6 +75,42 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertEqual(report["automatic_edits_applied"], 0)
         self.assertTrue(report["requires_human_review"])
 
+    def test_prioritizes_scenes_with_multiple_editorial_review_signals(self):
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0],
+             "speech_pause_candidates": [
+                 {"start": 0.5, "end": 1.0, "suggested_action": "REVIEW_POSSIBLE_TRIM"}
+             ],
+             "audio_silence_intervals": [
+                 {"start": 1.1, "end": 2.0, "duration": 0.9}
+             ]},
+            self.plan["segments"][1],
+        ]}
+        rhythm = {**self.rhythm, "pacing_guidance": {
+            **self.rhythm["pacing_guidance"],
+            "source_scene_guidance": [
+                {"source_scene": 1, "reference_duration_category": "longer_than_reference_typical",
+                 "review_hint": "Review this long shot."},
+                {"source_scene": 2, "reference_duration_category": "within_reference_middle_range",
+                 "review_hint": "Looks typical."},
+            ],
+        }}
+        report = build_review(plan, rhythm, self.visual)
+        first, second = report["scenes"]
+        self.assertGreater(first["review_priority_score"], second["review_priority_score"])
+        self.assertEqual(first["review_priority_level"], "high")
+        self.assertIn("speech_pause_candidates", first["review_priority_reasons"])
+        self.assertEqual(report["automatic_edits_applied"], 0)
+        self.assertEqual([row["source_scene"] for row in report["scenes"]], [1, 2])
+
+    def test_review_priority_is_bounded_and_explained(self):
+        report = build_review(self.plan, self.rhythm, self.visual)
+        for row in report["scenes"]:
+            self.assertGreaterEqual(row["review_priority_score"], 0)
+            self.assertLessEqual(row["review_priority_score"], 100)
+            self.assertIn(row["review_priority_level"], {"low", "medium", "high"})
+            self.assertIsInstance(row["review_priority_reasons"], list)
+
     def test_html_escapes_transcript_and_displays_review_sections(self):
         report = build_review(self.plan, self.rhythm, self.visual)
         page = build_html(report, Path("review.html"))

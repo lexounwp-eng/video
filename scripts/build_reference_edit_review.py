@@ -253,6 +253,35 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             previous_pause_end = pause_end
         if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
             raise ValueError(f"Edit-plan segment {scene} must remain marked for human review.")
+        # Transparent review prioritization: this never changes source order or applies an edit.
+        best_similarity = candidate_rows[0]["visual_similarity"] if candidate_rows else None
+        priority_score = 0.0
+        priority_reasons = []
+        if pacing_row.get("reference_duration_category") == "longer_than_reference_typical":
+            priority_score += 30.0
+            priority_reasons.append("shot_longer_than_reference_typical")
+        elif pacing_row.get("reference_duration_category") == "shorter_than_reference_typical":
+            priority_score += 12.0
+            priority_reasons.append("shot_shorter_than_reference_typical")
+        trim_pauses = sum(
+            1 for pause in normalized_pauses
+            if pause.get("suggested_action") == "REVIEW_POSSIBLE_TRIM"
+        )
+        if trim_pauses:
+            priority_score += min(30.0, trim_pauses * 15.0)
+            priority_reasons.append("speech_pause_candidates")
+        long_silences = sum(1 for silence in normalized_silences if silence["duration"] >= 0.8)
+        if long_silences:
+            priority_score += min(20.0, long_silences * 10.0)
+            priority_reasons.append("long_silence_candidates")
+        if best_similarity is not None and best_similarity < 0.55:
+            priority_score += 20.0
+            priority_reasons.append("weak_visual_reference_match")
+        elif best_similarity is None:
+            priority_score += 10.0
+            priority_reasons.append("no_visual_reference_match")
+        priority_score = round(min(100.0, priority_score), 1)
+        priority_level = "high" if priority_score >= 60 else "medium" if priority_score >= 30 else "low"
         rows.append({
             "source_scene": scene,
             "source_in": round(start, 3),
@@ -266,6 +295,9 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             "pacing_review_hint": pacing_row.get("review_hint", ""),
             "sequence_alignment": alignment_row,
             "closest_reference_scenes": candidate_rows,
+            "review_priority_score": priority_score,
+            "review_priority_level": priority_level,
+            "review_priority_reasons": priority_reasons,
             "decision": "REVIEW",
             "requires_human_review": True,
         })
