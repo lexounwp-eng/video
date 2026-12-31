@@ -260,14 +260,16 @@ def read_manifest(path: Path) -> list[dict]:
         try:
             raw_scene = item["scene"]
             raw_timestamp = item["timestamp"]
-            if isinstance(raw_scene, bool) or int(raw_scene) != raw_scene:
+            if (isinstance(raw_scene, bool) or not isinstance(raw_scene, (int, float))
+                    or not math.isfinite(raw_scene) or int(raw_scene) != raw_scene):
                 raise ValueError
             scene = int(raw_scene)
-            if isinstance(raw_timestamp, bool):
+            if (isinstance(raw_timestamp, bool)
+                    or not isinstance(raw_timestamp, (int, float))):
                 raise ValueError
             timestamp = float(raw_timestamp)
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f"Manifest entry {index} has invalid scene metadata.") from exc
+            raise ValueError(f"Manifest entry {index} has invalid scene metadata; scene and timestamp must be numeric.") from exc
         if (scene <= previous_scene or not math.isfinite(timestamp)
                 or timestamp < 0 or timestamp <= previous_timestamp):
             raise ValueError(f"Manifest entry {index} has invalid or out-of-order scene metadata.")

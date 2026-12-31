@@ -165,6 +165,20 @@ class VisualStyleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "out-of-order"):
                 read_manifest(manifest)
 
+    def test_manifest_rejects_boolean_or_string_scene_and_timestamp(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "a.jpg").write_bytes(b"image")
+            manifest = folder / "keyframes.json"
+            invalid_metadata = ((True, 0.5), (1, "0.5"), ("1", 0.5))
+            for scene, timestamp in invalid_metadata:
+                with self.subTest(scene=scene, timestamp=timestamp):
+                    manifest.write_text(json.dumps({"keyframes": [
+                        {"scene": scene, "timestamp": timestamp, "file": "a.jpg"}
+                    ]}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "must be numeric"):
+                        read_manifest(manifest)
+
     def test_manifest_rejects_partial_scene_intervals(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
