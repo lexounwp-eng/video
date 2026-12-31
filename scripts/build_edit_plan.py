@@ -22,7 +22,9 @@ def load_json(path: Path) -> dict:
 
 def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict | None = None,
                     silence_review_min: float = 0.6,
-                    speech_map_data: dict | None = None) -> dict:
+                    speech_map_data: dict | None = None,
+                    speech_pause_review_min: float = 0.6,
+                    silence_overlap_ratio: float = 0.5) -> dict:
     duration = float(scenes_data.get("duration_seconds", 0))
     scenes = scenes_data.get("scenes", [])
     cues = transcript_data.get("segments", [])
@@ -33,6 +35,11 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
 
     if not math.isfinite(silence_review_min) or silence_review_min <= 0:
         raise ValueError("silence_review_min must be finite and positive.")
+    if not math.isfinite(speech_pause_review_min) or speech_pause_review_min <= 0:
+        raise ValueError("speech_pause_review_min must be finite and positive.")
+    if (not math.isfinite(silence_overlap_ratio)
+            or silence_overlap_ratio < 0 or silence_overlap_ratio > 1):
+        raise ValueError("silence_overlap_ratio must be between 0 and 1.");
 
     normalized_audio_silences = []
     if audio_data is not None:
@@ -189,6 +196,19 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
                         * (pause_end - pause_start) / (pause["end"] - pause["start"]), 3
                     ),
                     "review_hint": pause["review_hint"],
+                    "silence_overlap_ratio": round(
+                        (pause["silence_overlap_seconds"]
+                         * (pause_end - pause_start) / (pause["end"] - pause["start"]))
+                        / (pause_end - pause_start), 3
+                    ),
+                    "suggested_action": (
+                        "REVIEW_POSSIBLE_TRIM"
+                        if (pause_end - pause_start >= speech_pause_review_min
+                            and ((pause["silence_overlap_seconds"]
+                                  * (pause_end - pause_start) / (pause["end"] - pause["start"]))
+                                 / (pause_end - pause_start)) >= silence_overlap_ratio)
+                        else "KEEP_OR_REVIEW"
+                    ),
                     "requires_human_review": True,
                 })
         plan_segments.append({
@@ -256,6 +276,8 @@ def main() -> int:
     parser.add_argument("--audio", type=Path)
     parser.add_argument("--speech-map", type=Path,
                         help="Optional transcript-aligned speech/pause map JSON")
+    parser.add_argument("--speech-pause-review-min", type=float, default=0.6)
+    parser.add_argument("--silence-overlap-ratio", type=float, default=0.5)
     parser.add_argument("--silence-review-min", type=float, default=0.6,
                         help="Minimum silence duration to flag for manual trim review (default: 0.6s)")
     parser.add_argument("--output", type=Path, required=True)
@@ -265,7 +287,8 @@ def main() -> int:
         audio_data = load_json(args.audio) if args.audio else None
         speech_map_data = load_json(args.speech_map) if args.speech_map else None
         plan = build_edit_plan(load_json(args.scenes), load_json(args.transcript), audio_data,
-                               args.silence_review_min, speech_map_data)
+                               args.silence_review_min, speech_map_data,
+                               args.speech_pause_review_min, args.silence_overlap_ratio)
     except (ValueError, TypeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
