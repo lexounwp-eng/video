@@ -164,8 +164,10 @@ class PipelineReferenceColorHandoffTests(unittest.TestCase):
         self.assertIn('"--subtitles"', remotion_block)
         internal_block = source[source.index("internal_timeline = ["):source.index('code = run_step("Internal editable multitrack timeline project"')]
         self.assertNotIn('"--subtitles"', internal_block)
-        motion_block = source[source.index("reference_motion = ["):source.index('code = run_step("Reference typography and motion analysis"')]
-        self.assertIn('"--video"', motion_block)
+        motion_block = source[source.index("reference_motion = ["):source.index('code = run_step("Analyze every reference video for typography and motion"')]
+        self.assertIn('"--folder"', motion_block)
+        self.assertIn('"--reference-folder"', source)
+        self.assertIn('"build_reference_brief.py"', source)
         self.assertIn("reference_motion_available", source)
 
 
@@ -276,14 +278,15 @@ class PipelineEditorialProfileTests(unittest.TestCase):
         self.assertIn('"advertising": 58', source)
         self.assertIn('"--font-size", str({"industrial_documentary": 58', source)
 
-class PipelinePhraseOverlayTests(unittest.TestCase):
-    def test_pipeline_generates_and_prefers_selective_animated_phrase_overlays(self):
+class PipelineReferenceCaptionTests(unittest.TestCase):
+    def test_pipeline_builds_complete_reference_style_caption_track(self):
         source = (Path(__file__).resolve().parents[1] / "scripts" / "run_pipeline.py").read_text(encoding="utf-8")
-        self.assertIn('"build_phrase_pop_ass.py"', source)
-        self.assertIn('Selective animated Persian phrase overlays', source)
-        self.assertIn('"Dialogue:" in phrase_subtitle.read_text(encoding="utf-8-sig")', source)
-        self.assertIn('render.extend(["--ass", str(phrase_subtitle)])', source)
-        self.assertNotIn('render.extend(["--ass", str(word_subtitle)])', source)
+        self.assertIn('"build_reference_caption_ass.py"', source)
+        self.assertIn('Build complete reference-style Persian captions', source)
+        self.assertIn('"--caption-ass"', source)
+        self.assertIn('reference_caption_ass', source)
+        self.assertNotIn('"build_phrase_pop_ass.py"', source)
+        self.assertNotIn('render.extend(["--ass", str(phrase_subtitle)])', source)
 
 
 class PipelinePremiereMarkerTests(unittest.TestCase):
