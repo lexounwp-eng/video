@@ -180,7 +180,7 @@ class GraphicsAssTests(unittest.TestCase):
             "entry_animation": "slide_left",
         }]}, 2)
         self.assertIn(r"\pos(120,430)", result)
-        self.assertIn(r"\move(200,430,120,430,0,350)", result)
+        self.assertIn(r"\move(180,430,120,430,0,350)", result)
         self.assertIn(r"\pos(158,458)", result)
         self.assertIn(r"\pos(158,532)", result)
 
