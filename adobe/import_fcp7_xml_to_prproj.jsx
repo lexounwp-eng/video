@@ -169,22 +169,36 @@
                 });
             }
 
-            for (var createIndex = 0; createIndex < parsedMarkers.length; createIndex++) {
-                var markerData = parsedMarkers[createIndex];
-                var marker = sequence.markers.createMarker(markerData.time);
-                if (!marker) {
-                    fail("The project was created, but Premiere could not create marker row " + (createIndex + 1) + ".");
-                    return;
+            var createdMarkers = [];
+            try {
+                for (var createIndex = 0; createIndex < parsedMarkers.length; createIndex++) {
+                    var markerData = parsedMarkers[createIndex];
+                    var marker = sequence.markers.createMarker(markerData.time);
+                    if (!marker) {
+                        throw new Error("Premiere could not create marker row " + (createIndex + 1) + ".");
+                    }
+                    createdMarkers.push(marker);
+                    marker.name = markerData.name;
+                    marker.comments = markerData.comments;
+                    if (markerData.duration > 0) {
+                        marker.end = markerData.time + markerData.duration;
+                    }
+                    markerCount++;
                 }
-                marker.name = markerData.name;
-                marker.comments = markerData.comments;
-                if (markerData.duration > 0) {
-                    marker.end = markerData.time + markerData.duration;
+                if (sequence.markers.numMarkers - markerCountBefore !== markerCount) {
+                    throw new Error("Premiere's marker count does not match the requested import.");
                 }
-                markerCount++;
-            }
-            if (sequence.markers.numMarkers - markerCountBefore !== markerCount) {
-                fail("The project was created, but Premiere's marker count does not match the requested import.");
+            } catch (markerImportError) {
+                for (var rollbackIndex = createdMarkers.length - 1; rollbackIndex >= 0; rollbackIndex--) {
+                    try {
+                        sequence.markers.deleteMarker(createdMarkers[rollbackIndex]);
+                    } catch (rollbackError) {
+                        // Keep attempting to remove the remaining markers created by this import.
+                    }
+                }
+                markerCount = 0;
+                fail("The project was created, but marker import failed and created markers were rolled back where possible. " +
+                    markerImportError.toString());
                 return;
             }
         }
