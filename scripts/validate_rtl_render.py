@@ -24,11 +24,11 @@ def filter_path(path: Path) -> str:
     """Escape a filesystem path for use inside an FFmpeg filter argument."""
     value = path.resolve().as_posix()
     return (value.replace("\\", "\\\\")
-            .replace(":", r"\\:")
-            .replace("'", r"\\'")
-            .replace(",", r"\\,")
-            .replace("[", r"\\[")
-            .replace("]", r"\\]"))
+            .replace(":", r"\:")
+            .replace("'", r"\'")
+            .replace(",", r"\,")
+            .replace("[", r"\[")
+            .replace("]", r"\]"))
 
 
 def supports_subtitles(ffmpeg: str = "ffmpeg") -> bool:
