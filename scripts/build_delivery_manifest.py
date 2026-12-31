@@ -8,6 +8,7 @@ import html
 import json
 import sys
 import math
+import os
 from pathlib import Path
 
 
@@ -38,6 +39,8 @@ def build_manifest(
         reference = reference.resolve()
         if not reference.is_file():
             raise ValueError(f"Reference media does not exist: {reference}")
+        if os.path.samefile(source, reference):
+            raise ValueError("Source and reference videos must be different files.")
 
     stem = source.stem
     analysis = workspace / "Out" / "Analysis"
