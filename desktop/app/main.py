@@ -536,6 +536,13 @@ class StudioWindow(QMainWindow):
                 f"{source_frame}_{source_path.stat().st_mtime_ns}.jpg"
             )
             output = cache_dir / cache_name
+            previous_process = self.timeline_preview_process
+            self.timeline_preview_process = None
+            if previous_process:
+                if previous_process.state() != QProcess.NotRunning:
+                    previous_process.kill()
+                    previous_process.waitForFinished(1000)
+                previous_process.deleteLater()
             self.timeline_preview_info.setText(
                 f"در حال استخراج فریم {source_frame} از ویدئوی اصلی…"
             )
@@ -545,10 +552,6 @@ class StudioWindow(QMainWindow):
             if output.is_file() and output.stat().st_size > 0:
                 self._show_timeline_preview(output)
                 return
-            process = self.timeline_preview_process
-            if process and process.state() != QProcess.NotRunning:
-                process.kill()
-                process.waitForFinished(1000)
             process = QProcess(self)
             self.timeline_preview_process = process
             self.timeline_preview_output = output
