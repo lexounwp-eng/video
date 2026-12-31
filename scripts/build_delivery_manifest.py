@@ -15,6 +15,7 @@ def build_manifest(
     source: Path,
     *,
     has_reference: bool = False,
+    reference: Path | None = None,
     skip_analysis: bool = False,
     skip_scenes: bool = False,
     skip_render: bool = False,
@@ -90,9 +91,25 @@ def build_manifest(
         "edit", requested=not skip_scenes,
         note="Review-only proposal; no automatic cuts are applied.")
 
+    reference_stem = reference.stem if reference is not None else stem
     add("Reference scene boundaries",
-        analysis / "reference" / f"{source.stem}_reference_scenes.json",
-        "reference", required=False, requested=has_reference)
+        analysis / "reference" / f"{reference_stem}_scenes.json",
+        "reference", requested=has_reference)
+    add("Reference keyframe manifest",
+        analysis / "keyframes" / f"{reference_stem}_reference" / "keyframes.json",
+        "reference", requested=has_reference)
+    add("Reference contact sheet",
+        analysis / "keyframes" / f"{reference_stem}_reference" / "contact_sheet.html",
+        "reference", requested=has_reference)
+    add("Shot-rhythm comparison",
+        edit / f"{stem}_rhythm_comparison.json", "reference",
+        requested=has_reference)
+    add("Visual-style comparison (JSON)",
+        edit / f"{stem}_visual_style_comparison.json", "reference",
+        requested=has_reference)
+    add("Visual-style comparison (HTML)",
+        edit / f"{stem}_visual_style_comparison.html", "reference",
+        requested=has_reference)
     add("Reference edit review (JSON)",
         edit / f"{stem}_reference_edit_review.json", "reference",
         requested=has_reference)
@@ -180,6 +197,7 @@ def main() -> int:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--has-reference", action="store_true")
+    parser.add_argument("--reference", type=Path)
     parser.add_argument("--skip-analysis", action="store_true")
     parser.add_argument("--skip-scenes", action="store_true")
     parser.add_argument("--skip-render", action="store_true")
@@ -190,7 +208,8 @@ def main() -> int:
     try:
         manifest = build_manifest(
             workspace, args.source,
-            has_reference=args.has_reference,
+            has_reference=args.has_reference or args.reference is not None,
+            reference=args.reference,
             skip_analysis=args.skip_analysis,
             skip_scenes=args.skip_scenes,
             skip_render=args.skip_render,
