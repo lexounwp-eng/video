@@ -49,6 +49,25 @@ def _finite_float(value: object, message: str) -> float:
     return number
 
 
+def _positive_int(value: object, message: str) -> int:
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        if isinstance(value, str):
+            if not value.isdecimal():
+                raise ValueError(message)
+            number = int(value)
+        elif isinstance(value, int):
+            number = value
+        else:
+            raise ValueError(message)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if number <= 0 or number > sys.maxsize:
+        raise ValueError(message)
+    return number
+
+
 def seconds_to_frames(seconds: float, rate: Fraction) -> int:
     seconds = _finite_float(seconds, "Timeline times must be finite and non-negative.")
     if seconds < 0:
@@ -148,16 +167,17 @@ def probe_media(source: Path) -> dict:
         xmeml_rate(rate)
         fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
         try:
-            duration = float(video.get("duration"))
-        except (TypeError, ValueError):
-            duration = float(fmt.get("duration"))
-        width, height = int(video["width"]), int(video["height"])
+            duration = _finite_float(video.get("duration"), "Source media duration is invalid.")
+        except ValueError:
+            duration = _finite_float(fmt.get("duration"), "Source media duration is invalid.")
+        width = _positive_int(video.get("width"), "Source media dimensions are invalid.")
+        height = _positive_int(video.get("height"), "Source media dimensions are invalid.")
         pixel_aspect_ratio, anamorphic = parse_pixel_aspect_ratio(video.get("sample_aspect_ratio"))
         field_dominance = parse_field_dominance(video.get("field_order"))
-        if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+        if duration <= 0:
             raise ValueError("Source media metadata is invalid.")
-        audio_channels = int(audio.get("channels", 0)) if audio else 0
-        audio_rate = int(audio.get("sample_rate", 0)) if audio else 0
+        audio_channels = _positive_int(audio.get("channels"), "Source audio channel count is invalid.") if audio else 0
+        audio_rate = _positive_int(audio.get("sample_rate"), "Source audio sample rate is invalid.") if audio else 0
         if audio and (audio_channels <= 0 or audio_rate <= 0):
             raise ValueError("Source audio channel count and sample rate must be positive.")
         return {"rate": rate, "duration": duration, "width": width, "height": height,
@@ -177,8 +197,9 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
         raise ValueError("A rational source frame rate is required.")
     timebase, ntsc = xmeml_rate(rate)
     duration = _finite_float(media.get("duration", 0), "Source media metadata is invalid.")
-    width, height = int(media.get("width", 0)), int(media.get("height", 0))
-    if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+    width = _positive_int(media.get("width", 0), "Source media dimensions are invalid.")
+    height = _positive_int(media.get("height", 0), "Source media dimensions are invalid.")
+    if duration <= 0:
         raise ValueError("Source media metadata is invalid.")
     pixel_aspect_ratio = media.get("pixel_aspect_ratio", "square")
     if not isinstance(pixel_aspect_ratio, str) or pixel_aspect_ratio not in set(PIXEL_ASPECT_RATIOS.values()):

@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -49,6 +50,39 @@ class PremiereXmemlTests(unittest.TestCase):
             ]}
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "invalid source timing"):
                 build_xmeml(plan, self.source, self.media)
+
+    def test_build_xmeml_rejects_invalid_dimensions(self):
+        for field, value in (("width", True), ("height", 10 ** 1000),
+                             ("width", 1920.5), ("height", "1080px")):
+            with self.subTest(field=field, value_type=type(value).__name__), self.assertRaisesRegex(
+                    ValueError, "dimensions"):
+                build_xmeml(self.plan, self.source, {**self.media, field: value})
+
+    def test_probe_media_rejects_invalid_dimensions_without_overflow(self):
+        for width in (True, 1920.5, 10 ** 1000):
+            payload = (
+                '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
+                '"duration":"4.0","width":' + json.dumps(width) +
+                ',"height":1080,"sample_aspect_ratio":"1:1","field_order":"progressive"}],'
+                '"format":{"duration":"4.0"}}'
+            )
+            result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+            with self.subTest(width_type=type(width).__name__), patch(
+                    "export_premiere_xml.subprocess.run", return_value=result):
+                with self.assertRaisesRegex(ValueError, "dimensions"):
+                    probe_media(self.source)
+
+    def test_probe_media_rejects_overflowing_duration_and_uses_format_fallback(self):
+        payload = (
+            '{"streams":[{"codec_type":"video","avg_frame_rate":"25/1",'
+            '"duration":' + str(10 ** 1000) +
+            ',"width":1920,"height":1080,"sample_aspect_ratio":"1:1",'
+            '"field_order":"progressive"}],"format":{"duration":"4.0"}}'
+        )
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("export_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "Source media duration"):
+                probe_media(self.source)
 
     def test_probe_media_preserves_pixel_aspect_and_field_order(self):
         payload = (
