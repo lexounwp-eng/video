@@ -102,6 +102,13 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn('id="scene-1"', page)
         self.assertIn('aria-label="Scene navigation"', page)
 
+    def test_rejects_sequence_alignment_path_length_mismatch(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"], "path_length": 99,
+        }}
+        with self.assertRaisesRegex(ValueError, "path_length must match"):
+            build_review(self.plan, self.rhythm, visual)
+
     def test_rejects_out_of_range_sequence_alignment_coverage(self):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"], "source_scene_coverage": 1.1,

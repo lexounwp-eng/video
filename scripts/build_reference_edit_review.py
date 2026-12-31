@@ -215,6 +215,8 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     if (isinstance(raw_path_length, bool) or not isinstance(raw_path_length, int)
             or raw_path_length < 1):
         raise ValueError("Sequence-alignment path_length must be a positive integer.")
+    if raw_path_length != len(alignment):
+        raise ValueError("Sequence-alignment path_length must match the actual alignment path.")
     source_coverage = optional_metric(
         sequence_metadata, "source_scene_coverage", "Source scene coverage"
     )
