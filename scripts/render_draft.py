@@ -24,6 +24,40 @@ def ffmpeg_filter_path(path: Path) -> str:
     return path.resolve().as_posix().replace(":", r"\:")
 
 
+def probe_media(path: Path) -> dict:
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration,size:stream=codec_type,width,height,codec_name",
+         "-of", "json", str(path)],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"ffprobe failed for {path}")
+    return json.loads(result.stdout)
+
+
+def validate_render(source: dict, rendered: dict, width: int, height: int) -> list[str]:
+    errors = []
+    source_duration = float(source.get("format", {}).get("duration", 0))
+    render_duration = float(rendered.get("format", {}).get("duration", 0))
+    video = next((s for s in rendered.get("streams", []) if s.get("codec_type") == "video"), None)
+    source_has_audio = any(s.get("codec_type") == "audio" for s in source.get("streams", []))
+    render_has_audio = any(s.get("codec_type") == "audio" for s in rendered.get("streams", []))
+    if not video:
+        errors.append("Rendered file has no video stream.")
+    elif (video.get("width"), video.get("height")) != (width, height):
+        errors.append(f"Unexpected video dimensions: {video.get('width')}x{video.get('height')}; expected {width}x{height}.")
+    if source_duration <= 0 or render_duration <= 0:
+        errors.append("Could not determine source or rendered duration.")
+    elif abs(source_duration - render_duration) > 1.0:
+        errors.append(f"Duration mismatch: source {source_duration:.2f}s, render {render_duration:.2f}s.")
+    if source_has_audio and not render_has_audio:
+        errors.append("Source has audio, but rendered file has no audio stream.")
+    if int(rendered.get("format", {}).get("size", 0) or 0) <= 0:
+        errors.append("Rendered file is empty.")
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
