@@ -15,7 +15,7 @@
 | Python | Orchestration, metadata, transcription, and render pipeline |
 | FFmpeg / ffprobe | Media inspection, frame sampling, audio/video processing |
 | Whisper | Local speech-to-text and timestamped segments |
-| OpenTimelineIO interchange | Portable review timeline JSON with rational frame rates |
+| OpenTimelineIO interchange | Portable review timeline JSON with rational frame rates |\n| FCPXML export | Premiere-importable editable review sequence with linked local media |
 | Premiere Pro / After Effects | Final editorial refinement; project automation is not implemented |
 | GitHub | Version control for scripts, documentation, and selected analysis images |
 
@@ -45,12 +45,12 @@ Local Whisper transcript ─────────────────> Re
 - FFmpeg silence interval and audio volume analysis: implemented; intervals are review cues, not automatic edit decisions.\n- Transcript-aligned speech interval and pause-candidate map: implemented; merges nearby Whisper cues and annotates pauses with overlapping FFmpeg silence. This is not neural VAD and never triggers automatic cuts.
 - Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented.
 - CMX 3600 review EDL export with full-timeline and review-flag validation: implemented; supports integer rates, 23.976 non-drop, and 29.97/59.94 drop-frame timecode.
-- OpenTimelineIO JSON review timeline export: implemented; stores rational frame-rate numerator/denominator, source media URI, clip source ranges, transcript text, and mandatory human-review metadata.
+- OpenTimelineIO JSON review timeline export: implemented; stores rational frame-rate numerator/denominator, source media URI, clip source ranges, transcript text, and mandatory human-review metadata.\n- Premiere-compatible FCPXML review sequence: implemented; exports frame-accurate clips, sequence dimensions/rate, and linked local media URI with full-source and mandatory-review validation.
 - Local Whisper transcription to JSON, SRT, and TXT: implemented.
 - One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, and draft rendering: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
-- Automatic reference matching, intelligent cut selection, animated graphics, music design, and editable Premiere/After Effects project generation: not implemented yet.
+- Automatic reference matching, intelligent cut selection, animated graphics, music design, native .prproj/After Effects project generation: not implemented yet; Premiere can import the generated FCPXML review sequence.
 
 ## Local data and privacy
 
