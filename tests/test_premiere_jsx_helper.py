@@ -1,0 +1,38 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "adobe" / "import_fcpxml_to_prproj.jsx"
+
+
+class PremiereProjectHelperTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = SCRIPT.read_text(encoding="utf-8")
+
+    def test_uses_documented_premiere_fcpxml_api(self):
+        self.assertIn("app.openFCPXML(fcpxmlFile.fsName, projectFile.fsName)", self.source)
+
+    def test_checks_api_availability_before_use(self):
+        self.assertIn('typeof app === "undefined" || !app.openFCPXML', self.source)
+
+    def test_refuses_to_overwrite_existing_project(self):
+        self.assertIn("if (projectFile.exists)", self.source)
+        self.assertIn("this tool never overwrites an existing project", self.source)
+
+    def test_verifies_created_project_is_nonempty(self):
+        self.assertIn("!projectFile.exists || projectFile.length <= 0", self.source)
+
+    def test_uses_premiere_project_validator_when_available(self):
+        self.assertIn('typeof app.isDocument === "function"', self.source)
+        self.assertIn("!app.isDocument(projectFile.fsName)", self.source)
+
+    def test_does_not_quit_premiere_or_delete_user_files(self):
+        self.assertNotIn("app.quit(", self.source)
+        self.assertNotIn(".remove(", self.source)
+        self.assertNotIn("Folder.remove(", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()
