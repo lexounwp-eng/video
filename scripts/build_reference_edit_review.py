@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Combine visual, pacing, and speech annotations into one reference-edit review."""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import math
+import sys
+from pathlib import Path
+
+
+def load_json(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read JSON report {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"Report must be a JSON object: {path}")
+    return value
+
+
+def index_unique(items: list, key: str, label: str) -> dict:
+    result = {}
+    for item in items:
+        if not isinstance(item, dict) or key not in item:
+            raise ValueError(f"{label} contains an invalid entry.")
+        value = item[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1 or value in result:
+            raise ValueError(f"{label} contains invalid or duplicate {key}.")
+        result[value] = item
+    return result
+
+
+def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
+    segments = edit_plan.get("segments")
+    visual_matches = visual.get("matches")
+    pacing = rhythm.get("pacing_guidance", {}).get("source_scene_guidance")
+    alignment = visual.get("sequence_alignment", {}).get("path")
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("Edit plan must contain a non-empty segments list.")
+    if not isinstance(visual_matches, list) or not isinstance(pacing, list) or not isinstance(alignment, list):
+        raise ValueError("Visual and rhythm reports are missing required review lists.")
+
+    visual_by_scene = index_unique(visual_matches, "source_scene", "Visual matches")
+    pacing_by_scene = index_unique(pacing, "source_scene", "Pacing guidance")
+    alignment_by_scene = {}
+    for pair in alignment:
+        if not isinstance(pair, dict):
+            raise ValueError("Sequence alignment contains an invalid pair.")
+        scene = pair.get("source_scene")
+        if isinstance(scene, bool) or not isinstance(scene, int) or scene < 1 or scene in alignment_by_scene:
+            raise ValueError("Sequence alignment contains invalid or duplicate source scenes.")
+        alignment_by_scene[scene] = pair
+
+    rows = []
+    previous_end = 0.0
+    for index, segment in enumerate(segments, 1):
+        if not isinstance(segment, dict):
+            raise ValueError(f"Edit-plan segment {index} must be an object.")
+        scene = segment.get("segment", index)
+        if isinstance(scene, bool) or not isinstance(scene, int) or scene != index:
+            raise ValueError("Edit-plan segment numbers must be sequential from one.")
+        try:
+            start, end = float(segment["source_in"]), float(segment["source_out"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Edit-plan segment {index} has invalid timing.") from exc
+        if not math.isfinite(start) or not math.isfinite(end) or start < previous_end - 0.05 or end <= start:
+            raise ValueError(f"Edit-plan segment {index} has invalid or overlapping timing.")
+        previous_end = end
+        visual_row = visual_by_scene.get(scene)
+        pacing_row = pacing_by_scene.get(scene)
+        alignment_row = alignment_by_scene.get(scene)
+        if visual_row is None or pacing_row is None or alignment_row is None:
+            raise ValueError(f"Review reports do not cover source scene {scene}.")
+        candidates = visual_row.get("closest_reference_scenes", [])
+        if not isinstance(candidates, list):
+            raise ValueError(f"Visual matches for scene {scene} are malformed.")
+        candidate_rows = []
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                raise ValueError(f"Visual candidate for scene {scene} is malformed.")
+            try:
+                distance = float(candidate["distance"])
+                reference_scene = int(candidate["reference_scene"])
+                timestamp = float(candidate["reference_timestamp"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Visual candidate for scene {scene} has invalid metadata.") from exc
+            if (not math.isfinite(distance) or distance < 0 or
+                    not math.isfinite(timestamp) or timestamp < 0 or reference_scene < 1):
+                raise ValueError(f"Visual candidate for scene {scene} has invalid metadata.")
+            candidate_rows.append({
+                "reference_scene": reference_scene,
+                "reference_timestamp": round(timestamp, 3),
+                "distance": round(distance, 4),
+                "visual_similarity": candidate.get("visual_similarity"),
+                "reference_file": str(candidate.get("reference_file", "")),
+            })
+        pauses = segment.get("speech_pause_candidates", [])
+        if not isinstance(pauses, list):
+            raise ValueError(f"Speech pause candidates for scene {scene} are malformed.")
+        rows.append({
+            "source_scene": scene,
+            "source_in": round(start, 3),
+            "source_out": round(end, 3),
+            "duration_seconds": round(end - start, 3),
+            "transcript_text": str(segment.get("transcript_text", "")),
+            "transcript_segment_ids": segment.get("transcript_segment_ids", []),
+            "speech_pause_candidates": pauses,
+            "audio_silence_intervals": segment.get("audio_silence_intervals", []),
+            "pacing_category": pacing_row.get("reference_duration_category"),
+            "pacing_review_hint": pacing_row.get("review_hint", ""),
+            "sequence_alignment": alignment_row,
+            "closest_reference_scenes": candidate_rows,
+            "decision": "REVIEW",
+            "requires_human_review": True,
+        })
+    expected = set(range(1, len(segments) + 1))
+    if set(visual_by_scene) != expected or set(pacing_by_scene) != expected or set(alignment_by_scene) != expected:
+        raise ValueError("Review report scene coverage does not exactly match the edit plan.")
+    return {
+        "schema_version": 1,
+        "source_file": edit_plan.get("source_file"),
+        "source_duration": edit_plan.get("source_duration"),
+        "method": "Consolidated visual-neighbor, monotonic sequence-alignment, reference shot-duration, transcript, and pause review.",
+        "scene_count": len(rows),
+        "scenes": rows,
+        "automatic_edits_applied": 0,
+        "requires_human_review": True,
+        "limitations": [
+            "Visual descriptors do not identify subjects, actions, or semantic meaning.",
+            "Transcript text is speech-recognition output and must be checked against the original audio.",
+            "Reference similarity and pacing are review evidence, not automatic cut or replacement instructions.",
+            "Every source interval is retained; no footage is removed or rearranged.",
+        ],
+    }
+
+
+def build_html(report: dict, output_path: Path) -> str:
+    rows = []
+    for scene in report["scenes"]:
+        candidates = "".join(
+            f'<li>Reference scene {item["reference_scene"]} · {item["reference_timestamp"]:.2f}s'
+            f' · distance {item["distance"]:.4f}</li>'
+            for item in scene["closest_reference_scenes"]
+        ) or "<li>No visual candidates</li>"
+        pauses = "".join(
+            f'<li>{float(pause["start"]):.2f}–{float(pause["end"]):.2f}s'
+            f' · {html.escape(str(pause.get("suggested_action", "REVIEW")))}</li>'
+            for pause in scene["speech_pause_candidates"]
+        ) or "<li>No transcript-aligned pause candidates</li>"
+        rows.append(
+            '<article class="scene">'
+            f'<h2>Source scene {scene["source_scene"]} · {scene["source_in"]:.2f}–{scene["source_out"]:.2f}s'
+            f' ({scene["duration_seconds"]:.2f}s)</h2>'
+            f'<p class="speech">{html.escape(scene["transcript_text"]) or "No recognized speech in this scene."}</p>'
+            f'<p><b>Reference pacing:</b> {html.escape(str(scene["pacing_category"]))}</p>'
+            f'<p>{html.escape(str(scene["pacing_review_hint"]))}</p>'
+            f'<p><b>Sequence alignment:</b> reference scene {scene["sequence_alignment"]["reference_scene"]}'
+            f' · combined distance {scene["sequence_alignment"]["alignment_distance"]:.4f}</p>'
+            f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>'
+            f'<section><b>Speech pauses for review</b><ul>{pauses}</ul></section></div>'
+            '</article>'
+        )
+    limitations = "".join(f"<li>{html.escape(item)}</li>" for item in report["limitations"])
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference Edit Review</title><style>
+body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:1100px;background:#f3f5f7;color:#202833}}
+.notice,.scene{{background:#fff;border:1px solid #dce2e8;border-radius:10px;padding:16px;margin:14px 0}}
+.notice{{background:#fff4d6}}h1{{font-size:25px}}h2{{font-size:18px;margin:0 0 10px}}
+.speech{{white-space:pre-wrap;background:#f5f7f9;padding:10px;border-radius:6px}}
+.columns{{display:grid;grid-template-columns:1fr 1fr;gap:20px}}small{{color:#647184}}
+@media(max-width:650px){{.columns{{grid-template-columns:1fr}}}}
+</style></head><body><h1>Reference Edit Review</h1>
+<p class="notice">Review-only report. All source footage is preserved; no automatic cuts, replacements, or rearrangements were applied.</p>
+<p>Source: {html.escape(str(report.get("source_file") or "Unknown"))} · Scenes: {report["scene_count"]}</p>
+{"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--edit-plan", type=Path, required=True)
+    parser.add_argument("--rhythm", type=Path, required=True)
+    parser.add_argument("--visual", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--html-output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        report = build_review(load_json(args.edit_plan), load_json(args.rhythm), load_json(args.visual))
+        output = args.output.resolve()
+        html_output = args.html_output.resolve()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        html_output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        html_output.write_text(build_html(report, html_output), encoding="utf-8")
+    except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Reference edit review: {output}")
+    print(f"HTML review: {html_output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
