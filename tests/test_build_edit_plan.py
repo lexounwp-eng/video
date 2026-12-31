@@ -190,6 +190,7 @@ class EditPlanTests(unittest.TestCase):
         self.assertEqual(pauses[0]["suggested_action"], "REVIEW_POSSIBLE_TRIM")
         self.assertEqual(pauses[1]["suggested_action"], "KEEP_OR_REVIEW")
         self.assertEqual(pauses[2]["suggested_action"], "KEEP_OR_REVIEW")
+        self.assertEqual(pauses[3]["suggested_action"], "REVIEW_POSSIBLE_TRIM")
         self.assertTrue(all(p["requires_human_review"] for p in pauses))
 
     def test_validates_speech_pause_proposal_thresholds(self):
