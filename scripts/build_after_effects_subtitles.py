@@ -135,7 +135,10 @@ def build_after_effects_script(
     app.beginUndoGroup("Kaveh Video Studio - Persian Subtitles");
     try {{
         if (app.project) {{
-            app.newProject();
+            var projectCreated = app.newProject();
+            if (projectCreated === false) {{
+                throw new Error("After Effects cancelled creation of the new project.");
+            }}
         }}
         var comp = app.project.items.addComp(
             "Kaveh - Persian Subtitles", compWidth, compHeight, 1,
