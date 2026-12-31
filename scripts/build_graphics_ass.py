@@ -267,10 +267,10 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         body_static = rf"\pos({x + 38},{body_y})"
         panel_entry = _animation_tag(item, index, x, y) or panel_static
         title_entry = _animation_tag(item, index, x + 38, y + 28) or title_static
-        body_entry = _animation_tag(item, index, x + 38, y + 102) or body_static
+        body_entry = _animation_tag(item, index, x + 38, body_y) or body_static
         panel_exit = _exit_animation_tag(item, index, x, y) or panel_static
         title_exit = _exit_animation_tag(item, index, x + 38, y + 28) or title_static
-        body_exit = _exit_animation_tag(item, index, x + 38, y + 102) or body_static
+        body_exit = _exit_animation_tag(item, index, x + 38, body_y) or body_static
         # Split the callout into entry, hold, and exit events for independent motion.
         entry_end = start + entry_ms / 1000
         exit_start = end - exit_ms / 1000

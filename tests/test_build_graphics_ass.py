@@ -397,5 +397,16 @@ class GraphicsAssTests(unittest.TestCase):
             build_graphics_ass({"callouts": [{}] * 31}, 100)
 
 
+    def test_slide_animations_use_body_position_for_custom_title_size(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 1, "end": 4, "title": "Title", "body": "Body",
+            "title_font_size": 56,
+            "entry_animation": "slide_left", "animation_distance": 60,
+            "exit_animation": "slide_right", "exit_animation_distance": 40,
+        }]}, 5)
+        self.assertIn(r"\\move(168,356,108,356,0,350)", result)
+        self.assertIn(r"\\move(108,356,148,356,0,350)", result)
+
+
 if __name__ == "__main__":
     unittest.main()
