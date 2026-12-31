@@ -70,7 +70,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 or reference_scene < 1):
             raise ValueError("Sequence alignment contains invalid distance or reference scene.")
         if pair_index == 0:
-            valid_step = scene == 1 and reference_scene == 1
+            valid_step = scene == 1
         else:
             source_step = scene - previous_source_scene
             reference_step = reference_scene - previous_reference_scene

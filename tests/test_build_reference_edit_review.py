@@ -102,6 +102,21 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn('id="scene-1"', page)
         self.assertIn('aria-label="Scene navigation"', page)
 
+    def test_accepts_reference_scene_ids_that_do_not_start_at_one(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"],
+            "path": [
+                {"source_scene": 1, "reference_scene": 4, "alignment_distance": 0.1},
+                {"source_scene": 2, "reference_scene": 5, "alignment_distance": 0.2},
+            ],
+            "path_length": 2,
+            "source_scene_coverage": 1.0,
+            "reference_scene_coverage": 1.0,
+        }}
+        report = build_review(self.plan, self.rhythm, visual)
+        self.assertEqual(report["scenes"][0]["sequence_alignment"][0]["reference_scene"], 4)
+        self.assertEqual(report["scenes"][1]["sequence_alignment"][0]["reference_scene"], 5)
+
     def test_preserves_repeated_source_scene_steps_in_dtw_path(self):
         visual = {**self.visual, "sequence_alignment": {
             **self.visual["sequence_alignment"],
