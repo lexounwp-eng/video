@@ -301,6 +301,8 @@ th{{background:#f3f4f6}}code{{overflow-wrap:anywhere}}.muted{{color:#555}}
 {quick_links_html}
 <p><strong>Source:</strong> {html.escape(manifest['source']['file_name'])}
 <span class="muted">({manifest['source']['size_bytes']:,} bytes; original remains in place)</span></p>
+<p><strong>Output profile:</strong> {html.escape(manifest['output']['profile'])} |
+<strong>Frame:</strong> {manifest['output']['width']}×{manifest['output']['height']}</p>
 <p><strong>Available:</strong> {manifest['summary']['available']} |
 <strong>Missing:</strong> {manifest['summary']['missing']} |
 <strong>Stale:</strong> {manifest['summary'].get('stale', 0)} |
