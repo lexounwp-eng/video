@@ -22,7 +22,7 @@ def finite_number(value, label: str) -> float:
 
 
 def build_props(plan: dict, source: Path, fps: int = 50,
-                width: int = 1920, height: int = 1080,
+                width: int = 1080, height: int = 1920,
                 reference_review: dict | None = None,
                 visual_style: dict | None = None,
                 reference_motion: dict | None = None,
@@ -340,8 +340,8 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--fps", type=int, default=50)
-    parser.add_argument("--width", type=int, default=1920)
-    parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--width", type=int, default=1080)
+    parser.add_argument("--height", type=int, default=1920)
     parser.add_argument("--reference-review", type=Path,
                         help="Optional consolidated source/reference review JSON")
     parser.add_argument("--visual-style", type=Path,
