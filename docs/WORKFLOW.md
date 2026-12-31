@@ -20,7 +20,7 @@ python scripts/run_pipeline.py
 
 The runner performs inventory, FFmpeg scene-boundary analysis, Whisper transcription, and draft rendering. The default model is `small`; first use may download model weights. Use `--model base` for a faster preliminary test, `--skip-analysis` to reuse the current inventory, `--skip-scenes` to skip scene analysis, `--skip-render` to produce transcript files only, or `--input "full\\path\\to\\video.mp4"` to select a source explicitly.
 
-Scene boundary reports are written to `Out/Analysis/scenes`. A conservative edit plan is then built under `Out/Analysis/edit_plan`, matching transcript cues to scene intervals. It preserves the complete source timeline and marks every segment for human review; it does not make automatic removal decisions. Transcript outputs are written to `Out/Analysis/transcript` as timestamped JSON, SRT, and TXT. Review the Persian text manually; automatic speech recognition is not authoritative.
+Scene boundary reports are written to `Out/Analysis/scenes`. One representative midpoint thumbnail per scene and a `keyframes.json` manifest are written to `Out/Analysis/keyframes`. Review these thumbnails to inspect framing and visual continuity. A conservative edit plan is then built under `Out/Analysis/edit_plan`, matching transcript cues to scene intervals. It preserves the complete source timeline and marks every segment for human review; it does not make automatic removal decisions. Transcript outputs are written to `Out/Analysis/transcript` as timestamped JSON, SRT, and TXT. Review the Persian text manually; automatic speech recognition is not authoritative.
 
 ## Stage 4 — First-pass draft
 
