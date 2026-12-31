@@ -55,6 +55,40 @@ class BuildRemotionTimelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changes playback duration"):
             build_props(plan, self.source)
 
+    def test_includes_reference_match_and_pacing_metadata(self):
+        review = {
+            "scenes": [{
+                "source_scene": 1,
+                "pacing_category": "slower_than_reference",
+                "pacing_review_hint": "Review the shot duration.",
+                "closest_reference_scenes": [{
+                    "reference_scene": 3,
+                    "reference_timestamp": 7.25,
+                    "visual_similarity": 0.87,
+                }],
+            }],
+        }
+        result = build_props(self.plan, self.source, reference_review=review)
+        clip = result["clips"][0]
+        self.assertEqual(clip["referenceScene"], 3)
+        self.assertEqual(clip["referenceTimestampSeconds"], 7.25)
+        self.assertEqual(clip["referenceSimilarity"], 0.87)
+        self.assertEqual(clip["pacingCategory"], "slower_than_reference")
+
+    def test_rejects_invalid_reference_similarity(self):
+        review = {
+            "scenes": [{
+                "source_scene": 1,
+                "closest_reference_scenes": [{
+                    "reference_scene": 1,
+                    "reference_timestamp": 1.0,
+                    "visual_similarity": 1.5,
+                }],
+            }],
+        }
+        with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            build_props(self.plan, self.source, reference_review=review)
+
     def test_rejects_missing_source(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             build_props(self.plan, self.source.with_name("missing.mp4"))

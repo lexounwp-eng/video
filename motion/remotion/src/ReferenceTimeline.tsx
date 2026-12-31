@@ -14,6 +14,11 @@ export type RemotionTimelineClip = {
   sourceInSeconds: number;
   sourceOutSeconds: number;
   transcriptText: string;
+  referenceScene?: number | null;
+  referenceSimilarity?: number | null;
+  referenceTimestampSeconds?: number | null;
+  pacingCategory?: string | null;
+  pacingHint?: string;
 };
 
 export type ReferenceTimelineProps = {

@@ -19,7 +19,8 @@ def finite_number(value, label: str) -> float:
 
 
 def build_props(plan: dict, source: Path, fps: int = 50,
-                width: int = 1920, height: int = 1080) -> dict:
+                width: int = 1920, height: int = 1080,
+                reference_review: dict | None = None) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     if not source.is_file():
@@ -34,6 +35,50 @@ def build_props(plan: dict, source: Path, fps: int = 50,
     segments = plan.get("segments")
     if duration <= 0 or not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan must contain a positive duration and non-empty segments.")
+
+    reference_by_scene = {}
+    if reference_review is not None:
+        if not isinstance(reference_review, dict) or not isinstance(reference_review.get("scenes"), list):
+            raise ValueError("Reference review must contain a scenes list.")
+        for row in reference_review["scenes"]:
+            if not isinstance(row, dict):
+                raise ValueError("Reference review contains an invalid scene row.")
+            scene_id = row.get("source_scene")
+            if isinstance(scene_id, bool) or not isinstance(scene_id, int) or scene_id < 1 or scene_id in reference_by_scene:
+                raise ValueError("Reference review contains an invalid or duplicate source scene.")
+            candidates = row.get("closest_reference_scenes", [])
+            if not isinstance(candidates, list):
+                raise ValueError(f"Reference candidates for source scene {scene_id} must be a list.")
+            match = candidates[0] if candidates else None
+            if match is not None:
+                if not isinstance(match, dict):
+                    raise ValueError(f"Reference match for source scene {scene_id} must be an object.")
+                ref_scene = match.get("reference_scene")
+                if isinstance(ref_scene, bool) or not isinstance(ref_scene, int) or ref_scene < 1:
+                    raise ValueError(f"Reference match for source scene {scene_id} has an invalid scene ID.")
+                similarity = match.get("visual_similarity")
+                if similarity is not None:
+                    similarity = finite_number(similarity, f"Reference similarity for source scene {scene_id}")
+                    if not 0 <= similarity <= 1:
+                        raise ValueError(f"Reference similarity for source scene {scene_id} must be between 0 and 1.")
+                timestamp = finite_number(match.get("reference_timestamp"), f"Reference timestamp for source scene {scene_id}")
+                if timestamp < 0:
+                    raise ValueError(f"Reference timestamp for source scene {scene_id} cannot be negative.")
+            else:
+                ref_scene, similarity, timestamp = None, None, None
+            pacing = row.get("pacing_category")
+            hint = row.get("pacing_review_hint", "")
+            if pacing is not None and (not isinstance(pacing, str) or not pacing.strip()):
+                raise ValueError(f"Pacing category for source scene {scene_id} is invalid.")
+            if not isinstance(hint, str):
+                raise ValueError(f"Pacing review hint for source scene {scene_id} must be a string.")
+            reference_by_scene[scene_id] = {
+                "referenceScene": ref_scene,
+                "referenceSimilarity": similarity,
+                "referenceTimestampSeconds": timestamp,
+                "pacingCategory": pacing,
+                "pacingHint": hint,
+            }
 
     clips = []
     sequence_cursor = 0.0
@@ -64,6 +109,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
         transcript = segment.get("transcript_text", "")
         if not isinstance(transcript, str):
             raise ValueError(f"Segment {index} transcript_text must be a string.")
+        reference_data = reference_by_scene.get(index, {})
         clips.append({
             "id": index,
             "sequenceInFrame": sequence_frame,
@@ -73,6 +119,7 @@ def build_props(plan: dict, source: Path, fps: int = 50,
             "sourceInSeconds": round(source_in, 3),
             "sourceOutSeconds": round(source_out, 3),
             "transcriptText": transcript,
+            **reference_data,
         })
         source_cursor = source_out
         sequence_cursor = sequence_out
@@ -105,10 +152,14 @@ def main() -> int:
     parser.add_argument("--fps", type=int, default=50)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--reference-review", type=Path,
+                        help="Optional consolidated source/reference review JSON")
     args = parser.parse_args()
     try:
         plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-        props = build_props(plan, args.input.resolve(), args.fps, args.width, args.height)
+        review = (json.loads(args.reference_review.read_text(encoding="utf-8-sig"))
+                  if args.reference_review else None)
+        props = build_props(plan, args.input.resolve(), args.fps, args.width, args.height, review)
         output = args.output.resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")

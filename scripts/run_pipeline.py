@@ -331,17 +331,6 @@ def main() -> int:
         if code:
             return code
 
-        remotion_props = [
-            python, str(workspace / "scripts" / "build_remotion_timeline.py"),
-            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
-            "--input", str(source),
-            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_remotion_props.json"),
-            "--fps", "50", "--width", str(args.width), "--height", str(args.height),
-        ]
-        code = run_step("Source-preserving Remotion timeline export", remotion_props)
-        if code:
-            return code
-
         if reference is not None:
             reference_review = [
                 python, str(workspace / "scripts" / "build_reference_edit_review.py"),
@@ -354,6 +343,22 @@ def main() -> int:
             code = run_step("Consolidated reference-driven edit review", reference_review)
             if code:
                 return code
+
+        remotion_props = [
+            python, str(workspace / "scripts" / "build_remotion_timeline.py"),
+            "--plan", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_edit_plan.json"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_remotion_props.json"),
+            "--fps", "50", "--width", str(args.width), "--height", str(args.height),
+        ]
+        if reference is not None:
+            remotion_props.extend([
+                "--reference-review",
+                str(workspace / "Out" / "Analysis" / "edit_plan" / f"{stem}_reference_edit_review.json"),
+            ])
+        code = run_step("Reference-aware Remotion timeline export", remotion_props)
+        if code:
+            return code
 
         premiere_markers = [
             python, str(workspace / "scripts" / "build_premiere_markers.py"),
