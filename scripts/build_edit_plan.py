@@ -150,6 +150,24 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         })
         sequence_cursor += segment_duration
 
+    all_pause_candidates = [
+        candidate
+        for segment in plan_segments
+        for candidate in segment["pause_review_candidates"]
+    ]
+    review_summary = {
+        "scene_count": len(plan_segments),
+        "segments_requiring_human_review": sum(
+            1 for segment in plan_segments if segment["requires_human_review"]
+        ),
+        "possible_trim_candidate_count": len(all_pause_candidates),
+        "possible_trim_candidate_duration_seconds": round(
+            sum(candidate["duration"] for candidate in all_pause_candidates), 3
+        ),
+        "automatic_cuts_applied": 0,
+        "source_coverage_preserved": True,
+    }
+
     return {
         "schema_version": 1,
         "source_file": scenes_data.get("source_file") or transcript_data.get("source_file"),
@@ -158,6 +176,7 @@ def build_edit_plan(scenes_data: dict, transcript_data: dict, audio_data: dict |
         "decision_policy": "Conservative: preserve all source intervals; silence-based trim candidates are advisory and require human review.",
         "silence_review_min_seconds": silence_review_min,
         "audio_analysis_included": audio_data is not None,
+        "review_summary": review_summary,
         "segments": plan_segments,
     }
 
@@ -183,7 +202,9 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Edit plan: {args.output}")
-    print(f"Segments: {len(plan['segments'])}; human review required for every segment.")
+    summary = plan["review_summary"]
+    print(f"Segments: {summary['scene_count']}; possible trim candidates: {summary['possible_trim_candidate_count']} "
+          f"({summary['possible_trim_candidate_duration_seconds']:.3f}s); no automatic cuts applied.")
     return 0
 
 
