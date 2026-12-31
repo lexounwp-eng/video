@@ -208,6 +208,10 @@ def build_props(plan: dict, source: Path, fps: int = 50,
                     "widthRatio": round(width_ratio, 4),
                     "heightRatio": round(height_ratio, 4),
                     "motion": motion,
+                    **({"textColor": track["text_color"].upper()}
+                       if isinstance(track.get("text_color"), str)
+                       and re.fullmatch(r"#[0-9A-Fa-f]{6}", track["text_color"])
+                       else {}),
                     "confidence": round(confidence, 1),
                     "samples": samples,
                     "requiresHumanReview": True,
