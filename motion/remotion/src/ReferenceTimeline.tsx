@@ -67,7 +67,20 @@ export const ReferenceTimeline: FC<ReferenceTimelineProps> = ({
               letterSpacing: 2,
             }}
           >
-            SCENE {String(clip.id).padStart(2, "0")}
+            <div>SCENE {String(clip.id).padStart(2, "0")}</div>
+            {clip.referenceScene != null ? (
+              <div style={{ marginTop: 4, fontSize: 14, letterSpacing: 1 }}>
+                REF {String(clip.referenceScene).padStart(2, "0")}
+                {typeof clip.referenceSimilarity === "number"
+                  ? ` · ${Math.round(clip.referenceSimilarity * 100)}% visual match`
+                  : ""}
+              </div>
+            ) : null}
+            {clip.pacingCategory ? (
+              <div style={{ marginTop: 4, fontSize: 13, letterSpacing: 0 }}>
+                {clip.pacingCategory.replaceAll("_", " ")}
+              </div>
+            ) : null}
           </div>
         </AbsoluteFill>
       </Sequence>
