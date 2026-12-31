@@ -11,15 +11,25 @@ import sys
 from pathlib import Path
 
 
+def _finite_number(value, message: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(message)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if not math.isfinite(number):
+        raise ValueError(message)
+    return number
+
+
 def summarize(report: dict, label: str) -> dict:
     if not isinstance(report, dict):
         raise ValueError(f"{label} report must be an object.")
     duration_value = report.get("duration_seconds")
     scenes = report.get("scenes")
-    if isinstance(duration_value, bool) or not isinstance(duration_value, (int, float)):
-        raise ValueError(f"{label} report is missing a numeric duration.")
-    duration = float(duration_value)
-    if not math.isfinite(duration) or duration <= 0 or not isinstance(scenes, list) or not scenes:
+    duration = _finite_number(duration_value, f"{label} report must have finite positive duration.")
+    if duration <= 0 or not isinstance(scenes, list) or not scenes:
         raise ValueError(f"{label} report must have finite positive duration and at least one scene.")
 
     lengths = []
@@ -28,11 +38,9 @@ def summarize(report: dict, label: str) -> dict:
         if not isinstance(scene, dict):
             raise ValueError(f"{label} scene {index} must be an object.")
         start_value, end_value = scene.get("start"), scene.get("end")
-        if (isinstance(start_value, bool) or not isinstance(start_value, (int, float))
-                or isinstance(end_value, bool) or not isinstance(end_value, (int, float))):
-            raise ValueError(f"{label} scene {index} timing must be numeric.")
-        start, end = float(start_value), float(end_value)
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration + 0.05:
+        start = _finite_number(start_value, f"{label} scene {index} timing must be finite numeric values.")
+        end = _finite_number(end_value, f"{label} scene {index} timing must be finite numeric values.")
+        if start < 0 or end <= start or end > duration + 0.05:
             raise ValueError(f"{label} scene {index} has invalid finite timing.")
         if index == 1 and abs(start) > 0.05:
             raise ValueError(f"{label} scenes do not start at zero.")
@@ -83,7 +91,8 @@ def build_pacing_guidance(source_report: dict, reference_report: dict) -> dict:
     source = summarize(source_report, "source")
     reference = summarize(reference_report, "reference")
     reference_lengths = [
-        float(scene["end"]) - float(scene["start"])
+        _finite_number(scene["end"], "Reference scene timing must be finite.") -
+        _finite_number(scene["start"], "Reference scene timing must be finite.")
         for scene in reference_report["scenes"]
     ]
     lower = percentile(reference_lengths, 0.25)
@@ -91,7 +100,8 @@ def build_pacing_guidance(source_report: dict, reference_report: dict) -> dict:
     median = percentile(reference_lengths, 0.50)
     guidance = []
     for index, scene in enumerate(source_report["scenes"], start=1):
-        start, end = float(scene["start"]), float(scene["end"])
+        start = _finite_number(scene["start"], "Source scene timing must be finite.")
+        end = _finite_number(scene["end"], "Source scene timing must be finite.")
         length = end - start
         if length > upper:
             category = "longer_than_reference_typical"

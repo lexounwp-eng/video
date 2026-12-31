@@ -94,6 +94,17 @@ class EditRhythmTests(unittest.TestCase):
             with self.subTest(start=start, end=end), self.assertRaises(ValueError):
                 summarize(bad, "source")
 
+    def test_rejects_numeric_values_that_overflow_float_conversion(self):
+        for field, value in (("duration_seconds", 10**400),):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "finite positive duration"):
+                summarize({**self.source, field: value}, "source")
+        for field in ("start", "end"):
+            scene = {"start": 0, "end": 8}
+            scene[field] = 10**400
+            bad = {**self.source, "scenes": [scene]}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "finite numeric"):
+                summarize(bad, "source")
+
     def test_rejects_non_object_scene(self):
         bad = {**self.source, "scenes": [None]}
         with self.assertRaisesRegex(ValueError, "must be an object"):
