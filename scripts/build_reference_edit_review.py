@@ -62,10 +62,19 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             raise ValueError("Sequence alignment contains an invalid source scene.")
         try:
             alignment_distance = strict_number(pair["alignment_distance"], "Alignment distance")
+            visual_distance = strict_number(pair["visual_distance"], "Visual alignment distance")
+            raw_duration_distance = pair["relative_duration_distance"]
+            duration_distance = (
+                strict_number(raw_duration_distance, "Relative-duration alignment distance")
+                if raw_duration_distance is not None else None
+            )
             reference_scene = pair["reference_scene"]
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Sequence alignment contains invalid distance or reference scene.") from exc
-        if (not math.isfinite(alignment_distance) or alignment_distance < 0
+        if (any(not math.isfinite(value) or value < 0
+                   for value in (alignment_distance, visual_distance))
+                or (duration_distance is not None
+                    and (not math.isfinite(duration_distance) or duration_distance < 0))
                 or isinstance(reference_scene, bool) or not isinstance(reference_scene, int)
                 or reference_scene < 1):
             raise ValueError("Sequence alignment contains invalid distance or reference scene.")
@@ -308,7 +317,12 @@ def build_html(report: dict, output_path: Path) -> str:
             f'<p><b>Reference pacing:</b> {html.escape(str(scene["pacing_category"]))}</p>'
             f'<p>{html.escape(str(scene["pacing_review_hint"]))}</p>'
             f'<p><b>Sequence alignment:</b> ' + " · ".join(
-                f'reference scene {pair["reference_scene"]} · distance {pair["alignment_distance"]:.4f}'
+                f'reference scene {pair["reference_scene"]} · combined {pair["alignment_distance"]:.4f}'
+                f' · visual {pair["visual_distance"]:.4f}'
+                f' · relative duration {pair["relative_duration_distance"]:.4f}'
+                if pair["relative_duration_distance"] is not None
+                else f'reference scene {pair["reference_scene"]} · combined {pair["alignment_distance"]:.4f}'
+                f' · visual {pair["visual_distance"]:.4f} · duration n/a'
                 for pair in scene["sequence_alignment"]
             ) + '</p>' + 
             f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>' +

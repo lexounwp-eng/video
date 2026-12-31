@@ -40,8 +40,10 @@ class ReferenceEditReviewTests(unittest.TestCase):
                 {"source_scene": 2, "closest_reference_scenes": []},
             ],
             "sequence_alignment": {"path": [
-                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.12},
-                {"source_scene": 2, "reference_scene": 2, "alignment_distance": 0.2},
+                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.12,
+                 "visual_distance": 0.1, "relative_duration_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 2, "alignment_distance": 0.2,
+                 "visual_distance": 0.18, "relative_duration_distance": 0.3},
             ],
                 "duration_aware": True,
                 "path_length": 2,
@@ -90,6 +92,8 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn("Difference in median shot duration", page)
         self.assertIn("+0.100s", page)
         self.assertIn("Closest visual references", page)
+        self.assertIn("visual 0.1000", page)
+        self.assertIn("relative duration 0.2000", page)
         self.assertIn("Speech pauses for review", page)
         self.assertIn("no automatic cuts", page)
 
