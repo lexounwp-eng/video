@@ -35,7 +35,7 @@ class PremiereXmemlTests(unittest.TestCase):
         self.assertEqual(xmeml_rate(Fraction(30000, 1001)), (30, True))
         self.assertEqual(xmeml_rate(Fraction(25, 1)), (25, False))
         with self.assertRaises(ValueError):
-            xmeml_rate(Fraction(24000, 1000))
+            xmeml_rate(Fraction(25000, 1001))
 
     def test_exports_fcp7_xmeml_video_audio_tracks(self):
         root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
