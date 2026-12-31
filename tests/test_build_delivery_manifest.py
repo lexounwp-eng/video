@@ -22,7 +22,7 @@ class DeliveryManifestTests(unittest.TestCase):
     def touch(self, relative):
         path = self.workspace / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"artifact")
+        path.write_text("{}" if path.suffix.lower() == ".json" else "artifact", encoding="utf-8")
         return path
 
     def test_manifest_reports_missing_required_and_optional_artifacts(self):
@@ -131,6 +131,20 @@ class DeliveryManifestTests(unittest.TestCase):
         self.assertEqual(artifact["status"], "stale")
         self.assertIn("Whisper transcript (JSON)", manifest["required_missing"])
         self.assertEqual(manifest["summary"]["stale"], 1)
+        self.assertFalse(manifest["ready"])
+
+    def test_invalid_json_artifact_does_not_make_delivery_ready(self):
+        path = self.touch("Out/Analysis/transcript/source.json")
+        path.write_text("{broken", encoding="utf-8")
+        manifest = build_manifest(
+            self.workspace, self.source, skip_scenes=True,
+            skip_analysis=True, skip_render=True,
+        )
+        artifact = next(item for item in manifest["artifacts"]
+                        if item["name"] == "Whisper transcript (JSON)")
+        self.assertEqual(artifact["status"], "invalid")
+        self.assertIn("Whisper transcript (JSON)", manifest["required_missing"])
+        self.assertEqual(manifest["summary"]["invalid"], 1)
         self.assertFalse(manifest["ready"])
 
     def test_empty_required_artifact_is_not_available(self):
