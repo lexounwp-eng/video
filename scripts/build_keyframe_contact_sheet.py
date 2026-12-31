@@ -11,8 +11,20 @@ import sys
 from pathlib import Path
 
 
+def _finite_number(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("Expected a finite number.")
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("Expected a finite number.") from exc
+    if not math.isfinite(number):
+        raise ValueError("Expected a finite number.")
+    return number
+
+
 def build_contact_sheet(manifest_path: Path, output_path: Path, columns: int = 3) -> int:
-    if columns < 1 or columns > 8:
+    if isinstance(columns, bool) or not isinstance(columns, int) or columns < 1 or columns > 8:
         raise ValueError("Columns must be between 1 and 8.")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -38,11 +50,16 @@ def build_contact_sheet(manifest_path: Path, output_path: Path, columns: int = 3
         if not image_path.is_file() or image_path.stat().st_size == 0:
             raise ValueError(f"Keyframe image is missing or empty: {filename}")
         try:
-            scene = int(item["scene"])
-            timestamp = float(item["timestamp"])
-        except (KeyError, TypeError, ValueError) as exc:
+            if isinstance(item["scene"], bool):
+                raise ValueError("Scene must be an integer.")
+            scene_number = _finite_number(item["scene"])
+            if not scene_number.is_integer():
+                raise ValueError("Scene must be an integer.")
+            scene = int(scene_number)
+            timestamp = _finite_number(item["timestamp"])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"Keyframe entry {index} has invalid scene metadata.") from exc
-        if scene < 1 or not math.isfinite(timestamp) or timestamp < 0:
+        if scene < 1 or timestamp < 0:
             raise ValueError(f"Keyframe entry {index} has invalid scene metadata.")
         cards.append(
             '<article class="card">'

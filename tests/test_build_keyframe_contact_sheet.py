@@ -58,6 +58,33 @@ class KeyframeContactSheetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_contact_sheet(manifest, folder / "out.html")
 
+
+    def test_rejects_boolean_and_non_integer_columns(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "frame.jpg").write_bytes(b"jpeg")
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({
+                "keyframes": [{"scene": 1, "timestamp": 1, "file": "frame.jpg"}],
+            }), encoding="utf-8")
+            for columns in (True, False, 2.5):
+                with self.subTest(columns=columns), self.assertRaises(ValueError):
+                    build_contact_sheet(manifest, folder / "out.html", columns)
+
+    def test_rejects_boolean_and_oversized_numeric_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "frame.jpg").write_bytes(b"jpeg")
+            manifest = folder / "keyframes.json"
+            for field, value in (("scene", True), ("timestamp", False),
+                                 ("timestamp", 10 ** 1000), ("scene", 10 ** 1000)):
+                manifest.write_text(json.dumps({
+                    "keyframes": [{"scene": 1, "timestamp": 1, "file": "frame.jpg"}]
+                    | {field: value},
+                }), encoding="utf-8")
+                with self.subTest(field=field, value=str(value)[:20]), self.assertRaises(ValueError):
+                    build_contact_sheet(manifest, folder / "out.html")
+
     def test_rejects_invalid_column_count(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
