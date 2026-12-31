@@ -125,6 +125,18 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "safety limit"):
             build_markers(self.plan, max_markers=2)
 
+    def test_stops_when_scene_markers_alone_exceed_the_limit(self):
+        segments = []
+        for index in range(501):
+            segments.append({
+                "source_in": float(index), "source_out": float(index + 1),
+                "decision": "REVIEW", "requires_human_review": True,
+                "transcript_text": "",
+            })
+        plan = {"source_duration": 501.0, "segments": segments}
+        with self.assertRaisesRegex(ValueError, "safety limit of 500"):
+            build_markers(plan)
+
 
 if __name__ == "__main__":
     unittest.main()

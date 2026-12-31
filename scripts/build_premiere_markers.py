@@ -64,6 +64,8 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
             ),
             "kind": "scene",
         })
+        if len(markers) > max_markers:
+            raise ValueError(f"Marker count exceeds the safety limit of {max_markers}.")
 
         for key, kind in (("pause_review_candidates", "silence"),
                           ("speech_pause_candidates", "speech_pause")):
