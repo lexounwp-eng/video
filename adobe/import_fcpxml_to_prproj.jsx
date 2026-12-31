@@ -78,6 +78,24 @@
             return;
         }
 
+        var sequence = app.project.sequences[0];
+        if (!sequence.videoTracks || typeof sequence.videoTracks.numTracks !== "number") {
+            fail("The project was created, but Premiere did not expose video tracks for verification.");
+            return;
+        }
+        var videoClipCount = 0;
+        for (var trackIndex = 0; trackIndex < sequence.videoTracks.numTracks; trackIndex++) {
+            var videoTrack = sequence.videoTracks[trackIndex];
+            if (videoTrack && videoTrack.clips
+                    && typeof videoTrack.clips.numItems === "number") {
+                videoClipCount += videoTrack.clips.numItems;
+            }
+        }
+        if (videoClipCount < 1) {
+            fail("The project was created, but no video clips were detected in its sequence. Do not treat this as a successful timeline import.");
+            return;
+        }
+
         var markerCount = 0;
         var markerFile = File.openDialog(
             "Optionally select the generated review markers TSV (Cancel to skip)",
@@ -94,7 +112,6 @@
             var markerText = markerFile.read();
             markerFile.close();
 
-            var sequence = app.project.sequences[0];
             if (!sequence || !sequence.markers
                     || typeof sequence.markers.createMarker !== "function") {
                 fail("The project was created, but sequence marker creation is unavailable in this Premiere version.");
@@ -170,6 +187,7 @@
             "Native Premiere project created and verified.\n" +
             "Active project path verified.\n" +
             "Sequence count: " + app.project.sequences.numSequences + "\n" +
+            "Video clips verified: " + videoClipCount + "\n" +
             "Review markers imported: " + markerCount + "\n\n" +
             projectFile.fsName +
             "\n\nOpen the project and review the sequence, media links, frame rate, audio, and captions before editing."
