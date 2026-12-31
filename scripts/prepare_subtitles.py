@@ -79,7 +79,7 @@ def prepare_captions(content: str, max_chars: int = 34, max_lines: int = 2) -> t
             raise ValueError(
                 "Subtitle cue is too short to split into distinct millisecond timestamps."
             )
-        weights = [max(1, len(re.sub(r"\\s+", "", chunk))) for chunk in chunks]
+        weights = [max(1, len(re.sub(r"\s+", "", chunk))) for chunk in chunks]
         total_weight = sum(weights)
         cursor_ms = start_ms
         remaining_ms = duration_ms
