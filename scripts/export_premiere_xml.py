@@ -160,10 +160,12 @@ def detect_field_dominance(source: Path) -> str:
     )
 
 
-def probe_audio_media(source: Path) -> dict:
+def probe_audio_media(source: Path, ffprobe_executable: str = "ffprobe") -> dict:
     """Read metadata for an independent audio-only timeline source."""
+    if not isinstance(ffprobe_executable, str) or not ffprobe_executable:
+        raise ValueError("FFprobe executable path is invalid.")
     result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
+        [ffprobe_executable, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
         capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode:

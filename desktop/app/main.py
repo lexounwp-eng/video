@@ -546,7 +546,10 @@ class StudioWindow(QMainWindow):
             from export_premiere_xml import probe_audio_media
             from fractions import Fraction
             audio_path = Path(path_text).resolve()
-            metadata = probe_audio_media(audio_path)
+            ffprobe = self.root / "tools" / "ffmpeg" / "bin" / "ffprobe.exe"
+            if not ffprobe.is_file():
+                raise ValueError("FFprobe پروژه‌ای در tools/ffmpeg/bin پیدا نشد.")
+            metadata = probe_audio_media(audio_path, str(ffprobe))
             settings = self.timeline_project["project"]
             rate_data = settings["frame_rate"]
             frame_rate = Fraction(int(rate_data["numerator"]), int(rate_data["denominator"]))
@@ -1253,6 +1256,11 @@ class StudioWindow(QMainWindow):
         self.tool_action_after_finish = "timeline_premiere_export"
         self.tool_progress.setRange(0, 0)
         self.tool_process.setWorkingDirectory(str(self.root))
+        environment = QProcessEnvironment.systemEnvironment()
+        ffmpeg_bin = self.root / "tools" / "ffmpeg" / "bin"
+        if ffmpeg_bin.is_dir():
+            environment.insert("PATH", str(ffmpeg_bin) + os.pathsep + os.environ.get("PATH", ""))
+        self.tool_process.setProcessEnvironment(environment)
         self.tool_process.setProgram(str(python))
         self.tool_process.setArguments([
             str(exporter), "--timeline", str(self.timeline_project_path),
