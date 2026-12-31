@@ -26,11 +26,16 @@ PERSIAN_REPLACEMENTS = str.maketrans({
 
 def normalize_text(value: str) -> str:
     value = value.translate(PERSIAN_REPLACEMENTS)
+    value = value.replace(",", "،").replace(";", "؛")
     value = re.sub(r"[\t\u00a0 ]+", " ", value)
     value = re.sub(r"\s+([،؛؟.!:])", r"\1", value)
     value = re.sub(r"([،؛؟.!:])(?=\S)", r"\1 ", value)
+    # Normalize common Persian prefixes and suffixes with a ZWNJ without
+    # rewriting the lexical content produced by speech recognition.
+    value = re.sub(r"(?<!\S)(نمی|می) +(?=[آ-ی])", r"\1\u200c", value)
+    value = re.sub(r"(?<=[آ-ی]) +(ها|های|تر|ترین)(?=$|[ ،؛؟.!:])", r"\u200c\1", value)
+    value = re.sub(r" {2,}", " ", value)
     return value.strip()
-
 
 def wrap_caption(text: str, max_chars: int = 34, max_lines: int = 2) -> list[str]:
     if max_chars < 10 or max_lines < 1:
