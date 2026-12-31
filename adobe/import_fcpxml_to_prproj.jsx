@@ -23,11 +23,17 @@
         if (!fcpxmlFile) {
             return;
         }
+        fcpxmlFile.encoding = "UTF-8";
         if (!fcpxmlFile.exists || !fcpxmlFile.open("r")) {
             fail("The selected FCP7 XML file cannot be read.");
             return;
         }
+        var xmlText = fcpxmlFile.read();
         fcpxmlFile.close();
+        if (!/<xmeml\\b[^>]*\\bversion\\s*=\\s*["']5["'][^>]*>/i.test(xmlText)) {
+            fail("The selected file is not a valid Final Cut Pro 7 XML (XMEML version 5) timeline. Modern FCPXML and unrelated XML files are not accepted.");
+            return;
+        }
 
         var projectFile = File.saveDialog(
             "Save the native Premiere project as",
