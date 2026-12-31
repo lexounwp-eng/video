@@ -289,6 +289,8 @@ body{{font:15px/1.55 Arial,sans-serif;margin:24px auto;padding:0 16px;max-width:
 <li>Mean sequence-alignment distance: {report["summary"]["mean_sequence_alignment_distance"]:.4f}</li>
 <li>Speech-pause candidates: {report["summary"]["speech_pause_candidate_count"]}</li>
 <li>Difference in cuts/minute (source − reference): {f'{report["summary"]["rhythm_difference"]["cuts_per_minute_delta"]:+.3f}' if report["summary"]["rhythm_difference"]["cuts_per_minute_delta"] is not None else 'Not available'}</li>
+<li>Difference in average shot duration (source − reference): {f'{report["summary"]["rhythm_difference"]["average_shot_seconds_delta"]:+.3f}s' if report["summary"]["rhythm_difference"]["average_shot_seconds_delta"] is not None else 'Not available'}</li>
+<li>Difference in median shot duration (source − reference): {f'{report["summary"]["rhythm_difference"]["median_shot_seconds_delta"]:+.3f}s' if report["summary"]["rhythm_difference"]["median_shot_seconds_delta"] is not None else 'Not available'}</li>
 <li>Reference shot-duration range (Q1–median–Q3): {" – ".join(f'{report["summary"]["reference_shot_duration_benchmark"][key]:.2f}s' for key in ("q1_seconds", "median_seconds", "q3_seconds")) if all(report["summary"]["reference_shot_duration_benchmark"][key] is not None for key in ("q1_seconds", "median_seconds", "q3_seconds")) else 'Not available'}</li>
 </ul></section>
 <nav class="scene-nav" aria-label="Scene navigation">{scene_navigation}</nav>{"".join(rows)}<h2>Limitations</h2><ul>{limitations}</ul></body></html>"""
