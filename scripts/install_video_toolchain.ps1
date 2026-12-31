@@ -107,7 +107,7 @@ if (-not $SkipRemotion) {
     }
     Push-Location $remotionRoot
     try {
-        & $npmCmd install
+        & $npmCmd install --no-package-lock
         if ($LASTEXITCODE -ne 0) { throw "Remotion npm install failed." }
     } finally { Pop-Location }
     Push-Location $remotionRoot

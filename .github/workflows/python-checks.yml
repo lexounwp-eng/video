@@ -67,6 +67,6 @@ jobs:
           cache: npm
           cache-dependency-path: motion/remotion/package.json
       - name: Install Remotion dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm install --package-lock=false --ignore-scripts --no-audit --no-fund
       - name: Type-check Remotion compositions
         run: npm run typecheck
