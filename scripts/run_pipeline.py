@@ -110,12 +110,44 @@ def validate_graphics_config(config_path: Path, duration: float) -> None:
         raise ValueError(f"Invalid graphics config: {exc}") from exc
 
 
+def _stage_index_for_label(label: str) -> int:
+    text = label.casefold()
+    if "inventory" in text:
+        return 0
+    if "scene boundary" in text or "shot rhythm" in text:
+        return 1
+    if "keyframe" in text or "contact sheet" in text:
+        return 2
+    if "visual" in text or "reference" in text or "fcpxml" in text or "premiere" in text or "opentimeline" in text or "edl" in text or "pause-trim" in text:
+        return 3
+    if "audio" in text or "denois" in text or "music" in text or "sound-effect" in text or "speech" in text or "transcrib" in text or "whisper" in text:
+        return 4
+    if "subtitle" in text or "transcript" in text or "persian" in text:
+        return 5
+    if "edit plan" in text or "decision packet" in text or "marker" in text:
+        return 6
+    if "graphics" in text or "motion" in text or "after effects" in text:
+        return 7
+    if "render" in text or "delivery" in text:
+        return 8
+    return 6
+
+
+def _emit_progress(event: str, *, stage: int, label: str) -> None:
+    payload = {"event": event, "stage": stage, "label": label}
+    print("KAVEH_PROGRESS:" + json.dumps(payload, ensure_ascii=False), flush=True)
+
+
 def run_step(label: str, command: list[str]) -> int:
+    stage = _stage_index_for_label(label)
+    _emit_progress("stage_start", stage=stage, label=label)
     print(f"\n=== {label} ===", flush=True)
     result = subprocess.run(command)
     if result.returncode:
         print(f"FAILED: {label} (exit {result.returncode})", file=sys.stderr)
+        _emit_progress("stage_failed", stage=stage, label=label)
         return result.returncode
+    _emit_progress("stage_complete", stage=stage, label=label)
     return 0
 
 
