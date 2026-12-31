@@ -221,14 +221,20 @@ class PremiereXmemlTests(unittest.TestCase):
         validate_audio_presence({"has_audio_track": True}, True)
         validate_audio_presence({"has_audio_track": False}, False)
 
-    def test_probe_source_audio_uses_ffprobe_audio_stream_selection(self):
-        result = SimpleNamespace(returncode=0, stdout='{"streams":[{"channels":2,"sample_rate":"44100"}]}', stderr="")
+    def test_probe_source_audio_reads_all_stream_types(self):
+        result = SimpleNamespace(returncode=0, stdout='{"streams":[{"codec_type":"audio","index":1,"channels":2,"sample_rate":"44100"}]}', stderr="")
         with patch("validate_premiere_xml.subprocess.run", return_value=result) as run:
             self.assertEqual(probe_source_audio_info(self.source),
                              {"channels": 2, "sample_rate": 44100})
-        self.assertIn("-select_streams", run.call_args.args[0])
-        self.assertIn("a:0", run.call_args.args[0])
-        self.assertIn("stream=index,channels,sample_rate", run.call_args.args[0])
+        self.assertNotIn("-select_streams", run.call_args.args[0])
+        self.assertIn("stream=codec_type,index,channels,sample_rate", run.call_args.args[0])
+
+    def test_probe_source_audio_rejects_multiple_audio_streams(self):
+        payload = '{"streams":[{"codec_type":"audio","index":1,"channels":2,"sample_rate":"48000"},{"codec_type":"audio","index":2,"channels":2,"sample_rate":"44100"}]}'
+        result = SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        with patch("validate_premiere_xml.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ValueError, "Multiple source audio streams"):
+                probe_source_audio_info(self.source)
 
     def test_probe_source_audio_reports_ffprobe_failure(self):
         result = SimpleNamespace(returncode=1, stdout="", stderr="probe failed")
