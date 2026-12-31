@@ -9,6 +9,16 @@ import math
 from pathlib import Path
 
 
+def _finite_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def _safe_text(value: object, limit: int) -> str:
     text = " ".join(str(value or "").replace("\t", " ").replace("\r", " ").replace("\n", " ").split())
     return text[:limit]
@@ -17,10 +27,8 @@ def _safe_text(value: object, limit: int) -> str:
 def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
     if not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
-    duration = plan.get("source_duration")
-    if isinstance(duration, bool) or not isinstance(duration, (int, float)):
-        raise ValueError("Edit plan source_duration must be numeric.")
-    if not math.isfinite(duration) or duration <= 0:
+    duration = _finite_number(plan.get("source_duration"))
+    if duration is None or duration <= 0:
         raise ValueError("Edit plan source_duration must be finite and positive.")
     segments = plan.get("segments")
     if not isinstance(segments, list) or not segments:
@@ -34,12 +42,10 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
     for index, segment in enumerate(segments, start=1):
         if not isinstance(segment, dict):
             raise ValueError(f"Edit segment {index} must be an object.")
-        start, end = segment.get("source_in"), segment.get("source_out")
-        if (isinstance(start, bool) or isinstance(end, bool)
-                or not isinstance(start, (int, float)) or not isinstance(end, (int, float))
-                or not math.isfinite(start) or not math.isfinite(end)
-                or start < 0 or end <= start or end > duration + 0.05
-                or abs(start - previous_out) > 0.05):
+        start = _finite_number(segment.get("source_in"))
+        end = _finite_number(segment.get("source_out"))
+        if (start is None or end is None or start < 0 or end <= start
+                or end > duration + 0.05 or abs(start - previous_out) > 0.05):
             raise ValueError(f"Edit segment {index} has invalid or discontinuous source timing.")
         if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
             raise ValueError(f"Edit segment {index} is not marked for mandatory human review.")
@@ -71,11 +77,9 @@ def build_markers(plan: dict, *, max_markers: int = 500) -> dict:
                     continue
                 if candidate.get("requires_human_review") is not True:
                     raise ValueError("Every trim-candidate marker must require human review.")
-                mark_start, mark_end = candidate.get("start"), candidate.get("end")
-                if (isinstance(mark_start, bool) or isinstance(mark_end, bool)
-                        or not isinstance(mark_start, (int, float))
-                        or not isinstance(mark_end, (int, float))
-                        or not math.isfinite(mark_start) or not math.isfinite(mark_end)
+                mark_start = _finite_number(candidate.get("start"))
+                mark_end = _finite_number(candidate.get("end"))
+                if (mark_start is None or mark_end is None
                         or mark_start < start - 0.05 or mark_end <= mark_start
                         or mark_end > end + 0.05):
                     raise ValueError("Trim-candidate marker timing is outside its scene.")

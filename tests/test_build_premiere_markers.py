@@ -83,6 +83,28 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside its scene"):
             build_markers(plan)
 
+    def test_rejects_oversized_integer_timing_without_overflow(self):
+        for field in ("source_duration",):
+            plan = {**self.plan, field: 10 ** 10000}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "source_duration"):
+                build_markers(plan)
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "source_in": 10 ** 10000},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "source timing"):
+            build_markers(plan)
+        plan = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "pause_review_candidates": [{
+                "start": 10 ** 10000, "end": 10 ** 10001,
+                "suggested_action": "REVIEW_POSSIBLE_TRIM",
+                "requires_human_review": True,
+            }]},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "outside its scene"):
+            build_markers(plan)
+
     def test_rejects_non_finite_timing(self):
         plan = {**self.plan, "segments": [
             {**self.plan["segments"][0], "source_in": float("nan")},
