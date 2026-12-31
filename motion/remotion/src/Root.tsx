@@ -1,10 +1,7 @@
 import type { FC } from "react";
 import { Composition } from "remotion";
 import { StarterComposition } from "./StarterComposition";
-import {
-  ReferenceTimeline,
-  type ReferenceTimelineProps,
-} from "./ReferenceTimeline";
+import { ReferenceTimeline } from "./ReferenceTimeline";
 
 export const RemotionRoot: FC = () => (
   <>
