@@ -164,6 +164,9 @@ def main() -> int:
     parser.add_argument("--alignment", type=int, choices=range(1, 10), default=2)
     parser.add_argument("--margin-v", type=int, default=115)
     parser.add_argument("--no-bold", action="store_true")
+    parser.add_argument("--audio-normalization", choices=("off", "loudnorm"), default="loudnorm")
+    parser.add_argument("--target-lufs", type=float, default=-16.0)
+    parser.add_argument("--true-peak", type=float, default=-1.5)
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -191,6 +194,7 @@ def main() -> int:
         print("Width and height must be positive.", file=sys.stderr)
         return 2
     try:
+        audio_filter = build_audio_filter(args.audio_normalization, args.target_lufs, args.true_peak)
         style = build_subtitle_style(args.font, args.font_size, args.primary_color,
                                      args.outline_color, args.outline, args.shadow,
                                      args.alignment, args.margin_v, not args.no_bold)
@@ -228,8 +232,10 @@ def main() -> int:
         "-vf", video_filter,
         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-        "-movflags", "+faststart", str(output),
     ]
+    if audio_filter and any(stream.get("codec_type") == "audio" for stream in source_metadata.get("streams", [])):
+        command.extend(["-af", audio_filter])
+    command.extend(["-movflags", "+faststart", str(output)])
     print("Rendering a full-length vertical draft. Source media will not be changed.")
     result = subprocess.run(command)
     if result.returncode:
@@ -254,6 +260,8 @@ def main() -> int:
         "source": str(source),
         "subtitle": str(ass_subtitle or subtitle),
         "subtitle_format": "ass" if ass_subtitle else "srt",
+        "audio_processing": {"mode": args.audio_normalization, "filter": audio_filter,
+                             "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
         "source_probe": source_metadata,
         "render": metadata,
