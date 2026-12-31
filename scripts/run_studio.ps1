@@ -16,12 +16,24 @@ Set-Location -LiteralPath $ProjectRoot
 $env:PYTHONUTF8 = "1"
 
 Write-Host "Checking desktop dependencies..." -ForegroundColor Cyan
-& $Python -c "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets" 2>$null
-if ($LASTEXITCODE -ne 0) {
+
+# PowerShell 5.1 can turn native stderr into terminating PowerShell errors.
+# Run native commands through cmd.exe and rely on their exit codes instead.
+$ImportCheck = '""' + $Python + '" -c "import PySide6.QtWidgets, PySide6.QtMultimediaWidgets" 2>nul"'
+cmd.exe /d /c $ImportCheck
+$DependenciesReady = ($LASTEXITCODE -eq 0)
+
+if (!$DependenciesReady) {
     Write-Host "Installing desktop dependencies..." -ForegroundColor Yellow
-    & $Python -m pip install -r $Requirements
+    $InstallCommand = '""' + $Python + '" -m pip install -r "' + $Requirements + '""'
+    cmd.exe /d /c $InstallCommand
     if ($LASTEXITCODE -ne 0) {
-        throw "Installing desktop dependencies failed."
+        throw "Installing desktop dependencies failed. Check the pip output above."
+    }
+
+    cmd.exe /d /c $ImportCheck
+    if ($LASTEXITCODE -ne 0) {
+        throw "PySide6 is still unavailable after installation. Check the Python environment."
     }
 }
 
