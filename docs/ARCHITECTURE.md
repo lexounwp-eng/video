@@ -45,7 +45,7 @@ Local Whisper transcript ─────────────────> Re
 - One representative midpoint thumbnail per detected scene for source and reference, with JSON manifests and HTML contact sheets: implemented.
 - FFmpeg silence interval and audio volume analysis: implemented; intervals are review cues, not automatic edit decisions.
 - Transcript-aligned speech interval and pause-candidate map: implemented; merges nearby Whisper cues and annotates pauses with overlapping FFmpeg silence. This is not neural VAD and never triggers automatic cuts.
-- Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented; longer detected silences outside transcript timing are flagged as possible manual trim candidates, without changing source or sequence coverage.
+- Conservative scene/transcript/audio-silence edit-plan JSON with full source preservation and mandatory human review: implemented; longer detected silences outside transcript timing are flagged as possible manual trim candidates, and a summary reports candidate count/duration and confirms that no automatic cuts were applied.
 - CMX 3600 review EDL export with full-timeline and review-flag validation: implemented; supports integer rates, 23.976 non-drop, and 29.97/59.94 drop-frame timecode.
 - OpenTimelineIO JSON review timeline export: implemented; stores rational frame-rate numerator/denominator, source media URI, clip source ranges, transcript text, and mandatory human-review metadata.
 - Premiere-compatible FCPXML review sequence: implemented; exports frame-accurate clips, sequence dimensions/rate, and linked local media URI with full-source and mandatory-review validation.
