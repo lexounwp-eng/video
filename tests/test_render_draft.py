@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from render_draft import build_audio_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
+from render_draft import build_audio_filter, build_video_filter, build_subtitle_style, build_two_pass_audio_filter, ffmpeg_filter_path, measure_loudnorm, parse_ass_time, parse_loudnorm_measurements, validate_ass_file, validate_graphics_ass_file, validate_output_path, validate_render
 
 
 class RenderDraftTests(unittest.TestCase):
