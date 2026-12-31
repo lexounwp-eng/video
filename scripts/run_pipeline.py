@@ -510,7 +510,8 @@ def main() -> int:
         ]
         if mixed_audio.is_file():
             render.extend(["--audio-override", str(mixed_audio)])
-        if phrase_subtitle is not None and phrase_subtitle.is_file() and phrase_subtitle.stat().st_size > 0:
+        if (phrase_subtitle is not None and phrase_subtitle.is_file()
+                and "Dialogue:" in phrase_subtitle.read_text(encoding="utf-8-sig")):
             render.extend(["--ass", str(phrase_subtitle)])
         if graphics_config is not None:
             try:
