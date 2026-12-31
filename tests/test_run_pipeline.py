@@ -6,7 +6,29 @@ import subprocess
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_pipeline import find_reference, get_media_duration
+from run_pipeline import find_reference, get_media_duration, validate_graphics_config
+
+
+class PipelineGraphicsPreflightTests(unittest.TestCase):
+    def test_validates_graphics_config_before_render(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "graphics.json"
+            config.write_text('{"callouts":[{"start":1,"end":2,"title":"عنوان","body":"توضیح"}]}', encoding="utf-8")
+            validate_graphics_config(config, 10)
+
+    def test_rejects_invalid_callout_timing_during_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "graphics.json"
+            config.write_text('{"callouts":[{"start":8,"end":12,"title":"عنوان","body":"توضیح"}]}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid graphics config"):
+                validate_graphics_config(config, 10)
+
+    def test_rejects_malformed_json_during_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "graphics.json"
+            config.write_text("{broken", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid graphics config"):
+                validate_graphics_config(config, 10)
 
 
 class PipelineReferenceTests(unittest.TestCase):
