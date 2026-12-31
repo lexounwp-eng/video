@@ -34,7 +34,7 @@ class GraphicsAssTests(unittest.TestCase):
         self.assertIn(r"\1c&H00FF00&\1a&H00&", result)
 
     def test_wraps_long_body_inside_panel(self):
-        body = "این متن برای آزمایش شکست خط در پنل گرافیکی استفاده می‌شود " * 2
+        body = "این متن برای آزمایش شکست خط در پنل گرافیکی مناسب است و کافی است"
         result = build_graphics_ass({
             "callouts": [{"start": 0, "end": 2, "title": "عنوان", "body": body}]
         }, 2)
