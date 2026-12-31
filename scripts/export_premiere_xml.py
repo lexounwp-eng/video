@@ -241,8 +241,8 @@ def probe_media(source: Path) -> dict:
         raise ValueError(f"Could not read source media metadata: {exc}") from exc
 
 
-def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
-    if not isinstance(plan, dict):
+def build_xmeml(plan: dict | None, source_path: Path, media: dict, *, timeline_project: dict | None = None) -> str:
+    if timeline_project is None and not isinstance(plan, dict):
         raise ValueError("Edit plan must be a JSON object.")
     rate = media.get("rate")
     if not isinstance(rate, Fraction):
@@ -273,40 +273,118 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
                 or not isinstance(audio_rate, int) or audio_rate <= 0):
             raise ValueError("Source audio channel count and sample rate must be positive integers.")
     expected_frames = seconds_to_frames(duration, rate)
-    try:
-        plan_duration = _finite_float(plan["source_duration"], "Edit plan must include source_duration.")
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("Edit plan must include source_duration.") from exc
-    if not math.isfinite(plan_duration) or seconds_to_frames(plan_duration, rate) != expected_frames:
-        raise ValueError("Edit plan duration does not match source media at frame precision.")
-    segments = plan.get("segments")
-    if not isinstance(segments, list) or not segments:
-        raise ValueError("Edit plan must contain a non-empty segments list.")
-
     clips = []
-    source_cursor = 0
-    timeline_cursor = 0
-    for number, segment in enumerate(segments, 1):
-        if not isinstance(segment, dict):
-            raise ValueError(f"Segment {number} must be an object.")
-        if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
-            raise ValueError(f"Segment {number} is not marked for mandatory human review.")
+    if timeline_project is not None:
+        if (not isinstance(timeline_project, dict)
+                or timeline_project.get("schema") != "kaveh-video-timeline"
+                or timeline_project.get("schema_version") != 1):
+            raise ValueError("Unsupported internal timeline project.")
+        project_info = timeline_project.get("project")
+        if not isinstance(project_info, dict):
+            raise ValueError("Internal timeline project metadata is missing.")
+        if project_info.get("duration_frames") != expected_frames:
+            raise ValueError("Internal timeline duration does not match source media.")
+        frame_rate = project_info.get("frame_rate")
+        if (not isinstance(frame_rate, dict)
+                or frame_rate.get("numerator") != rate.numerator
+                or frame_rate.get("denominator") != rate.denominator):
+            raise ValueError("Internal timeline frame rate does not match source media.")
+        if project_info.get("source_uri") != source_path.resolve().as_uri():
+            raise ValueError("Internal timeline references a different source media file.")
+        track_map = {
+            track.get("id"): track for track in timeline_project.get("tracks", [])
+            if isinstance(track, dict)
+        }
+        video_track = track_map.get("V1")
+        video_items = video_track.get("clips") if isinstance(video_track, dict) else None
+        if not isinstance(video_items, list) or not video_items:
+            raise ValueError("Internal timeline has no V1 video clips.")
+        timeline_cursor = 0
+        source_ranges = []
+        seen_ids = set()
+        ordered_items = sorted(video_items, key=lambda row: row.get("timeline_in_frame", -1)
+                               if isinstance(row, dict) else -1)
+        for number, item in enumerate(ordered_items, 1):
+            if not isinstance(item, dict):
+                raise ValueError(f"Internal timeline video clip {number} is invalid.")
+            start, end = item.get("source_in_frame"), item.get("source_out_frame")
+            offset, finish = item.get("timeline_in_frame"), item.get("timeline_out_frame")
+            values = (start, end, offset, finish)
+            if (any(isinstance(value, bool) or not isinstance(value, int) for value in values)
+                    or not isinstance(item.get("id"), str) or item["id"] in seen_ids
+                    or start < 0 or end <= start or end > expected_frames
+                    or offset != timeline_cursor or finish - offset != end - start
+                    or item.get("decision") != "REVIEW"
+                    or item.get("requires_human_review") is not True
+                    or item.get("applied") is not False):
+                raise ValueError(f"Internal timeline video clip {number} has invalid or unreviewed timing.")
+            seen_ids.add(item["id"])
+            source_ranges.append((start, end))
+            clips.append({"number": number, "start": start, "end": end,
+                          "timeline_start": offset, "timeline_end": finish})
+            timeline_cursor = finish
+        if timeline_cursor != expected_frames:
+            raise ValueError("Internal timeline clips do not cover the complete sequence duration.")
+        source_cursor = 0
+        for start, end in sorted(source_ranges):
+            if start != source_cursor:
+                raise ValueError("Internal timeline must preserve complete, non-overlapping source coverage.")
+            source_cursor = end
+        if source_cursor != expected_frames:
+            raise ValueError("Internal timeline must preserve complete source coverage.")
+        audio_track = track_map.get("A1")
+        audio_items = audio_track.get("clips", []) if isinstance(audio_track, dict) else []
+        if has_audio:
+            audio_by_video = {}
+            for audio_item in audio_items:
+                if not isinstance(audio_item, dict):
+                    raise ValueError("Internal timeline original-audio clip is invalid.")
+                linked_id = audio_item.get("linked_video_id")
+                if linked_id in audio_by_video:
+                    raise ValueError("Internal timeline contains duplicate original-audio links.")
+                audio_by_video[linked_id] = audio_item
+            if set(audio_by_video) != seen_ids:
+                raise ValueError("Internal timeline original audio must be linked to every video clip.")
+            for video_item in ordered_items:
+                audio_item = audio_by_video[video_item["id"]]
+                for key in ("source_in_frame", "source_out_frame", "timeline_in_frame", "timeline_out_frame"):
+                    if audio_item.get(key) != video_item.get(key):
+                        raise ValueError("Internal timeline audio and video clip timing is not synchronized.")
+        elif audio_items:
+            raise ValueError("Internal timeline has audio clips but the source has no audio stream.")
+        source_name = Path(str(project_info.get("source_file") or source_path.name)).name
+    else:
         try:
-            start = seconds_to_frames(segment["source_in"], rate)
-            end = seconds_to_frames(segment["source_out"], rate)
+            plan_duration = _finite_float(plan["source_duration"], "Edit plan must include source_duration.")
         except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Segment {number} has invalid source timing.") from exc
-        if start != source_cursor or end <= start or end > expected_frames:
-            raise ValueError(f"Segment {number} has a gap, overlap, or out-of-range source interval.")
-        length = end - start
-        clips.append({"number": number, "start": start, "end": end,
-                      "timeline_start": timeline_cursor, "timeline_end": timeline_cursor + length})
-        source_cursor = end
-        timeline_cursor += length
-    if source_cursor != expected_frames or timeline_cursor != expected_frames:
-        raise ValueError("Review timeline must preserve complete source coverage.")
-
-    source_name = Path(str(plan.get("source_file") or source_path.name)).name
+            raise ValueError("Edit plan must include source_duration.") from exc
+        if not math.isfinite(plan_duration) or seconds_to_frames(plan_duration, rate) != expected_frames:
+            raise ValueError("Edit plan duration does not match source media at frame precision.")
+        segments = plan.get("segments")
+        if not isinstance(segments, list) or not segments:
+            raise ValueError("Edit plan must contain a non-empty segments list.")
+        source_cursor = 0
+        timeline_cursor = 0
+        for number, segment in enumerate(segments, 1):
+            if not isinstance(segment, dict):
+                raise ValueError(f"Segment {number} must be an object.")
+            if segment.get("decision") != "REVIEW" or segment.get("requires_human_review") is not True:
+                raise ValueError(f"Segment {number} is not marked for mandatory human review.")
+            try:
+                start = seconds_to_frames(segment["source_in"], rate)
+                end = seconds_to_frames(segment["source_out"], rate)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Segment {number} has invalid source timing.") from exc
+            if start != source_cursor or end <= start or end > expected_frames:
+                raise ValueError(f"Segment {number} has a gap, overlap, or out-of-range source interval.")
+            length = end - start
+            clips.append({"number": number, "start": start, "end": end,
+                          "timeline_start": timeline_cursor, "timeline_end": timeline_cursor + length})
+            source_cursor = end
+            timeline_cursor += length
+        if source_cursor != expected_frames or timeline_cursor != expected_frames:
+            raise ValueError("Review timeline must preserve complete source coverage.")
+        source_name = Path(str(plan.get("source_file") or source_path.name)).name
     source_uri = source_path.resolve().as_uri()
     root = ET.Element("xmeml", {"version": "5"})
     sequence = ET.SubElement(root, "sequence", {"id": "sequence-1"})
@@ -413,7 +491,8 @@ def build_xmeml(plan: dict, source_path: Path, media: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--plan", type=Path)
+    parser.add_argument("--timeline", type=Path, help="Export an edited internal timeline project")
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -423,9 +502,17 @@ def main() -> int:
     if not args.input.is_file():
         print(f"Source video not found: {args.input}", file=sys.stderr)
         return 2
+    if bool(args.plan) == bool(args.timeline):
+        print("Provide exactly one of --plan or --timeline.", file=sys.stderr)
+        return 2
     try:
-        plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-        xml = build_xmeml(plan, args.input, probe_media(args.input))
+        media = probe_media(args.input)
+        if args.timeline:
+            timeline_project = json.loads(args.timeline.read_text(encoding="utf-8-sig"))
+            xml = build_xmeml(None, args.input, media, timeline_project=timeline_project)
+        else:
+            plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+            xml = build_xmeml(plan, args.input, media)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(xml, encoding="utf-8")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
