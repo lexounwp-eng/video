@@ -33,6 +33,19 @@ class GraphicsAssTests(unittest.TestCase):
         self.assertIn(r"\pos(70,1450)", result)
         self.assertIn(r"\1c&H00FF00&\1a&H00&", result)
 
+    def test_wraps_long_body_inside_panel(self):
+        body = "این متن برای آزمایش شکست خط در پنل گرافیکی استفاده می‌شود " * 2
+        result = build_graphics_ass({
+            "callouts": [{"start": 0, "end": 2, "title": "عنوان", "body": body}]
+        }, 2)
+        self.assertIn(r"\\N", result)
+
+    def test_rejects_title_that_cannot_fit_panel(self):
+        with self.assertRaisesRegex(ValueError, "title must be at most 28"):
+            build_graphics_ass({
+                "callouts": [{"start": 0, "end": 1, "title": "x" * 29, "body": "Body"}]
+            }, 1)
+
     def test_rejects_invalid_timing_and_positions(self):
         base = {"start": 1, "end": 3, "title": "Title", "body": "Body"}
         for item, duration in (
