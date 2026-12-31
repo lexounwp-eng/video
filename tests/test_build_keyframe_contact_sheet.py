@@ -47,6 +47,17 @@ class KeyframeContactSheetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_contact_sheet(manifest, folder / "out.html")
 
+    def test_rejects_non_finite_timestamp(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "frame.jpg").write_bytes(b"jpeg")
+            manifest = folder / "keyframes.json"
+            manifest.write_text(json.dumps({
+                "keyframes": [{"scene": 1, "timestamp": float("nan"), "file": "frame.jpg"}],
+            }), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                build_contact_sheet(manifest, folder / "out.html")
+
     def test_rejects_invalid_column_count(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
