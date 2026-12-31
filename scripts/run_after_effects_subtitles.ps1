@@ -39,4 +39,4 @@ if ([string]::IsNullOrWhiteSpace($AfterEffectsExe) -or
 
 Write-Host "Launching editable subtitle composition in After Effects..." -ForegroundColor Cyan
 Write-Host "Script: $Script"
-Start-Process -FilePath $AfterEffectsExe -ArgumentList @("-r", $Script) -WorkingDirectory $workspace
+Start-Process -FilePath $AfterEffectsExe -ArgumentList @("-r", ('"{0}"' -f $Script)) -WorkingDirectory $workspace
