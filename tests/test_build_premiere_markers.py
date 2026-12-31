@@ -139,7 +139,7 @@ class PremiereMarkerTests(unittest.TestCase):
 
     def test_includes_reference_priority_in_scene_markers(self):
         review = {"scenes": [
-            {"source_scene": 1, "review_priority_score": 72, "review_priority_level": "high", "review_priority_reasons": ["long_shot"], "alternate_shot_proposals": [{"source_scene": 2}]},
+            {"source_scene": 1, "review_priority_score": 72, "review_priority_level": "high", "review_priority_reasons": ["long_shot"], "alternate_shot_proposals": [{"source_scene": 2, "continuity_risk": "low", "review_rank_score": 88.0, "visual_similarity": 0.88, "requires_human_approval": True, "applied": False}]},
             {"source_scene": 2, "review_priority_score": 10, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []},
         ]}
         result = build_markers(self.plan, reference_review=review)
@@ -158,6 +158,19 @@ class PremiereMarkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "priority"):
             build_markers(self.plan, reference_review=review)
 
+    def test_rejects_invalid_alternate_shot_metadata(self):
+        invalid_alternates = [
+            {"source_scene": 2, "continuity_risk": "unknown", "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False},
+            {"source_scene": 2, "continuity_risk": "low", "review_rank_score": 10 ** 1000, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False},
+            {"source_scene": 1, "continuity_risk": "low", "review_rank_score": 80, "visual_similarity": 0.8, "requires_human_approval": True, "applied": False},
+        ]
+        for alternate in invalid_alternates:
+            review = {"scenes": [
+                {"source_scene": 1, "review_priority_score": 72, "review_priority_level": "high", "review_priority_reasons": [], "alternate_shot_proposals": [alternate]},
+                {"source_scene": 2, "review_priority_score": 10, "review_priority_level": "low", "review_priority_reasons": [], "alternate_shot_proposals": []},
+            ]}
+            with self.subTest(alternate=alternate), self.assertRaisesRegex(ValueError, "alternate shot"):
+                build_markers(self.plan, reference_review=review)
 
 if __name__ == "__main__":
     unittest.main()
