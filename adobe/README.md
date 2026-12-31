@@ -26,7 +26,7 @@ The helper is not a headless build: Premiere must be installed and running. Auto
 
 ### Premiere XML preflight
 
-The pipeline runs `scripts/validate_premiere_xml.py` after export. It checks XMEML version, sequence and clip structure, contiguous frame ranges, full-source coverage, local media existence, and optional expected-source matching.
+The pipeline runs `scripts/validate_premiere_xml.py` after export. It checks XMEML version, sequence and clip structure, contiguous frame ranges, full-source coverage, local media existence, optional expected-source matching, and (when audio is declared) exact audio/video clip-count and frame-timing alignment plus a positive output-channel count.
 
 ```cmd
 python scripts\validate_premiere_xml.py --xml "Out\Analysis\edit_plan\<source>_premiere.xml" --input "خام\<source>.mp4"
