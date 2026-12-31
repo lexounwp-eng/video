@@ -51,7 +51,7 @@ Local Whisper transcript ─────────────────> Re
 - Premiere-compatible FCPXML review sequence: implemented; exports frame-accurate clips, sequence dimensions/rate, and linked local media URI with full-source and mandatory-review validation.
 - Local Whisper transcription to JSON, SRT, and TXT with word-level timestamps enabled by default: implemented.
 - Word-highlight ASS subtitle generation and draft rendering: implemented; active word is highlighted separately while the phrase remains visible.
-- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, and draft rendering: implemented.
+- One-command runner for inventory, source/reference scene analysis, keyframes, audio analysis, transcription, transcript-aligned pause mapping, edit planning, automatic FCPXML export, and draft rendering: implemented.
 - Full-length vertical H.264/AAC subtitle draft: implemented; requires FFmpeg/libass.
 - Persian subtitle normalization, line wrapping, and timing-preserving cue splitting: implemented.
 - Automatic reference matching, intelligent cut selection, animated graphics, music design, native .prproj/After Effects project generation: not implemented yet; Premiere can import the generated FCPXML review sequence.
