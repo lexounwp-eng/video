@@ -92,6 +92,10 @@ def main() -> int:
                         help="Crop to fill the output frame or pad to preserve the full source frame")
     parser.add_argument("--camera-motion", choices=("off", "subtle", "documentary", "dynamic"),
                         default="subtle", help="Digital camera movement applied to the rendered draft")
+    parser.add_argument("--music", type=Path, help="Optional local background music file")
+    parser.add_argument("--sfx-config", type=Path, help="Optional JSON file defining timed sound effects")
+    parser.add_argument("--music-gain", type=float, default=0.12, help="Background music gain (0.0–1.0)")
+    parser.add_argument("--no-music-ducking", action="store_true", help="Disable voice-driven music ducking")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -398,11 +402,28 @@ def main() -> int:
             return code
 
     if not args.skip_render:
+        mixed_audio = workspace / "Out" / "Audio" / f"{source.stem}_mix.wav"
+        mix_command = [
+            python, str(workspace / "scripts" / "mix_audio.py"),
+            "--input", str(source), "--output", str(mixed_audio),
+            "--music-gain", str(args.music_gain),
+        ]
+        if args.music:
+            mix_command.extend(["--music", str(args.music.resolve())])
+        if args.sfx_config:
+            mix_command.extend(["--sfx-config", str(args.sfx_config.resolve())])
+        if args.no_music_ducking:
+            mix_command.append("--no-music-ducking")
+        code = run_step("Background music and timed sound-effects mix", mix_command)
+        if code:
+            return code
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
             "--input", str(source), "--subtitle", str(prepared_subtitle),
             "--fit-mode", args.fit_mode, "--camera-motion", args.camera_motion,
         ]
+        if mixed_audio.is_file():
+            render.extend(["--audio-override", str(mixed_audio)])
         if word_subtitle is not None:
             render.extend(["--ass", str(word_subtitle)])
         if graphics_config is not None:

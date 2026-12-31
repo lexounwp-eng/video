@@ -333,6 +333,7 @@ def main() -> int:
     parser.add_argument("--subtitle", type=Path)
     parser.add_argument("--ass", type=Path, help="Optional prebuilt ASS subtitle file; overrides --subtitle")
     parser.add_argument("--graphics-ass", type=Path, help="Optional timed ASS callout graphics overlay")
+    parser.add_argument("--audio-override", type=Path, help="Optional pre-mixed audio track to use instead of source audio")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--width", type=int, default=1080)
     parser.add_argument("--height", type=int, default=1920)
@@ -361,6 +362,7 @@ def main() -> int:
     subtitle = args.subtitle.resolve() if args.subtitle else transcript_dir / f"{source.stem}.srt"
     ass_subtitle = args.ass.resolve() if args.ass else None
     graphics_ass = args.graphics_ass.resolve() if args.graphics_ass else None
+    audio_override = args.audio_override.resolve() if args.audio_override else None
     output = args.output.resolve() if args.output else workspace / "Out" / "Drafts" / f"{source.stem}_draft.mp4"
 
     try:
@@ -377,6 +379,9 @@ def main() -> int:
         return 2
     if graphics_ass is not None and not graphics_ass.is_file():
         print(f"Graphics ASS file not found: {graphics_ass}", file=sys.stderr)
+        return 2
+    if audio_override is not None and not audio_override.is_file():
+        print(f"Audio override file not found: {audio_override}", file=sys.stderr)
         return 2
     if ass_subtitle is None and not subtitle.is_file():
         print(f"Subtitle file not found: {subtitle}", file=sys.stderr)
@@ -407,12 +412,13 @@ def main() -> int:
     audio_mode_used = args.audio_normalization
     has_source_audio = any(stream.get("codec_type") == "audio"
                            for stream in source_metadata.get("streams", []))
-    if not has_source_audio and args.audio_normalization != "off":
+    has_render_audio = has_source_audio or audio_override is not None
+    if not has_render_audio and args.audio_normalization != "off":
         audio_mode_used = "skipped_no_audio"
         audio_filter = None
-    if args.audio_normalization == "loudnorm-two-pass" and has_source_audio:
+    if args.audio_normalization == "loudnorm-two-pass" and has_render_audio:
         try:
-            audio_measurements = measure_loudnorm(source, args.target_lufs, args.true_peak)
+            audio_measurements = measure_loudnorm(audio_override or source, args.target_lufs, args.true_peak)
             audio_filter = build_two_pass_audio_filter(args.target_lufs, args.true_peak, audio_measurements)
         except (RuntimeError, ValueError) as error:
             audio_mode_used = "loudnorm"
@@ -460,14 +466,18 @@ def main() -> int:
     video_filter = build_video_filter(
         args.width, args.height, subtitle_filter, graphics_filter, args.fit_mode, camera_filter
     )
-    command = [
-        "ffmpeg", "-hide_banner", "-y", "-i", str(source),
-        "-map", "0:v:0", "-map", "0:a?",
+    command = ["ffmpeg", "-hide_banner", "-y", "-i", str(source)]
+    if audio_override is not None:
+        command.extend(["-i", str(audio_override)])
+        command.extend(["-map", "0:v:0", "-map", "1:a:0"])
+    else:
+        command.extend(["-map", "0:v:0", "-map", "0:a?"])
+    command.extend([
         "-vf", video_filter,
         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-    ]
-    if audio_filter and any(stream.get("codec_type") == "audio" for stream in source_metadata.get("streams", [])):
+    ])
+    if audio_filter and has_render_audio:
         command.extend(["-af", audio_filter])
     command.extend(["-movflags", "+faststart", str(output)])
     print(f"Rendering a full-length {args.width}x{args.height} draft ({args.fit_mode} fit, camera motion: {args.camera_motion}). Source media will not be changed.")
@@ -495,6 +505,7 @@ def main() -> int:
         "subtitle": str(ass_subtitle or subtitle),
         "subtitle_format": "ass" if ass_subtitle else "srt",
         "graphics_ass": str(graphics_ass) if graphics_ass else None,
+        "audio_override": str(audio_override) if audio_override else None,
         "audio_processing": {"mode": audio_mode_used, "requested_mode": args.audio_normalization, "filter": audio_filter, "measurements": audio_measurements,
                              "target_lufs": args.target_lufs, "true_peak_dbtp": args.true_peak},
         "output": str(output),
