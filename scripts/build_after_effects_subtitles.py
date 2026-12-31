@@ -63,7 +63,7 @@ def build_after_effects_script(
     width: int = 1920,
     height: int = 1080,
     fps: float = 50.0,
-    font: str = "Vazirmatn",
+    font: str = "DanaFaNum Bold",
     font_size: int = 58,
     source_media: Path | None = None,
     duration: float | None = None,
@@ -236,7 +236,7 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--fps", type=float, default=50)
-    parser.add_argument("--font", default="Vazirmatn")
+    parser.add_argument("--font", default="DanaFaNum Bold")
     parser.add_argument("--font-size", type=int, default=58)
     args = parser.parse_args()
     try:
