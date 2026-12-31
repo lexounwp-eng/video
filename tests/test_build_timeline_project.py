@@ -1,0 +1,88 @@
+import sys
+import tempfile
+import unittest
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from build_timeline_project import build_timeline_project, parse_srt
+
+
+class TimelineProjectTests(unittest.TestCase):
+    def setUp(self):
+        self.source = Path("source.mp4")
+        self.plan = {
+            "source_file": "source.mp4",
+            "source_duration": 4.0,
+            "segments": [
+                {"source_in": 0, "source_out": 2, "decision": "REVIEW",
+                 "requires_human_review": True,
+                 "speech_pause_candidates": [{"start": 0.5, "end": 1.0,
+                                               "review_hint": "مکث را بررسی کن"}]},
+                {"source_in": 2, "source_out": 4, "decision": "REVIEW",
+                 "requires_human_review": True, "speech_pause_candidates": []},
+            ],
+        }
+        self.media = {
+            "rate": Fraction(25, 1), "duration": 4.0, "width": 1920, "height": 1080,
+            "has_audio": True, "audio_channels": 2, "audio_sample_rate": 48000,
+        }
+
+    def test_builds_versioned_multitrack_project_with_linked_audio_and_markers(self):
+        project = build_timeline_project(self.plan, self.source, self.media)
+        self.assertEqual(project["schema"], "kaveh-video-timeline")
+        self.assertEqual(project["schema_version"], 1)
+        self.assertEqual([track["id"] for track in project["tracks"]],
+                         ["V1", "A1", "T1", "M1", "T2", "A2"])
+        self.assertEqual(len(project["tracks"][0]["clips"]), 2)
+        audio_clip = project["tracks"][1]["clips"][0]
+        self.assertEqual(audio_clip["linked_video_id"], "scene-0001")
+        self.assertEqual(audio_clip["source_in_frame"], 0)
+        self.assertEqual(project["tracks"][3]["clips"][0]["timeline_in_frame"], 12)
+        self.assertFalse(project["tracks"][3]["clips"][0]["applied"])
+        self.assertEqual(project["project"]["frame_rate"], {"numerator": 25, "denominator": 1})
+        self.assertTrue(project["editorial_policy"]["human_approval_required"])
+
+    def test_rejects_source_gap_and_overlap(self):
+        invalid = {**self.plan, "segments": [
+            self.plan["segments"][0],
+            {**self.plan["segments"][1], "source_in": 2.04},
+        ]}
+        with self.assertRaisesRegex(ValueError, "gap, overlap"):
+            build_timeline_project(invalid, self.source, self.media)
+
+    def test_rejects_unreviewed_or_automatically_applied_decision(self):
+        invalid = {**self.plan, "segments": [
+            {**self.plan["segments"][0], "requires_human_review": False},
+            self.plan["segments"][1],
+        ]}
+        with self.assertRaisesRegex(ValueError, "human review"):
+            build_timeline_project(invalid, self.source, self.media)
+
+    def test_rejects_source_duration_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            build_timeline_project({**self.plan, "source_duration": 3.9},
+                                   self.source, self.media)
+
+    def test_parses_clean_persian_srt_to_integer_frames(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "captions.srt"
+            path.write_text("1\n00:00:00,400 --> 00:00:01,200\nسلام دنیا\n",
+                            encoding="utf-8")
+            cues = parse_srt(path, Fraction(25, 1), 100)
+        self.assertEqual(len(cues), 1)
+        self.assertEqual(cues[0]["timeline_in_frame"], 10)
+        self.assertEqual(cues[0]["timeline_out_frame"], 30)
+        self.assertEqual(cues[0]["text"], "سلام دنیا")
+
+    def test_rejects_subtitle_outside_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "captions.srt"
+            path.write_text("1\n00:00:03,900 --> 00:00:04,200\nمتن\n",
+                            encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "outside"):
+                parse_srt(path, Fraction(25, 1), 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
