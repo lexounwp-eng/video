@@ -38,7 +38,7 @@ class GraphicsAssTests(unittest.TestCase):
         result = build_graphics_ass({
             "callouts": [{"start": 0, "end": 2, "title": "عنوان", "body": body}]
         }, 2)
-        self.assertIn(r"\\N", result)
+        self.assertIn(r"\N", result)
 
     def test_rejects_title_that_cannot_fit_panel(self):
         with self.assertRaisesRegex(ValueError, "title must be at most 28"):
