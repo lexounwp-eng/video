@@ -40,8 +40,10 @@ STAGES = [
 class StudioWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.root = (Path(sys.executable).resolve().parent.parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2])
+        self.root = self._resolve_workspace_root()
         self.process: QProcess | None = None
+        self.tool_process: QProcess | None = None
+        self.external_apps = self._load_external_apps()
         self.started_at = 0.0
         self.current_mode = ""
         self.current_stage = 0
@@ -78,6 +80,7 @@ class StudioWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._references_tab(), "کتابخانه رفرنس‌ها")
         self.tabs.addTab(self._production_tab(), "تولید ویدئو")
+        self.tabs.addTab(self._tools_tab(), "مرکز ابزارها")
         self.tabs.addTab(self._reports_tab(), "گزارش‌ها و سوابق")
         root_layout.addWidget(self.tabs, 1)
 
@@ -190,6 +193,144 @@ class StudioWindow(QMainWindow):
         split.setSizes([520, 520])
         layout.addWidget(split, 1)
         return page
+
+    def _resolve_workspace_root(self) -> Path:
+        candidates = []
+        if getattr(sys, "frozen", False):
+            executable_dir = Path(sys.executable).resolve().parent
+            candidates.extend([executable_dir, *executable_dir.parents])
+        else:
+            candidates.extend(Path(__file__).resolve().parents)
+        for candidate in candidates:
+            if (candidate / "scripts" / "run_pipeline.py").is_file():
+                return candidate
+        return candidates[0] if candidates else Path.cwd()
+
+    def _load_external_apps(self) -> dict:
+        config = self.root / "config" / "desktop_apps.json"
+        try:
+            data = json.loads(config.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _save_external_apps(self) -> None:
+        config = self.root / "config" / "desktop_apps.json"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(json.dumps(self.external_apps, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _tools_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        panel, box = self._panel("مرکز فرمان پروژه", "رابط یکپارچه برای مدیریت موتورهای تحلیل، تدوین، موشن‌گرافیک، نرم‌افزارهای Adobe و پوشه‌های کاری؛ تمام مسیرها از ریشه همین پروژه مدیریت می‌شوند.")
+        grid = QGridLayout()
+        folders = [
+            ("پوشه اصلی پروژه", self.root), ("رفرنس‌ها", self.root / "رفرنس"),
+            ("ویدئوهای خام", self.root / "خام"), ("مدل‌های AI", self.root / "models"),
+            ("ابزارها و Runtime", self.root / "tools"), ("تحلیل‌ها و خروجی‌ها", self.root / "Out"),
+            ("اسکریپت‌ها", self.root / "scripts"), ("پروژه‌های موشن", self.root / "motion"),
+        ]
+        for i, (label, path) in enumerate(folders):
+            button = QPushButton(label)
+            button.clicked.connect(lambda checked=False, p=path: self._open_path(p))
+            grid.addWidget(button, i // 4, i % 4)
+        box.addLayout(grid)
+        layout.addWidget(panel)
+
+        engine, engine_box = self._panel("موتورها و ابزارهای داخلی", "وضعیت وابستگی‌ها و اجرای ابزارهای پروژه‌ای از این قسمت کنترل می‌شود.")
+        actions = QGridLayout()
+        check = QPushButton("بررسی سلامت ابزارها")
+        check.clicked.connect(self._check_toolchain)
+        remotion = QPushButton("اجرای محیط Remotion")
+        remotion.clicked.connect(self._launch_remotion)
+        analysis = QPushButton("گزارش تحلیل رفرنس")
+        analysis.clicked.connect(lambda: self._open_path(self.root / "Out" / "Analysis" / "reference_motion"))
+        actions.addWidget(check, 0, 0)
+        actions.addWidget(remotion, 0, 1)
+        actions.addWidget(analysis, 1, 0)
+        engine_box.addLayout(actions)
+        self.tool_status = QTextEdit()
+        self.tool_status.setReadOnly(True)
+        self.tool_status.setMaximumHeight(145)
+        engine_box.addWidget(self.tool_status)
+        layout.addWidget(engine)
+
+        apps, apps_box = self._panel("نرم‌افزارهای بیرونی", "مسیر برنامه‌ها در config محلی ذخیره می‌شود و برای هر سیستم جداگانه است.")
+        app_grid = QGridLayout()
+        for i, (key, label) in enumerate([
+            ("premiere", "Adobe Premiere Pro"),
+            ("after_effects", "Adobe After Effects"),
+            ("photoshop", "Adobe Photoshop"),
+        ]):
+            choose = QPushButton("انتخاب مسیر " + label)
+            choose.clicked.connect(lambda checked=False, k=key, n=label: self._choose_external_app(k, n))
+            launch = QPushButton("اجرای " + label)
+            launch.clicked.connect(lambda checked=False, k=key, n=label: self._launch_external_app(k, n))
+            app_grid.addWidget(choose, i, 0)
+            app_grid.addWidget(launch, i, 1)
+        apps_box.addLayout(app_grid)
+        layout.addWidget(apps)
+        layout.addStretch()
+        self._check_toolchain()
+        return page
+
+    def _check_toolchain(self) -> None:
+        python = self.root / "tools" / "python310" / "python.exe"
+        ffmpeg = self.root / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
+        checks = [
+            ("Python پروژه", python.is_file(), str(python)),
+            ("FFmpeg پروژه", ffmpeg.is_file(), str(ffmpeg)),
+            ("Whisper small", (self.root / "models" / "whisper" / "small.pt").is_file(), "models/whisper/small.pt"),
+            ("RealESRGAN", (self.root / "models" / "image" / "RealESRGAN_x4plus.pth").is_file(), "models/image/RealESRGAN_x4plus.pth"),
+            ("Remotion dependencies", (self.root / "motion" / "remotion" / "node_modules").is_dir(), "motion/remotion/node_modules"),
+            ("Pipeline", (self.root / "scripts" / "run_pipeline.py").is_file(), "scripts/run_pipeline.py"),
+        ]
+        self.tool_status.setPlainText("\n".join(
+            ("آماده" if ok else "نیازمند بررسی") + " | " + name + " | " + detail
+            for name, ok, detail in checks
+        ))
+
+    def _launch_remotion(self) -> None:
+        package_dir = self.root / "motion" / "remotion"
+        npm = self.root / "tools" / "node" / "npm.cmd"
+        if not npm.is_file():
+            QMessageBox.warning(self, "Node.js موجود نیست", "Runtime محلی Node/npm در tools/node پیدا نشد.")
+            return
+        if not (package_dir / "node_modules").is_dir():
+            QMessageBox.warning(self, "وابستگی Remotion موجود نیست", "وابستگی‌های Remotion باید داخل motion/remotion نصب شوند.")
+            return
+        if self.tool_process and self.tool_process.state() != QProcess.NotRunning:
+            QMessageBox.information(self, "ابزار فعال", "یک ابزار دیگر در حال اجراست.")
+            return
+        self.tool_process = QProcess(self)
+        self.tool_process.setWorkingDirectory(str(package_dir))
+        self.tool_process.setProgram(str(npm))
+        self.tool_process.setArguments(["run", "dev"])
+        self.tool_process.setProcessChannelMode(QProcess.MergedChannels)
+        self.tool_process.readyReadStandardOutput.connect(self._read_tool_output)
+        self.tool_process.start()
+        self._log("محیط Remotion از مرکز ابزارها اجرا شد.")
+
+    def _read_tool_output(self) -> None:
+        if self.tool_process:
+            data = bytes(self.tool_process.readAllStandardOutput()).decode("utf-8", errors="replace")
+            for line in data.splitlines():
+                self._log("[Tool] " + line)
+
+    def _choose_external_app(self, key: str, label: str) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "انتخاب فایل اجرایی " + label, "", "Applications (*.exe)")
+        if path:
+            self.external_apps[key] = path
+            self._save_external_apps()
+            self._log("مسیر " + label + " در تنظیمات محلی ثبت شد.")
+
+    def _launch_external_app(self, key: str, label: str) -> None:
+        path = Path(self.external_apps.get(key, ""))
+        if not path.is_file():
+            QMessageBox.information(self, "مسیر ثبت نشده", "ابتدا مسیر فایل اجرایی " + label + " را انتخاب کنید.")
+            return
+        QProcess.startDetached(str(path), [], str(self.root))
+        self._log(label + " از مرکز فرمان اجرا شد.")
 
     def _reports_tab(self) -> QWidget:
         page = QWidget()
