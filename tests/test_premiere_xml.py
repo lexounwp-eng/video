@@ -159,6 +159,22 @@ class PremiereXmemlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sample rate"):
             validate_audio_format(report, {"channels": 2, "sample_rate": 44100})
 
+    def test_export_records_source_audio_channel_layout(self):
+        root = ET.fromstring(build_xmeml(self.plan, self.source, self.media))
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/file/media/audio/channelcount"), "2")
+        self.assertEqual(root.findtext("./sequence/media/video/track/clipitem[1]/file/media/audio/layout"), "stereo")
+
+    def test_export_rejects_missing_or_invalid_audio_metadata(self):
+        for changes in (
+            {"audio_channels": 0},
+            {"audio_rate": 0},
+            {"audio_channels": True},
+            {"has_audio": "yes"},
+        ):
+            with self.subTest(changes=changes):
+                with self.assertRaisesRegex(ValueError, "audio"):
+                    build_xmeml(self.plan, self.source, {**self.media, **changes})
+
     def test_export_without_audio_has_no_audio_track(self):
         media = {**self.media, "has_audio": False, "audio_channels": 0, "audio_rate": 0}
         root = ET.fromstring(build_xmeml(self.plan, self.source, media))
