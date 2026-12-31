@@ -28,6 +28,10 @@ class PremiereProjectHelperTests(unittest.TestCase):
         self.assertIn('typeof app.isDocument === "function"', self.source)
         self.assertIn("!app.isDocument(projectFile.fsName)", self.source)
 
+    def test_requires_at_least_one_imported_sequence(self):
+        self.assertIn("app.project.sequences.numSequences", self.source)
+        self.assertIn("app.project.sequences.numSequences < 1", self.source)
+
     def test_does_not_quit_premiere_or_delete_user_files(self):
         self.assertNotIn("app.quit(", self.source)
         self.assertNotIn(".remove(", self.source)
