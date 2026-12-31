@@ -52,14 +52,14 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
     visual_by_scene = index_unique(visual_matches, "source_scene", "Visual matches")
     pacing_by_scene = index_unique(pacing, "source_scene", "Pacing guidance")
     alignment_by_scene = {}
-    previous_alignment_scene = 0
+    previous_source_scene = 0
     previous_reference_scene = 0
-    for pair in alignment:
+    for pair_index, pair in enumerate(alignment):
         if not isinstance(pair, dict):
             raise ValueError("Sequence alignment contains an invalid pair.")
         scene = pair.get("source_scene")
-        if isinstance(scene, bool) or not isinstance(scene, int) or scene < 1 or scene in alignment_by_scene:
-            raise ValueError("Sequence alignment contains invalid or duplicate source scenes.")
+        if isinstance(scene, bool) or not isinstance(scene, int) or scene < 1:
+            raise ValueError("Sequence alignment contains an invalid source scene.")
         try:
             alignment_distance = strict_number(pair["alignment_distance"], "Alignment distance")
             reference_scene = pair["reference_scene"]
@@ -69,10 +69,17 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
                 or isinstance(reference_scene, bool) or not isinstance(reference_scene, int)
                 or reference_scene < 1):
             raise ValueError("Sequence alignment contains invalid distance or reference scene.")
-        if scene != previous_alignment_scene + 1 or reference_scene < previous_reference_scene:
+        if pair_index == 0:
+            valid_step = scene == 1 and reference_scene == 1
+        else:
+            source_step = scene - previous_source_scene
+            reference_step = reference_scene - previous_reference_scene
+            valid_step = (source_step in (0, 1) and reference_step in (0, 1)
+                          and (source_step != 0 or reference_step != 0))
+        if not valid_step:
             raise ValueError("Sequence alignment path must preserve source and reference scene order.")
-        alignment_by_scene[scene] = pair
-        previous_alignment_scene = scene
+        alignment_by_scene.setdefault(scene, []).append(pair)
+        previous_source_scene = scene
         previous_reference_scene = reference_scene
 
     try:
@@ -244,7 +251,7 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
         if row["closest_reference_scenes"]
         and row["closest_reference_scenes"][0]["visual_similarity"] is not None
     ]
-    alignment_distances = [float(row["sequence_alignment"]["alignment_distance"]) for row in rows]
+    alignment_distances = [pair["alignment_distance"] for pair in alignment]
     visual_candidate_count = sum(len(row["closest_reference_scenes"]) for row in rows)
     summary = {
         "scene_count": len(rows),
@@ -300,8 +307,10 @@ def build_html(report: dict, output_path: Path) -> str:
             f'<p class="speech">{html.escape(scene["transcript_text"]) or "No recognized speech in this scene."}</p>'
             f'<p><b>Reference pacing:</b> {html.escape(str(scene["pacing_category"]))}</p>'
             f'<p>{html.escape(str(scene["pacing_review_hint"]))}</p>'
-            f'<p><b>Sequence alignment:</b> reference scene {scene["sequence_alignment"]["reference_scene"]}'
-            f' · combined distance {scene["sequence_alignment"]["alignment_distance"]:.4f}</p>'
+            f'<p><b>Sequence alignment:</b> ' + " · ".join(
+                f'reference scene {pair["reference_scene"]} · distance {pair["alignment_distance"]:.4f}'
+                for pair in scene["sequence_alignment"]
+            ) + '</p>'
             f'<div class="columns"><section><b>Closest visual references</b><ol>{candidates}</ol></section>'
             f'<section><b>Speech pauses for review</b><ul>{pauses}</ul></section></div>'
             '</article>'

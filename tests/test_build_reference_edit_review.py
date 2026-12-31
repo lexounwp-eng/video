@@ -67,7 +67,7 @@ class ReferenceEditReviewTests(unittest.TestCase):
         first = report["scenes"][0]
         self.assertEqual(first["transcript_text"], "متن فارسی <script>")
         self.assertEqual(first["closest_reference_scenes"][0]["reference_scene"], 3)
-        self.assertEqual(first["sequence_alignment"]["reference_scene"], 3)
+        self.assertEqual(first["sequence_alignment"][0]["reference_scene"], 3)
         self.assertEqual(first["pacing_category"], "within_reference_middle_range")
         self.assertEqual(first["speech_pause_candidates"][0]["suggested_action"], "KEEP_OR_REVIEW")
         self.assertEqual(report["automatic_edits_applied"], 0)
@@ -101,6 +101,24 @@ class ReferenceEditReviewTests(unittest.TestCase):
         self.assertIn('href="#scene-1">Scene 1', page)
         self.assertIn('id="scene-1"', page)
         self.assertIn('aria-label="Scene navigation"', page)
+
+    def test_preserves_repeated_source_scene_steps_in_dtw_path(self):
+        visual = {**self.visual, "sequence_alignment": {
+            **self.visual["sequence_alignment"],
+            "path": [
+                {"source_scene": 1, "reference_scene": 1, "alignment_distance": 0.1},
+                {"source_scene": 1, "reference_scene": 2, "alignment_distance": 0.2},
+                {"source_scene": 2, "reference_scene": 3, "alignment_distance": 0.3},
+            ],
+            "path_length": 3,
+            "source_scene_coverage": 1.0,
+            "reference_scene_coverage": 0.75,
+        }}
+        report = build_review(self.plan, self.rhythm, visual)
+        self.assertEqual(len(report["scenes"][0]["sequence_alignment"]), 2)
+        self.assertEqual(report["scenes"][0]["sequence_alignment"][1]["reference_scene"], 2)
+        self.assertAlmostEqual(report["summary"]["mean_sequence_alignment_distance"], 0.2)
+        self.assertEqual(report["summary"]["sequence_alignment"]["path_length"], 3)
 
     def test_rejects_non_monotonic_reference_alignment_path(self):
         visual = {**self.visual, "sequence_alignment": {
