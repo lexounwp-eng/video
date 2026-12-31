@@ -225,6 +225,22 @@ class ReferenceEditReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid distance"):
             build_review(self.plan, self.rhythm, visual)
 
+
+    def test_rejects_alignment_distances_outside_unit_interval(self):
+        for field, value in (("visual_distance", 1.01),
+                             ("relative_duration_distance", -0.01),
+                             ("alignment_distance", 1.5)):
+            with self.subTest(field=field, value=value):
+                visual = {**self.visual, "sequence_alignment": {
+                    **self.visual["sequence_alignment"],
+                    "path": [
+                        {**self.visual["sequence_alignment"]["path"][0], field: value},
+                        self.visual["sequence_alignment"]["path"][1],
+                    ],
+                }}
+                with self.assertRaisesRegex(ValueError, "invalid distance"):
+                    build_review(self.plan, self.rhythm, visual)
+
     def test_summary_handles_missing_visual_candidates(self):
         visual = {**self.visual, "matches": [
             {"source_scene": 1, "closest_reference_scenes": []},

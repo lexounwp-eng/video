@@ -71,10 +71,10 @@ def build_review(edit_plan: dict, rhythm: dict, visual: dict) -> dict:
             reference_scene = pair["reference_scene"]
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Sequence alignment contains invalid distance or reference scene.") from exc
-        if (any(not math.isfinite(value) or value < 0
+        if (any(not math.isfinite(value) or not 0 <= value <= 1
                    for value in (alignment_distance, visual_distance))
                 or (duration_distance is not None
-                    and (not math.isfinite(duration_distance) or duration_distance < 0))
+                    and (not math.isfinite(duration_distance) or not 0 <= duration_distance <= 1))
                 or isinstance(reference_scene, bool) or not isinstance(reference_scene, int)
                 or reference_scene < 1):
             raise ValueError("Sequence alignment contains invalid distance or reference scene.")
