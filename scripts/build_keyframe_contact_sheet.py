@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def build_contact_sheet(manifest_path: Path, output_path: Path, columns: int = 3
             timestamp = float(item["timestamp"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Keyframe entry {index} has invalid scene metadata.") from exc
-        if scene < 1 or timestamp < 0:
+        if scene < 1 or not math.isfinite(timestamp) or timestamp < 0:
             raise ValueError(f"Keyframe entry {index} has invalid scene metadata.")
         cards.append(
             '<article class="card">'
@@ -52,7 +53,7 @@ def build_contact_sheet(manifest_path: Path, output_path: Path, columns: int = 3
         )
 
     title = html.escape(str(manifest.get("source_file") or "Scene keyframes"))
-    duration = manifest.get("duration_seconds", "")
+    duration = html.escape(str(manifest.get("duration_seconds", "")))
     document = f"""<!doctype html>
 <html lang="en">
 <head>
