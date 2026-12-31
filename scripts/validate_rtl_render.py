@@ -124,6 +124,22 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         if graphics_hash == blank_hash:
             raise RuntimeError("Faded graphics overlay produced no visible pixels.")
 
+        graphics_exit_png = folder / "graphics_exit_test.png"
+        exit_render = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", "color=c=black:s=640x360:d=1:r=10",
+             "-ss", "0.9", "-vf", graphics_filter, "-frames:v", "1",
+             str(graphics_exit_png)],
+            capture_output=True,
+        )
+        if (exit_render.returncode or not graphics_exit_png.is_file()
+                or graphics_exit_png.stat().st_size == 0):
+            detail = exit_render.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(detail or "FFmpeg failed to render the exit-animation frame.")
+        graphics_exit_hash = raw_frame_md5(ffmpeg, ["-i", str(graphics_exit_png)])
+        if graphics_exit_hash == graphics_hash:
+            raise RuntimeError("Exit animation did not change the rendered graphics frame.")
+
     return {
         "status": "passed",
         "filter": "subtitles/libass",
@@ -131,6 +147,7 @@ def run_rtl_smoke_test(ffmpeg: str = "ffmpeg") -> dict:
         "visible_glyph_pixels": True,
         "graphics_fade_rendered": True,
         "graphics_animation_rendered": True,
+        "graphics_exit_animation_rendered": True,
         "graphics_exit_animation_rendered": True,
         "bidi_and_shaping_visually_verified": False,
         "note": "Inspect the normal draft render to confirm Persian word order, glyph shaping, and graphics appearance.",
