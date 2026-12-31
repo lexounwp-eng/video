@@ -63,6 +63,8 @@ def main() -> int:
     parser.add_argument("--skip-scenes", action="store_true", help="Skip scene, keyframe, audio, and edit-plan analysis")
     parser.add_argument("--skip-render", action="store_true", help="Run analysis and transcription stages without rendering")
     parser.add_argument("--graphics-config", type=Path, help="Optional JSON file defining timed callout graphics")
+    parser.add_argument("--fit-mode", choices=("crop", "pad"), default="crop",
+                        help="Crop to fill the output frame or pad to preserve the full source frame")
     args = parser.parse_args()
 
     workspace = Path(__file__).resolve().parents[1]
@@ -289,6 +291,7 @@ def main() -> int:
         render = [
             python, str(workspace / "scripts" / "render_draft.py"),
             "--input", str(source), "--subtitle", str(prepared_subtitle),
+            "--fit-mode", args.fit_mode,
         ]
         if word_subtitle is not None:
             render.extend(["--ass", str(word_subtitle)])
