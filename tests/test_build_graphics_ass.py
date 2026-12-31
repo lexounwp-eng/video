@@ -173,6 +173,42 @@ class GraphicsAssTests(unittest.TestCase):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, "fade"):
                 build_graphics_ass({"callouts": [{**base, **values}]}, 2)
 
+    def test_supports_custom_panel_and_typography_styles(self):
+        result = build_graphics_ass({"callouts": [{
+            "start": 0, "end": 3, "title": "Title", "body": "A short body",
+            "panel_width": 940, "panel_height": 220,
+            "panel_color": "&H00223344", "panel_opacity": 72,
+            "accent_width": 18, "title_font_size": 56, "body_font_size": 28,
+        }]}, 3)
+        self.assertIn(r"\1c&H223344&\1a&H47&", result)
+        self.assertIn("m 0 0 l 18 0 18 220 0 220", result)
+        self.assertIn(r"\fs56", result)
+        self.assertIn(r"\fs28", result)
+        self.assertIn(r"\pos(108,110)", result)
+
+    def test_rejects_invalid_graphic_style_values(self):
+        base = {"start": 0, "end": 3, "title": "Title", "body": "Body"}
+        invalid = (
+            {"title_font_size": True}, {"title_font_size": 27},
+            {"title_font_size": 73}, {"body_font_size": False},
+            {"body_font_size": 19}, {"body_font_size": 49},
+            {"accent_width": True}, {"accent_width": 3},
+            {"accent_width": 25}, {"panel_opacity": False},
+            {"panel_opacity": -1}, {"panel_opacity": 101},
+            {"panel_color": "#101010"}, {"panel_color": "&H101010"},
+        )
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                build_graphics_ass({"callouts": [{**base, **values}]}, 3)
+
+    def test_rejects_body_that_exceeds_configured_panel_height(self):
+        with self.assertRaisesRegex(ValueError, "does not fit panel_height"):
+            build_graphics_ass({"callouts": [{
+                "start": 0, "end": 3, "title": "Title",
+                "body": "This is a long body " * 10,
+                "panel_height": 190, "body_font_size": 48,
+            }]}, 3)
+
     def test_supports_custom_panel_dimensions_and_adapts_body_wrapping(self):
         body = "این متن برای بررسی شکست خطوط در پنل باریک‌تر نوشته شده است"
         result = build_graphics_ass({"callouts": [{

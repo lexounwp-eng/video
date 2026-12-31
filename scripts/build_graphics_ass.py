@@ -130,6 +130,14 @@ def _panel_dimension(item: dict, field: str, default: int, minimum: int, maximum
     return value
 
 
+def _style_integer(item: dict, field: str, default: int, minimum: int, maximum: int, index: int) -> int:
+    value = item.get(field, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(
+            f"Callout {index} {field} must be an integer from {minimum} to {maximum}."
+        )
+
+
 def _scale_settings(item: dict, field: str, duration_field: str, index: int) -> tuple[int, int]:
     scale = item.get(field, 100)
     if isinstance(scale, bool) or not isinstance(scale, int) or not 50 <= scale <= 150:
@@ -202,8 +210,19 @@ def build_graphics_ass(data: dict, duration: float) -> str:
         x = _coordinate(item, "x", default_x, 1080 - panel_width, index)
         y = _coordinate(item, "y", default_y, 1920 - panel_height, index)
         title = safe_text(item.get("title"), "title")
-        body_wrap_width = max(20, int((panel_width - 76) / 19))
+        title_font_size = _style_integer(item, "title_font_size", 48, 28, 72, index)
+        body_font_size = _style_integer(item, "body_font_size", 32, 20, 48, index)
+        accent_width = _style_integer(item, "accent_width", 12, 4, 24, index)
+        panel_opacity = _style_integer(item, "panel_opacity", 33, 0, 100, index)
+        panel_color = item.get("panel_color", "&H00101010")
+        if not isinstance(panel_color, str) or not re.fullmatch(r"&H[0-9A-Fa-f]{8}", panel_color):
+            raise ValueError(f"Callout {index} panel_color must use ASS &HAABBGGRR format.")
+        panel_alpha = round((100 - panel_opacity) * 255 / 100)
+        panel_alpha_hex = f"{panel_alpha:02X}"
+        body_wrap_width = max(12, int((panel_width - 76) / (body_font_size * 0.60)))
         body = wrap_ass_text(safe_text(item.get("body"), "body"), body_wrap_width)
+        if len(body.split(r"\N")) * body_font_size * 1.25 + 28 > panel_height - 18:
+            raise ValueError(f"Callout {index} body text does not fit panel_height; increase panel_height or reduce body_font_size.")
         accent = item.get("accent_color", "&H0000D7FF")
         if not isinstance(accent, str) or not COLOR_RE.fullmatch(accent):
             raise ValueError(f"Callout {index} accent_color must use ASS &HAABBGGRR format.")
@@ -232,7 +251,8 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             raise ValueError(f"Callout {index} entry and exit animations exceed its display duration.")
         panel_static = rf"\pos({x},{y})"
         title_static = rf"\pos({x + 38},{y + 28})"
-        body_static = rf"\pos({x + 38},{y + 102})"
+        body_y = y + 28 + title_font_size + 26
+        body_static = rf"\pos({x + 38},{body_y})"
         panel_entry = _animation_tag(item, index, x, y) or panel_static
         title_entry = _animation_tag(item, index, x + 38, y + 28) or title_static
         body_entry = _animation_tag(item, index, x + 38, y + 102) or body_static
@@ -251,13 +271,16 @@ def build_graphics_ass(data: dict, duration: float) -> str:
             segments.append((exit_start, end, "exit"))
         if not segments:
             segments.append((start, end, "hold"))
-        panel = r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
-                f"m 0 0 l {panel_width} 0 {panel_width} {panel_height} 0 {panel_height}"
+        panel = (r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H" +
+                 panel_color[4:] + r"&\1a&H" + panel_alpha_hex + r"&}" +
+                 f"m 0 0 l {panel_width} 0 {panel_width} {panel_height} 0 {panel_height}")
         rail = (r"{\an7" + panel_static + r"\p1\bord0\shad0\1c&H" + accent[4:] +
                 r"&\1a&H" + accent[2:4] + r"&}" +
-                f"m 0 0 l 12 0 12 {panel_height} 0 {panel_height}")
-        title_text = r"{\an7" + title_static + r"\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7" + body_static + r"\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+                f"m 0 0 l {accent_width} 0 {accent_width} {panel_height} 0 {panel_height}")
+        title_text = (r"{\an7" + title_static +
+                      rf"\fnVazirmatn\fs{title_font_size}\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title)
+        body_text = (r"{\an7" + body_static +
+                     rf"\fnVazirmatn\fs{body_font_size}\bold0\bord1\shad0\1c&H00E8E8E8&}" + body)
         for segment_start, segment_end, phase in segments:
             segment_fade_in = fade_in_ms if segment_start == start else 0
             segment_fade_out = fade_out_ms if segment_end == end else 0
