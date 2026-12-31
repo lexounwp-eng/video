@@ -133,17 +133,19 @@ def build_graphics_ass(data: dict, duration: float) -> str:
                 raise ValueError(f"Callout {index} overlaps another callout at the same position.")
         occupied_positions.append((position, start, end))
         x, y = POSITIONS[position]
-        animation_tag = _animation_tag(item, index, x, y)
+        panel_position = _animation_tag(item, index, x, y) or rf"\pos({x},{y})"
+        title_position = _animation_tag(item, index, x + 38, y + 28) or rf"\pos({x + 38},{y + 28})"
+        body_position = _animation_tag(item, index, x + 38, y + 102) or rf"\pos({x + 38},{y + 102})"
         finish = ass_time(end)
         begin = ass_time(start)
         # A semi-transparent dark panel, a narrow accent rail, and two editable text events.
-        panel = r"{\an7" + fade_tag + animation_tag + r"\pos(" + f"{x},{y}" + r")\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
+        panel = r"{\an7" + fade_tag + panel_position + r"\p1\bord0\shad0\1c&H101010&\1a&HAA&}" + \
                 "m 0 0 l 940 0 940 190 0 190"
         rail = (r"{\an7" + fade_tag + panel_position +
                 r"\p1\bord0\shad0\1c&H" + accent[4:] + r"&\1a&H" + accent[2:4] + r"&}" +
                 "m 0 0 l 12 0 12 190 0 190")
-        title_text = r"{\an7" + fade_tag + _animation_tag(item, index, x + 38, y + 28) + r"\pos(" + f"{x + 38},{y + 28}" + r")\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
-        body_text = r"{\an7" + fade_tag + _animation_tag(item, index, x + 38, y + 102) + r"\pos(" + f"{x + 38},{y + 102}" + r")\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
+        title_text = r"{\an7" + fade_tag + title_position + r"\fnVazirmatn\fs48\bold1\bord1.5\shad0\1c&H00FFFFFF&}" + title
+        body_text = r"{\an7" + fade_tag + body_position + r"\fnVazirmatn\fs32\bold0\bord1\shad0\1c&H00E8E8E8&}" + body
         for layer, text in ((0, panel), (1, rail), (2, title_text), (2, body_text)):
             events.append(f"Dialogue: {layer},{begin},{finish},Default,,0,0,0,,{text}")
     header = """[Script Info]
