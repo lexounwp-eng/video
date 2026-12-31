@@ -74,6 +74,15 @@ def main() -> int:
         if code:
             return code
 
+        audio_analysis = [
+            python, str(workspace / "scripts" / "analyze_audio.py"),
+            "--input", str(source),
+            "--output", str(workspace / "Out" / "Analysis" / "audio" / f"{source.stem}_audio.json"),
+        ]
+        code = run_step("Audio level and silence analysis", audio_analysis)
+        if code:
+            return code
+
     transcribe = [python, str(workspace / "scripts" / "transcribe_media.py"), "--model", args.model]
     transcribe.extend(["--input", str(source)])
     code = run_step("Persian speech transcription", transcribe)
