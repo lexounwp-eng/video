@@ -18,7 +18,8 @@ git pull origin main
 
 The packet is written to `Out\Analysis\evidence_packet\<video-name>\` and contains:
 - `frames\`: individually timestamped JPEG frames at the requested sampling rate (default 2 fps).
-- `contact_sheet.jpg`: first-page preview.\n- `contact_sheet_001.jpg`, `contact_sheet_002.jpg`, etc.: paginated contact sheets covering **all** extracted frames (16 per page).
+- `contact_sheet.jpg`: first-page preview.
+- `contact_sheet_001.jpg`, `contact_sheet_002.jpg`, etc.: paginated contact sheets covering **all** extracted frames (16 per page).
 - `audio\`: short mono MP3 excerpts, with their original timeline offsets in the manifest.
 - `*_motion_analysis.json`: optical-flow, estimated cut, image and OCR observations from the existing analyzer.
 - `evidence_manifest.json`: index of every frame and audio excerpt.
