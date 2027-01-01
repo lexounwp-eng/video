@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_evidence_packet import build_packet, safe_stem
+from build_evidence_packet import build_packet, contact_sheet_page_count, safe_stem
 
 
 class EvidencePacketTests(unittest.TestCase):
@@ -12,7 +12,7 @@ class EvidencePacketTests(unittest.TestCase):
         self.assertEqual(safe_stem("جلسه مدیر / نسخه ۲"), "video")
         self.assertEqual(safe_stem("reference-video_01"), "reference-video_01")
 
-    def test_safe_stem_limits_length(self):
+    def test_contact_sheet_pages_include_all_frames(self):\n        self.assertEqual(contact_sheet_page_count(0), 0)\n        self.assertEqual(contact_sheet_page_count(1), 1)\n        self.assertEqual(contact_sheet_page_count(16), 1)\n        self.assertEqual(contact_sheet_page_count(17), 2)\n        self.assertEqual(contact_sheet_page_count(33), 3)\n\n    def test_contact_sheet_page_count_rejects_invalid_inputs(self):\n        with self.assertRaises(ValueError):\n            contact_sheet_page_count(-1)\n        with self.assertRaises(ValueError):\n            contact_sheet_page_count(10, 0)\n\n    def test_safe_stem_limits_length(self):
         self.assertEqual(len(safe_stem("a" * 120)), 80)
 
     def test_rejects_missing_video(self):
