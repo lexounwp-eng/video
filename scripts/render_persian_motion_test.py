@@ -45,13 +45,13 @@ def ass_text(width: int, height: int, duration: float) -> str:
     # Small editorial eyebrow.
     ex, ey = xy(145, 590)
     add(2, 0.28, 3.55,
-        rf"{{\an7\pos({ex},{ey})\fnVazirmatn\fs{tag_size}\b1\1c&H00E7C35A&\bord0\fad(180,220)}}"
+        rf"{{\an7\pos({ex},{ey})\fnDanaFaNum Bold\fs{tag_size}\b1\1c&H00E7C35A&\bord0\fad(180,220)}}"
         "روایت تصویری  /  تست موشن")
 
     # Main headline enters with a short masked-style reveal and easing.
     tx, ty = xy(145, 660)
     add(4, 0.55, 3.5,
-        rf"{{\an7\move({tx+90},{ty},{tx},{ty},0,620)\fnVazirmatn\fs{title_size}\b1"
+        rf"{{\an7\move({tx+90},{ty},{tx},{ty},0,620)\fnDanaFaNum Bold\fs{title_size}\b1"
         rf"\1c&H00FFFFFF&\bord1\3c&H55000000&\shad1\fscx94\fscy94"
         rf"\t(0,620,2,\fscx100\fscy100)\fad(80,220)}}"
         "از ایده تا حرکت")
@@ -59,14 +59,14 @@ def ass_text(width: int, height: int, duration: float) -> str:
     # Secondary line is smaller and delayed, with a different accent.
     sx0, sy0 = xy(148, 790)
     add(3, 1.05, 4.05,
-        rf"{{\an7\move({sx0-55},{sy0},{sx0},{sy0},0,520)\fnVazirmatn\fs{sub_size}\b0"
+        rf"{{\an7\move({sx0-55},{sy0},{sx0},{sy0},0,520)\fnDanaFaNum Bold\fs{sub_size}\b0"
         rf"\1c&H00E7E7E7&\bord0\t(0,520,2,\fscx100)\fad(100,240)}}"
         "هر جزئیات، یک روایت")
 
     # A second beat at the end; distinct position, scale and accent.
     bx, by = xy(145, 680)
     add(4, 4.15, 7.75,
-        rf"{{\an7\move({bx},{by+70},{bx},{by},0,540)\fnVazirmatn\fs{round(66*sy)}\b1"
+        rf"{{\an7\move({bx},{by+70},{bx},{by},0,540)\fnDanaFaNum Bold\fs{round(66*sy)}\b1"
         rf"\1c&H00E7C35A&\bord1\3c&H55000000&\fscx88\fscy88"
         rf"\t(0,540,2,\fscx100\fscy100)\fad(100,250)}}"
         "دقیق‌تر ببین")
@@ -74,7 +74,7 @@ def ass_text(width: int, height: int, duration: float) -> str:
     # Quiet footer appears last; keeps the frame from feeling like a title-card template.
     fx, fy = xy(148, 790)
     add(2, 4.75, 7.8,
-        rf"{{\an7\pos({fx},{fy})\fnVazirmatn\fs{tag_size}\b0\1c&H00FFFFFF&"
+        rf"{{\an7\pos({fx},{fy})\fnDanaFaNum Bold\fs{tag_size}\b0\1c&H00FFFFFF&"
         rf"\alpha&H22&\bord0\fad(220,260)}}"
         "تصویر  •  ریتم  •  معنا")
 
@@ -87,7 +87,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Vazirmatn,40,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,1,0,7,30,30,30,1
+Style: Default,DanaFaNum Bold,40,&H00FFFFFF,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,1,0,7,30,30,30,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -155,7 +155,7 @@ def main() -> int:
         return 2
     print(f"Persian motion test: {output}")
     print(f"Editable overlay: {ass}")
-    print("Font requested: Vazirmatn (assets/fonts is supplied to libass when present)")
+    print("Font requested: DanaFaNum Bold (assets/fonts is supplied to libass when present)")
     return 0
 
 
