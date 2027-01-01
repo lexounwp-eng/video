@@ -34,11 +34,7 @@ assets/audio/sfx/sfx_config.json
 *.webm
 *.mpeg
 *.mpg
-*.wav
-*.mp3
-*.m4a
-*.aac
-*.flac
+
 
 # Adobe cache / generated files
 *.pek
