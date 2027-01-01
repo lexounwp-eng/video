@@ -8,7 +8,7 @@ This test creates a compact review bundle from a local video without uploading t
 Set-Location "E:\AI Video Editing"
 git pull origin main
 
-# Use the reference clip first. This samples 1.5 frames/second, analyzes motion at 8 fps,
+# Use the reference clip first. This samples 2 frames/second, analyzes motion at 8 fps,
 # and exports speech excerpts in 12-second MP3 chunks.
 .\tools\python310\python.exe scripts\build_evidence_packet.py --video ".\reference\IMG_4087.mp4"
 
@@ -17,8 +17,8 @@ git pull origin main
 ```
 
 The packet is written to `Out\Analysis\evidence_packet\<video-name>\` and contains:
-- `frames\`: individually timestamped JPEG frames at the requested sampling rate.
-- `contact_sheet.jpg`: a visual overview of the extracted frames.
+- `frames\`: individually timestamped JPEG frames at the requested sampling rate (default 2 fps).
+- `contact_sheet.jpg`: first-page preview.\n- `contact_sheet_001.jpg`, `contact_sheet_002.jpg`, etc.: paginated contact sheets covering **all** extracted frames (16 per page).
 - `audio\`: short mono MP3 excerpts, with their original timeline offsets in the manifest.
 - `*_motion_analysis.json`: optical-flow, estimated cut, image and OCR observations from the existing analyzer.
 - `evidence_manifest.json`: index of every frame and audio excerpt.
