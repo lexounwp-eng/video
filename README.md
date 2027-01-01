@@ -179,3 +179,15 @@ Download a permitted reference video into `رفرنس/`:
 Implementation and usage notes are in [motion/README.md](motion/README.md). Remotion and HyperFrames dependencies are isolated in separate project folders. Their `node_modules`, Node runtime, npm cache, yt-dlp binary, and media files are local-only and ignored by Git.
 
 The two engines are optional composition/rendering backends. They do not replace the conservative analysis/edit-plan workflow or authorize destructive automatic cuts. Original source footage is preserved.
+
+
+## Quick kinetic typography motion test
+
+To test colorful animated typography over a real clip without running the full editing pipeline:
+
+```powershell
+Set-Location "E:\\AI Video Editing"
+& ".\\tools\\python310\\python.exe" ".\\scripts\\render_motion_test.py" --input ".\\reference\\IMG_4087.mp4" --start 4 --duration 8
+```
+
+The renderer creates `Out\\Drafts\\motion_test.mp4` and an editable `motion_test.ass` overlay. It uses FFmpeg/libass and does not modify the source video. Replace `--input` with any local video path to test on other footage.
