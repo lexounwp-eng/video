@@ -44,7 +44,13 @@ def safe_stem(value: str) -> str:
     return cleaned[:80] or "video"
 
 
-def contact_sheet_page_count(frame_count: int, frames_per_page: int = 16) -> int:\n    if frame_count < 0 or frames_per_page <= 0:\n        raise ValueError("frame_count must be non-negative and frames_per_page positive.")\n    return math.ceil(frame_count / frames_per_page)\n\n\ndef build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
+def contact_sheet_page_count(frame_count: int, frames_per_page: int = 16) -> int:
+    if frame_count < 0 or frames_per_page <= 0:
+        raise ValueError("frame_count must be non-negative and frames_per_page positive.")
+    return math.ceil(frame_count / frames_per_page)
+
+
+def build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
                  frame_rate: float = 2.0, audio_chunk: float = 12.0) -> dict:
     if not video.is_file() or video.suffix.lower() not in VIDEO_EXTENSIONS:
         raise ValueError(f"Video not found or unsupported: {video}")
@@ -123,7 +129,9 @@ def contact_sheet_page_count(frame_count: int, frames_per_page: int = 16) -> int
         "source_file": video.name,
         "source_video_uploaded": False,
         "duration_seconds": round(duration, 3),
-        "frame_sampling_fps": frame_rate,\n        "frames_per_contact_sheet": 16,\n        "contact_sheet_pages": [p.name for p in contact_pages],
+        "frame_sampling_fps": frame_rate,
+        "frames_per_contact_sheet": 16,
+        "contact_sheet_pages": [p.name for p in contact_pages],
         "motion_analysis_sampling_fps": 8,
         "frame_count": len(frame_records),
         "frames": frame_records,
