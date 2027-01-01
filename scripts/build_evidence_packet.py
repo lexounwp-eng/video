@@ -66,6 +66,18 @@ def build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
     frames_dir.mkdir(parents=True, exist_ok=True)
     audio_dir.mkdir(parents=True, exist_ok=True)
 
+    # Remove outputs from an earlier run so shorter/reprocessed clips cannot
+    # leave stale frames, audio excerpts, or analysis files in the new packet.
+    for stale in frames_dir.glob("frame_*.jpg"):
+        stale.unlink()
+    for stale in audio_dir.glob("speech_*.mp3"):
+        stale.unlink()
+    for stale in output.glob("contact_sheet*.jpg"):
+        stale.unlink()
+    for stale in (output / "motion_analysis.json", output / f"{video.stem}_motion_analysis.json"):
+        if stale.exists():
+            stale.unlink()
+
     frame_pattern = frames_dir / "frame_%05d.jpg"
     run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
