@@ -191,3 +191,17 @@ Set-Location "E:\\AI Video Editing"
 ```
 
 The renderer creates `Out\\Drafts\\motion_test.mp4` and an editable `motion_test.ass` overlay. It uses FFmpeg/libass and does not modify the source video. Replace `--input` with any local video path to test on other footage.
+
+
+## Persian kinetic typography test
+
+Render a short Persian motion-graphics test over the original local footage (the source video stays untouched):
+
+```powershell
+Set-Location "E:\\AI Video Editing"
+& ".\\tools\\python310\\python.exe" -m pytest tests\\test_render_persian_motion_test.py -q
+if ($LASTEXITCODE -ne 0) { throw "Persian motion tests failed" }
+& ".\\tools\\python310\\python.exe" ".\\scripts\\render_persian_motion_test.py" --input ".\\reference\\IMG_4087.mp4" --start 4 --duration 8
+```
+
+Output: `Out\\Drafts\\persian_motion_test.mp4` and editable `persian_motion_test.ass`. The overlay uses the bundled DanaFaNum Bold font when `assets/fonts` is present. Inspect the rendered video for Persian letter joining, RTL order, placement, and motion quality; automated tests validate overlay generation, not visual quality.
