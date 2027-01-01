@@ -32,5 +32,5 @@ class MotionTestOverlayTests(unittest.TestCase):
         self.assertIn("0:00:03.00", result)
 
 
-if __tests__name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
