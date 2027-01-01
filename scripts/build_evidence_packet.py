@@ -44,8 +44,8 @@ def safe_stem(value: str) -> str:
     return cleaned[:80] or "video"
 
 
-def build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
-                 frame_rate: float = 1.5, audio_chunk: float = 12.0) -> dict:
+def contact_sheet_page_count(frame_count: int, frames_per_page: int = 16) -> int:\n    if frame_count < 0 or frames_per_page <= 0:\n        raise ValueError("frame_count must be non-negative and frames_per_page positive.")\n    return math.ceil(frame_count / frames_per_page)\n\n\ndef build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
+                 frame_rate: float = 2.0, audio_chunk: float = 12.0) -> dict:
     if not video.is_file() or video.suffix.lower() not in VIDEO_EXTENSIONS:
         raise ValueError(f"Video not found or unsupported: {video}")
     if not math.isfinite(frame_rate) or not 0.2 <= frame_rate <= 4:
@@ -72,13 +72,22 @@ def build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
         for i, p in enumerate(frame_files)
     ]
 
+    # Create one contact-sheet page for every 16 frames; never silently drop later frames.
+    for stale in output.glob("contact_sheet_*.jpg"):
+        stale.unlink()
+    contact_pattern = output / "contact_sheet_%03d.jpg"
+    if frame_files:
+        run([
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-framerate", "1", "-start_number", "1",
+            "-i", str(frames_dir / "frame_%05d.jpg"),
+            "-vf", "scale=360:-2,tile=4x4:padding=12:margin=12",
+            "-q:v", "3", str(contact_pattern),
+        ])
+    contact_pages = sorted(output.glob("contact_sheet_[0-9][0-9][0-9].jpg"))
     contact = output / "contact_sheet.jpg"
-    run([
-        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-pattern_type", "glob", "-i", str(frames_dir / "frame_*.jpg"),
-        "-vf", "scale=360:-2,tile=4x4:padding=12:margin=12",
-        "-frames:v", "1", str(contact),
-    ])
+    if contact_pages:
+        shutil.copy2(contact_pages[0], contact)
 
     audio_chunks = []
     if _has_audio(video, ffprobe):
@@ -114,7 +123,7 @@ def build_packet(video: Path, output: Path, ffmpeg: str, ffprobe: str,
         "source_file": video.name,
         "source_video_uploaded": False,
         "duration_seconds": round(duration, 3),
-        "frame_sampling_fps": frame_rate,
+        "frame_sampling_fps": frame_rate,\n        "frames_per_contact_sheet": 16,\n        "contact_sheet_pages": [p.name for p in contact_pages],
         "motion_analysis_sampling_fps": 8,
         "frame_count": len(frame_records),
         "frames": frame_records,
@@ -149,7 +158,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", type=Path, required=True, help="Local reference/source video")
     parser.add_argument("--output-dir", type=Path, help="Defaults to Out/Analysis/evidence_packet/<video>")
-    parser.add_argument("--frame-fps", type=float, default=1.5, help="Saved review frames per second (0.2-4)")
+    parser.add_argument("--frame-fps", type=float, default=2.0, help="Saved review frames per second (0.2-4)")
     parser.add_argument("--audio-chunk", type=float, default=12.0, help="Audio excerpt length in seconds (5-30)")
     args = parser.parse_args()
 
