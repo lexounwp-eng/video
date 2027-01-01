@@ -15,7 +15,7 @@ class PersianMotionTest(unittest.TestCase):
         self.assertIn("از ایده تا حرکت", result)
         self.assertIn("هر جزئیات، یک روایت", result)
         self.assertIn("دقیق‌تر ببین", result)
-        self.assertIn(r"\fnVazirmatn", result)
+        self.assertIn(r"\fnDanaFaNum Bold", result)
 
     def test_contains_distinct_motion_phases(self):
         result = ass_text(1920, 1080, 8)
