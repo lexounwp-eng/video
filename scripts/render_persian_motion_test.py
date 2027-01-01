@@ -39,43 +39,43 @@ def ass_text(width: int, height: int, duration: float) -> str:
     # Thin accent rail grows vertically; its motion is deliberately separate from the text.
     ax, ay = xy(112, 584)
     add(0, 0.18, 3.55,
-        rf"{{\\an7\\pos({ax},{ay})\\p1\\bord0\\shad0\\1c&H00E7C35A&\\fad(120,260)}}"
-        + f"m 0 0 l {accent_w} 0 {accent_w} {accent_h} 0 {accent_h}{{\\p0}}")
+        rf"{{\an7\pos({ax},{ay})\p1\bord0\shad0\1c&H00E7C35A&\fad(120,260)}}"
+        + f"m 0 0 l {accent_w} 0 {accent_w} {accent_h} 0 {accent_h}{{\p0}}")
 
     # Small editorial eyebrow.
     ex, ey = xy(145, 590)
     add(2, 0.28, 3.55,
-        rf"{{\\an7\\pos({ex},{ey})\\fnVazirmatn\\fs{tag_size}\\b1\\1c&H00E7C35A&\\bord0\\fad(180,220)}}"
+        rf"{{\an7\pos({ex},{ey})\fnVazirmatn\fs{tag_size}\b1\1c&H00E7C35A&\bord0\fad(180,220)}}"
         "روایت تصویری  /  تست موشن")
 
     # Main headline enters with a short masked-style reveal and easing.
     tx, ty = xy(145, 660)
     add(4, 0.55, 3.5,
-        rf"{{\\an7\\move({tx+90},{ty},{tx},{ty},0,620)\\fnVazirmatn\\fs{title_size}\\b1"
-        rf"\\1c&H00FFFFFF&\\bord1\\3c&H55000000&\\shad1\\fscx94\\fscy94"
-        rf"\\t(0,620,2,\\fscx100\\fscy100)\\fad(80,220)}}"
+        rf"{{\an7\move({tx+90},{ty},{tx},{ty},0,620)\fnVazirmatn\fs{title_size}\b1"
+        rf"\1c&H00FFFFFF&\bord1\3c&H55000000&\shad1\fscx94\fscy94"
+        rf"\t(0,620,2,\fscx100\fscy100)\fad(80,220)}}"
         "از ایده تا حرکت")
 
     # Secondary line is smaller and delayed, with a different accent.
     sx0, sy0 = xy(148, 790)
     add(3, 1.05, 4.05,
-        rf"{{\\an7\\move({sx0-55},{sy0},{sx0},{sy0},0,520)\\fnVazirmatn\\fs{sub_size}\\b0"
-        rf"\\1c&H00E7E7E7&\\bord0\\t(0,520,2,\\fscx100)\\fad(100,240)}}"
+        rf"{{\an7\move({sx0-55},{sy0},{sx0},{sy0},0,520)\fnVazirmatn\fs{sub_size}\b0"
+        rf"\1c&H00E7E7E7&\bord0\t(0,520,2,\fscx100)\fad(100,240)}}"
         "هر جزئیات، یک روایت")
 
     # A second beat at the end; distinct position, scale and accent.
     bx, by = xy(145, 680)
     add(4, 4.15, 7.75,
-        rf"{{\\an7\\move({bx},{by+70},{bx},{by},0,540)\\fnVazirmatn\\fs{round(66*sy)}\\b1"
-        rf"\\1c&H00E7C35A&\\bord1\\3c&H55000000&\\fscx88\\fscy88"
-        rf"\\t(0,540,2,\\fscx100\\fscy100)\\fad(100,250)}}"
+        rf"{{\an7\move({bx},{by+70},{bx},{by},0,540)\fnVazirmatn\fs{round(66*sy)}\b1"
+        rf"\1c&H00E7C35A&\bord1\3c&H55000000&\fscx88\fscy88"
+        rf"\t(0,540,2,\fscx100\fscy100)\fad(100,250)}}"
         "دقیق‌تر ببین")
 
     # Quiet footer appears last; keeps the frame from feeling like a title-card template.
     fx, fy = xy(148, 790)
     add(2, 4.75, 7.8,
-        rf"{{\\an7\\pos({fx},{fy})\\fnVazirmatn\\fs{tag_size}\\b0\\1c&H00FFFFFF&"
-        rf"\\alpha&H22&\\bord0\\fad(220,260)}}"
+        rf"{{\an7\pos({fx},{fy})\fnVazirmatn\fs{tag_size}\b0\1c&H00FFFFFF&"
+        rf"\alpha&H22&\bord0\fad(220,260)}}"
         "تصویر  •  ریتم  •  معنا")
 
     header = f"""[Script Info]
@@ -137,8 +137,9 @@ def main() -> int:
         width, height = probe(source)
         ass.write_text(ass_text(width, height, args.duration), encoding="utf-8-sig")
         fonts = Path(__file__).resolve().parents[1] / "assets" / "fonts"
-        font_arg = f":fontsdir='{fonts.as_posix().replace(':', r'\\:')}'" if fonts.is_dir() else ""
-        ass_path = ass.resolve().as_posix().replace(":", r"\\:").replace("'", r"\\'")
+        escaped_fonts = fonts.as_posix().replace(":", r"\:")
+        font_arg = f":fontsdir='{escaped_fonts}'" if fonts.is_dir() else ""
+        ass_path = ass.resolve().as_posix().replace(":", r"\:").replace("'", r"\'")
         vf = f"subtitles=filename='{ass_path}'{font_arg}"
         cmd = [ffmpeg, "-hide_banner", "-y", "-ss", str(args.start), "-i", str(source),
                "-t", str(args.duration), "-vf", vf, "-map", "0:v:0", "-map", "0:a?",
