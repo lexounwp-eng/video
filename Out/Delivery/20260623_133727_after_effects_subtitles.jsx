@@ -7,8 +7,8 @@
     var cues = [{"start":1.72,"end":5.82,"text":"چند جا در افتنم برین که این پیلنم\nنجام برین بس آوردنشه گفتنم نیمیشه."},{"start":6.0,"end":10.948,"text":"تا اخر با این مجمونا رشتون شادم\nخیلی تشکون کنه خمین را از سومیم که"},{"start":10.948,"end":12.28,"text":"خیلی زنانکشی دن."},{"start":12.78,"end":16.388,"text":"های دوکترگ و الچین‌های دوکترگ و\nدنزه خیلی محابت کنه خیلی راز"},{"start":16.388,"end":17.86,"text":"رمزشون بس ایشون در دکنه."},{"start":18.24,"end":21.2,"text":"هم به موقعه بود خارشون هم زود و\nخوبه خیلی عالی بود."},{"start":22.2,"end":23.14,"text":"چکر یه جام دادیشون."},{"start":23.14,"end":24.26,"text":"افتنم چی نا جام داده."},{"start":24.66,"end":26.1,"text":"یه لفکن میزنین."},{"start":26.72,"end":30.06,"text":"اشون افتنم چی فکر بارارا جام داده."},{"start":30.54,"end":32.5,"text":"یه لفکن داده بیشتن."},{"start":33.68,"end":35.44,"text":"نیرسیم و بارا کتون باشه."},{"start":36.0,"end":36.78,"text":"خیلی شکنه."}];
     var outputPath = "E:\\AI Video Editing\\Out\\Delivery\\20260623_133727_AfterEffects_Subtitles.aep";
     var sourcePath = "E:\\AI Video Editing\\raw\\20260623_133727.mp4";
-    var compWidth = 1920;
-    var compHeight = 1080;
+    var compWidth = 1080;
+    var compHeight = 1920;
     var frameRate = 50.0;
     var compDuration = 37.431;
     var preferredFont = "DanaFaNum Bold";

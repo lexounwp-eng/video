@@ -1,7 +1,46 @@
 {
   "metadata": {
-    "file": "video_2026-12-31_21-29-03.mp4"
+    "file": "video_2026-12-31_21-29-03.mp4",
+    "duration_seconds": 9.514667,
+    "width": 720,
+    "height": 1280,
+    "fps": 30.0,
+    "video_codec": "h264",
+    "audio_present": true,
+    "audio_codec": "aac"
   },
-  "status": "failed",
-  "error": "OpenCV and NumPy are required for visual motion analysis."
+  "visual": {
+    "sample_count": 29,
+    "sampling_interval_seconds": 0.333,
+    "estimated_cut_times_seconds": [],
+    "estimated_cut_count": 0,
+    "estimated_cuts_per_minute": 0.0,
+    "average_optical_flow_magnitude": 4.5145,
+    "average_brightness": 111.0368,
+    "average_contrast": 49.7034,
+    "ocr_available": false,
+    "on_screen_text_observations": [],
+    "text_motion_tracks": [],
+    "limitations": [
+      "OCR depends on the local Tesseract installation and Persian language data.",
+      "Text-motion tracks are estimates; animated typography should be visually reviewed.",
+      "Optical flow measures overall frame motion and cannot by itself distinguish camera motion from subject motion."
+    ]
+  },
+  "audio": {
+    "available": true,
+    "sample_rate_hz": 8000,
+    "mean_rms_by_2s": [
+      0.12275,
+      0.11815,
+      0.10439,
+      0.10842,
+      0.07319
+    ],
+    "mean_rms": 0.10824,
+    "peak": 0.62503,
+    "duration_seconds": 9.515,
+    "note": "RMS profile helps locate loudness changes; it does not identify music or sound-effect classes."
+  },
+  "status": "completed"
 }

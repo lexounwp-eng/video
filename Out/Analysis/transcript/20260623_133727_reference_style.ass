@@ -1,0 +1,27 @@
+﻿[Script Info]
+ScriptType: v4.00+
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+Language: fa
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DanaFaNum Bold,62,&H00FFFFFF,&H0000D7FF,&H00000000,&H80000000,-1,0,1,4.2,1.4,2,75,75,185,-1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.72,0:00:05.82,Default,,0,0,0,,چند جا در افتنم برین که این پیلنم\Nنجام برین بس {\c&H0000D7FF&}آوردنشه{\c&H00FFFFFF&} گفتنم نیمیشه.
+Dialogue: 0,0:00:06.00,0:00:10.95,Default,,0,0,0,,تا اخر با این {\c&H0000D7FF&}مجمونا{\c&H00FFFFFF&} رشتون شادم\Nخیلی تشکون کنه خمین را از سومیم که
+Dialogue: 0,0:00:10.95,0:00:12.28,Default,,0,0,0,,خیلی {\c&H0000D7FF&}زنانکشی{\c&H00FFFFFF&} دن.
+Dialogue: 0,0:00:12.78,0:00:16.39,Default,,0,0,0,,های دوکترگ و {\c&H0000D7FF&}الچین‌های{\c&H00FFFFFF&} دوکترگ و\Nدنزه خیلی محابت کنه خیلی راز
+Dialogue: 0,0:00:16.39,0:00:17.86,Default,,0,0,0,,{\c&H0000D7FF&}رمزشون{\c&H00FFFFFF&} بس ایشون در دکنه.
+Dialogue: 0,0:00:18.24,0:00:21.20,Default,,0,0,0,,هم به موقعه بود {\c&H0000D7FF&}خارشون{\c&H00FFFFFF&} هم زود و\Nخوبه خیلی عالی بود.
+Dialogue: 0,0:00:22.20,0:00:23.14,Default,,0,0,0,,چکر یه جام {\c&H0000D7FF&}دادیشون{\c&H00FFFFFF&}.
+Dialogue: 0,0:00:23.14,0:00:24.26,Default,,0,0,0,,{\c&H0000D7FF&}افتنم{\c&H00FFFFFF&} چی نا جام داده.
+Dialogue: 0,0:00:24.66,0:00:26.10,Default,,0,0,0,,یه لفکن {\c&H0000D7FF&}میزنین{\c&H00FFFFFF&}.
+Dialogue: 0,0:00:26.72,0:00:30.06,Default,,0,0,0,,اشون افتنم چی فکر {\c&H0000D7FF&}بارارا{\c&H00FFFFFF&} جام داده.
+Dialogue: 0,0:00:30.54,0:00:32.50,Default,,0,0,0,,یه لفکن داده {\c&H0000D7FF&}بیشتن{\c&H00FFFFFF&}.
+Dialogue: 0,0:00:33.68,0:00:35.44,Default,,0,0,0,,{\c&H0000D7FF&}نیرسیم{\c&H00FFFFFF&} و بارا کتون باشه.
+Dialogue: 0,0:00:36.00,0:00:36.78,Default,,0,0,0,,{\c&H0000D7FF&}خیلی{\c&H00FFFFFF&} شکنه.

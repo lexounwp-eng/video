@@ -1,0 +1,74 @@
+{
+  "caption_count": 13,
+  "emphasized_words": [
+    {
+      "start": 1.72,
+      "word": "آوردنشه"
+    },
+    {
+      "start": 6.0,
+      "word": "مجمونا"
+    },
+    {
+      "start": 10.948,
+      "word": "زنانکشی"
+    },
+    {
+      "start": 12.78,
+      "word": "الچین‌های"
+    },
+    {
+      "start": 16.388,
+      "word": "رمزشون"
+    },
+    {
+      "start": 18.24,
+      "word": "خارشون"
+    },
+    {
+      "start": 22.2,
+      "word": "دادیشون"
+    },
+    {
+      "start": 23.14,
+      "word": "افتنم"
+    },
+    {
+      "start": 24.66,
+      "word": "میزنین"
+    },
+    {
+      "start": 26.72,
+      "word": "بارارا"
+    },
+    {
+      "start": 30.54,
+      "word": "بیشتن"
+    },
+    {
+      "start": 33.68,
+      "word": "نیرسیم"
+    },
+    {
+      "start": 36.0,
+      "word": "خیلی"
+    }
+  ],
+  "style": {
+    "canvas": [
+      1080,
+      1920
+    ],
+    "font": "DanaFaNum Bold",
+    "font_size": 62,
+    "font_color": "#FFFFFF",
+    "emphasis_color": "#FFD700",
+    "outline_color": "#000000",
+    "outline": 4.2,
+    "shadow": 1.4,
+    "alignment": "bottom_center",
+    "margin_v": 185,
+    "animation": "none; timed caption cuts only"
+  },
+  "source": "cleaned SRT; wording and timing are not rewritten"
+}

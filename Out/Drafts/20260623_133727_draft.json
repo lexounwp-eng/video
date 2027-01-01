@@ -1,7 +1,9 @@
 {
   "source": "E:\\AI Video Editing\\raw\\20260623_133727.mp4",
-  "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_phrase_pop.ass",
+  "subtitle": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_clean.srt",
   "subtitle_format": "ass",
+  "complete_caption_ass": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_reference_style.ass",
+  "animated_ass_overlay": null,
   "graphics_ass": null,
   "audio_override": null,
   "audio_processing": {
@@ -14,10 +16,10 @@
   },
   "output": "E:\\AI Video Editing\\Out\\Drafts\\20260623_133727_draft.mp4",
   "output_profile": {
-    "width": 1920,
-    "height": 1080,
+    "width": 1080,
+    "height": 1920,
     "fit_mode": "crop",
-    "camera_motion": "subtle"
+    "camera_motion": "off"
   },
   "source_probe": {
     "programs": [],
@@ -51,9 +53,9 @@
       {
         "codec_name": "h264",
         "codec_type": "video",
-        "width": 1920,
-        "height": 1080,
-        "avg_frame_rate": "515259/17174"
+        "width": 1080,
+        "height": 1920,
+        "avg_frame_rate": "30/1"
       },
       {
         "codec_name": "aac",
@@ -62,13 +64,22 @@
       }
     ],
     "format": {
-      "duration": "37.430500",
-      "size": "43268165"
+      "duration": "37.433333",
+      "size": "37482221"
     }
   },
   "subtitle_style": {
     "format": "ASS",
-    "source_file": "E:\\AI Video Editing\\Out\\Analysis\\transcript\\20260623_133727_phrase_pop.ass"
+    "font": "DanaFaNum Bold",
+    "font_size": 52,
+    "primary_color": "&H00FFFFFF",
+    "outline_color": "&H00101010",
+    "outline": 2.5,
+    "shadow": 1.0,
+    "alignment": 2,
+    "margin_v": 120,
+    "bold": true,
+    "animated_ass_overlay": null
   },
   "validation": {
     "passed": true,

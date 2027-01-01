@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "purpose": "Reference analysis for an AI video editor. Treat measured visual properties as evidence; do not copy OCR text as new captions.",
+  "reference_count": 2,
+  "references": [
+    {
+      "file": "IMG_4087.mp4",
+      "status": "completed",
+      "duration_seconds": 33.3,
+      "frame_size": [
+        1072,
+        1904
+      ],
+      "fps": 30.0,
+      "cut_count_estimate": 6,
+      "cuts_per_minute_estimate": 10.811,
+      "average_motion_magnitude": 3.2438,
+      "average_brightness": 65.0622,
+      "average_contrast": 53.3541,
+      "ocr_available": false,
+      "text_observation_count": 0,
+      "text_tracks": [],
+      "limitations": [
+        "OCR depends on the local Tesseract installation and Persian language data.",
+        "Text-motion tracks are estimates; animated typography should be visually reviewed.",
+        "Optical flow measures overall frame motion and cannot by itself distinguish camera motion from subject motion."
+      ]
+    },
+    {
+      "file": "video_2026-12-31_21-29-03.mp4",
+      "status": "completed",
+      "duration_seconds": 9.514667,
+      "frame_size": [
+        720,
+        1280
+      ],
+      "fps": 30.0,
+      "cut_count_estimate": 0,
+      "cuts_per_minute_estimate": 0.0,
+      "average_motion_magnitude": 4.5145,
+      "average_brightness": 111.0368,
+      "average_contrast": 49.7034,
+      "ocr_available": false,
+      "text_observation_count": 0,
+      "text_tracks": [],
+      "limitations": [
+        "OCR depends on the local Tesseract installation and Persian language data.",
+        "Text-motion tracks are estimates; animated typography should be visually reviewed.",
+        "Optical flow measures overall frame motion and cannot by itself distinguish camera motion from subject motion."
+      ]
+    }
+  ],
+  "editorial_instructions": [
+    "Analyze every listed reference independently; do not silently ignore a file.",
+    "Infer the intended role of each reference from its actual frames and content. If roles conflict or remain ambiguous, request clarification instead of guessing.",
+    "Use reference typography, placement, scale, color, outline/shadow, animation, timing, shot rhythm, camera movement, transitions, and color treatment as separate style dimensions.",
+    "OCR examples are evidence of text presence only. Never use reference OCR words as the new video's captions; captions must come from the source video's own transcript.",
+    "Normalized x/y/width/height values are ratios of the reference frame, not pixels.",
+    "Do not claim a font family, weight, outline, transition, or animation type unless directly measurable or visually verified. Mark uncertain properties as unknown and request visual review.",
+    "Compare the generated edit against the reference and report which style properties were applied, not merely which analyses were run."
+  ],
+  "known_analysis_limits": [
+    "OCR may miss Persian text or misread glyphs; use sampled frames/contact sheets for visual confirmation.",
+    "Estimated text tracks can merge separate captions or split one animated caption.",
+    "Optical flow is not a semantic understanding of camera movement or subject action.",
+    "This report describes measurable evidence; a vision-language model or human visual review is still needed for nuanced style interpretation."
+  ]
+}
