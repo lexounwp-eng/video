@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "source_file": "IMG_4087.mp4",
+  "source_video_uploaded": false,
+  "duration_seconds": 33.3,
+  "frame_sampling_fps": 2.0,
+  "frames_per_contact_sheet": 16,
+  "contact_sheet_pages": [
+    "contact_sheet_001.jpg",
+    "contact_sheet_002.jpg",
+    "contact_sheet_003.jpg",
+    "contact_sheet_004.jpg",
+    "contact_sheet_005.jpg"
+  ],
+  "motion_analysis_sampling_fps": 8,
+  "frame_count": 67,
+  "frames": [
+    {
+      "file": "frames/frame_00001.jpg",
+      "timestamp_seconds": 0.0
+    },
+    {
+      "file": "frames/frame_00002.jpg",
+      "timestamp_seconds": 0.5
+    },
+    {
+      "file": "frames/frame_00003.jpg",
+      "timestamp_seconds": 1.0
+    },
+    {
+      "file": "frames/frame_00004.jpg",
+      "timestamp_seconds": 1.5
+    },
+    {
+      "file": "frames/frame_00005.jpg",
+      "timestamp_seconds": 2.0
+    },
+    {
+      "file": "frames/frame_00006.jpg",
+      "timestamp_seconds": 2.5
+    },
+    {
+      "file": "frames/frame_00007.jpg",
+      "timestamp_seconds": 3.0
+    },
+    {
+      "file": "frames/frame_00008.jpg",
+      "timestamp_seconds": 3.5
+    },
+    {
+      "file": "frames/frame_00009.jpg",
+      "timestamp_seconds": 4.0
+    },
+    {
+      "file": "frames/frame_00010.jpg",
+      "timestamp_seconds": 4.5
+    },
+    {
+      "file": "frames/frame_00011.jpg",
+      "timestamp_seconds": 5.0
+    },
+    {
+      "file": "frames/frame_00012.jpg",
+      "timestamp_seconds": 5.5
+    },
+    {
+      "file": "frames/frame_00013.jpg",
+      "timestamp_seconds": 6.0
+    },
+    {
+      "file": "frames/frame_00014.jpg",
+      "timestamp_seconds": 6.5
+    },
+    {
+      "file": "frames/frame_00015.jpg",
+      "timestamp_seconds": 7.0
+    },
+    {
+      "file": "frames/frame_00016.jpg",
+      "timestamp_seconds": 7.5
+    },
+    {
+      "file": "frames/frame_00017.jpg",
+      "timestamp_seconds": 8.0
+    },
+    {
+      "file": "frames/frame_00018.jpg",
+      "timestamp_seconds": 8.5
+    },
+    {
+      "file": "frames/frame_00019.jpg",
+      "timestamp_seconds": 9.0
+    },
+    {
+      "file": "frames/frame_00020.jpg",
+      "timestamp_seconds": 9.5
+    },
+    {
+      "file": "frames/frame_00021.jpg",
+      "timestamp_seconds": 10.0
+    },
+    {
+      "file": "frames/frame_00022.jpg",
+      "timestamp_seconds": 10.5
+    },
+    {
+      "file": "frames/frame_00023.jpg",
+      "timestamp_seconds": 11.0
+    },
+    {
+      "file": "frames/frame_00024.jpg",
+      "timestamp_seconds": 11.5
+    },
+    {
+      "file": "frames/frame_00025.jpg",
+      "timestamp_seconds": 12.0
+    },
+    {
+      "file": "frames/frame_00026.jpg",
+      "timestamp_seconds": 12.5
+    },
+    {
+      "file": "frames/frame_00027.jpg",
+      "timestamp_seconds": 13.0
+    },
+    {
+      "file": "frames/frame_00028.jpg",
+      "timestamp_seconds": 13.5
+    },
+    {
+      "file": "frames/frame_00029.jpg",
+      "timestamp_seconds": 14.0
+    },
+    {
+      "file": "frames/frame_00030.jpg",
+      "timestamp_seconds": 14.5
+    },
+    {
+      "file": "frames/frame_00031.jpg",
+      "timestamp_seconds": 15.0
+    },
+    {
+      "file": "frames/frame_00032.jpg",
+      "timestamp_seconds": 15.5
+    },
+    {
+      "file": "frames/frame_00033.jpg",
+      "timestamp_seconds": 16.0
+    },
+    {
+      "file": "frames/frame_00034.jpg",
+      "timestamp_seconds": 16.5
+    },
+    {
+      "file": "frames/frame_00035.jpg",
+      "timestamp_seconds": 17.0
+    },
+    {
+      "file": "frames/frame_00036.jpg",
+      "timestamp_seconds": 17.5
+    },
+    {
+      "file": "frames/frame_00037.jpg",
+      "timestamp_seconds": 18.0
+    },
+    {
+      "file": "frames/frame_00038.jpg",
+      "timestamp_seconds": 18.5
+    },
+    {
+      "file": "frames/frame_00039.jpg",
+      "timestamp_seconds": 19.0
+    },
+    {
+      "file": "frames/frame_00040.jpg",
+      "timestamp_seconds": 19.5
+    },
+    {
+      "file": "frames/frame_00041.jpg",
+      "timestamp_seconds": 20.0
+    },
+    {
+      "file": "frames/frame_00042.jpg",
+      "timestamp_seconds": 20.5
+    },
+    {
+      "file": "frames/frame_00043.jpg",
+      "timestamp_seconds": 21.0
+    },
+    {
+      "file": "frames/frame_00044.jpg",
+      "timestamp_seconds": 21.5
+    },
+    {
+      "file": "frames/frame_00045.jpg",
+      "timestamp_seconds": 22.0
+    },
+    {
+      "file": "frames/frame_00046.jpg",
+      "timestamp_seconds": 22.5
+    },
+    {
+      "file": "frames/frame_00047.jpg",
+      "timestamp_seconds": 23.0
+    },
+    {
+      "file": "frames/frame_00048.jpg",
+      "timestamp_seconds": 23.5
+    },
+    {
+      "file": "frames/frame_00049.jpg",
+      "timestamp_seconds": 24.0
+    },
+    {
+      "file": "frames/frame_00050.jpg",
+      "timestamp_seconds": 24.5
+    },
+    {
+      "file": "frames/frame_00051.jpg",
+      "timestamp_seconds": 25.0
+    },
+    {
+      "file": "frames/frame_00052.jpg",
+      "timestamp_seconds": 25.5
+    },
+    {
+      "file": "frames/frame_00053.jpg",
+      "timestamp_seconds": 26.0
+    },
+    {
+      "file": "frames/frame_00054.jpg",
+      "timestamp_seconds": 26.5
+    },
+    {
+      "file": "frames/frame_00055.jpg",
+      "timestamp_seconds": 27.0
+    },
+    {
+      "file": "frames/frame_00056.jpg",
+      "timestamp_seconds": 27.5
+    },
+    {
+      "file": "frames/frame_00057.jpg",
+      "timestamp_seconds": 28.0
+    },
+    {
+      "file": "frames/frame_00058.jpg",
+      "timestamp_seconds": 28.5
+    },
+    {
+      "file": "frames/frame_00059.jpg",
+      "timestamp_seconds": 29.0
+    },
+    {
+      "file": "frames/frame_00060.jpg",
+      "timestamp_seconds": 29.5
+    },
+    {
+      "file": "frames/frame_00061.jpg",
+      "timestamp_seconds": 30.0
+    },
+    {
+      "file": "frames/frame_00062.jpg",
+      "timestamp_seconds": 30.5
+    },
+    {
+      "file": "frames/frame_00063.jpg",
+      "timestamp_seconds": 31.0
+    },
+    {
+      "file": "frames/frame_00064.jpg",
+      "timestamp_seconds": 31.5
+    },
+    {
+      "file": "frames/frame_00065.jpg",
+      "timestamp_seconds": 32.0
+    },
+    {
+      "file": "frames/frame_00066.jpg",
+      "timestamp_seconds": 32.5
+    },
+    {
+      "file": "frames/frame_00067.jpg",
+      "timestamp_seconds": 33.0
+    }
+  ],
+  "contact_sheet": "contact_sheet.jpg",
+  "audio_available": true,
+  "audio_format": "mono MP3, 16 kHz, 48 kbps",
+  "audio_chunks": [
+    {
+      "file": "audio/speech_000.mp3",
+      "start_seconds": 0.0,
+      "end_seconds": 12.0,
+      "duration_seconds": 12.0
+    },
+    {
+      "file": "audio/speech_001.mp3",
+      "start_seconds": 12.0,
+      "end_seconds": 24.0,
+      "duration_seconds": 12.0
+    },
+    {
+      "file": "audio/speech_002.mp3",
+      "start_seconds": 24.0,
+      "end_seconds": 33.3,
+      "duration_seconds": 9.3
+    }
+  ],
+  "review_notes": [
+    "Frames are sampled evidence, not a substitute for playing the original video.",
+    "Optical-flow magnitude is a motion estimate; it does not identify camera versus subject movement by itself.",
+    "Listen to each audio excerpt before correcting Persian speech; uncertain words must remain marked uncertain."
+  ]
+}
